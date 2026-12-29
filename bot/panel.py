@@ -30,6 +30,9 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .api import Api, TelegramError
+from . import __version__
+from . import emoji as emoji_lib
+from .rates import Rates
 from .store import Store
 
 log = logging.getLogger("dxs.panel")
@@ -221,6 +224,64 @@ def open_store() -> Store | None:
     except Exception:  # noqa: BLE001
         log.exception("cannot open store at %s", DB_PATH)
         return None
+
+
+def rates_snapshot(store: Store | None) -> dict[str, Any]:
+    """Rates as the bot sees them (cached — never blocks the panel on the network)."""
+    if store is None:
+        return {}
+    try:
+        return Rates(store).decorate(Rates(store).snapshot())
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def age_text(seconds: Any) -> str:
+    if not seconds:
+        return "—"
+    seconds = int(seconds)
+    if seconds < 90:
+        return "همین حالا"
+    if seconds < 5400:
+        return f"{seconds // 60} دقیقه پیش"
+    return f"{seconds // 3600} ساعت پیش"
+
+
+def rates_card(store: Store | None, settings: dict[str, str]) -> str:
+    snap = rates_snapshot(store)
+    ton = f"{snap.get('ton_toman', 0):,} تومان" if snap.get("ton_toman") else "—"
+    stars = f"{snap.get('stars_toman', 0):,} تومان" if snap.get("stars_toman") else "—"
+    usd = f"{snap.get('usd_toman', 0):,} تومان" if snap.get("usd_toman") else "—"
+    ton_usd = f"${snap.get('ton_usd', 0):,.4f}" if snap.get("ton_usd") else "—"
+    src = html.escape(str(snap.get("source") or "cache"))
+    age = age_text(snap.get("age"))
+    err = html.escape(str(snap.get("error") or settings.get("rate_error") or ""))
+    bad = snap.get("stale") or not snap.get("ton_toman")
+    cls = "alert--err" if bad else "alert--ok"
+    msg = (f"⚠️ نرخ‌ها قدیمی یا ناموجودند ({err or 'بدون خطای ثبت‌شده'})" if bad
+           else f"✅ نرخ‌ها زنده‌اند — منبع {src} · {age}")
+    stars_pay = settings.get("stars_pay_enabled", "0") == "1"
+    pay_cls = "alert--err" if stars_pay else "alert--ok"
+    pay_txt = ("⚠️ درگاه استارز روشن است" if stars_pay
+               else "✅ درگاه استارز غیرفعال است (خرید استارز فقط با کارت/گرام/کیف پول)")
+    emoji_on = settings.get("emoji_premium", "1") == "1"
+    emoji_txt = f"{'✅' if emoji_on else '⚠️'} ایموجی پرمیوم {'روشن' if emoji_on else 'خاموش'}"
+    return f"""
+<div class="card">
+  <h2>💱 نرخ لحظه‌ای بازار</h2>
+  <p class="sub">ربات قیمت گرام و استارز را از API زنده می‌گیرد و محصولاتِ نرخ‌محور را خودکار به‌روز می‌کند.</p>
+  <div class="grid">
+    <div class="stat"><b>{usd}</b><span>دلار</span></div>
+    <div class="stat"><b>{ton}</b><span>گرام (TON) · {ton_usd}</span></div>
+    <div class="stat"><b>{stars}</b><span>هر استارز</span></div>
+  </div>
+  <div class="alert {cls}">{msg}</div>
+  <div class="alert {pay_cls}">{pay_txt}</div>
+  <div class="alert alert--ok">{emoji_txt} · {len(emoji_lib.current().ids)} شناسه در کتابخانه</div>
+  <form method="post" action="/bot/rates/refresh" style="margin-top:.6rem">
+    <button class="btn btn--primary" type="submit">🔄 به‌روزرسانی نرخ‌ها</button>
+  </form>
+</div>"""
 
 
 def mask(token: str) -> str:
@@ -520,6 +581,8 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
 
     body = f"""
 {alerts}
+{rates_card(store, settings)}
+
 <div class="card">
   <h2>وضعیت ربات</h2>
   <p class="sub">ربات متصل است: <b class="mono">@{html.escape(cfg.get('bot_username') or 'unknown')}</b> ·
@@ -559,7 +622,29 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
         <input name="usdt_trc20" value="{html.escape(settings.get('usdt_trc20',''))}" class="mono"></div>
       <div class="field"><label>درصد پاداش دعوت</label>
         <input name="wallet_reward_percent" value="{html.escape(settings.get('wallet_reward_percent','5'))}" class="mono"></div>
+      <div class="field"><label>درگاه پرداخت استارز</label>
+        <select name="stars_pay_enabled">
+          <option value="0" {'selected' if settings.get('stars_pay_enabled','0')!='1' else ''}>غیرفعال (پیش‌فرض)</option>
+          <option value="1" {'selected' if settings.get('stars_pay_enabled')=='1' else ''}>فعال</option>
+        </select></div>
+      <div class="field"><label>فاصله به‌روزرسانی نرخ (ثانیه)</label>
+        <input name="rate_ttl" value="{html.escape(settings.get('rate_ttl','300'))}" class="mono"></div>
+      <div class="field"><label>نرخ دستی دلار (۰ = خودکار)</label>
+        <input name="usd_toman_manual" value="{html.escape(settings.get('usd_toman_manual','0'))}" class="mono"></div>
+      <div class="field"><label>قیمت دلاری هر استارز</label>
+        <input name="stars_usd" value="{html.escape(settings.get('stars_usd','0.0175'))}" class="mono"></div>
+      <div class="field"><label>مارک‌آپ استارز (٪)</label>
+        <input name="stars_markup_percent" value="{html.escape(settings.get('stars_markup_percent','12'))}" class="mono"></div>
+      <div class="field"><label>مارک‌آپ گرام (٪)</label>
+        <input name="ton_markup_percent" value="{html.escape(settings.get('ton_markup_percent','3'))}" class="mono"></div>
+      <div class="field"><label>ایموجی پرمیوم</label>
+        <select name="emoji_premium">
+          <option value="1" {'selected' if settings.get('emoji_premium','1')=='1' else ''}>روشن</option>
+          <option value="0" {'selected' if settings.get('emoji_premium')=='0' else ''}>خاموش</option>
+        </select></div>
     </div>
+    <div class="field" style="margin-top:.6rem"><label>بازنویسی شناسه ایموجی‌ها (JSON: کلید → custom_emoji_id)</label>
+      <textarea name="emoji_overrides" rows="3" class="mono" style="width:100%">{html.escape(settings.get('emoji_overrides','{}'))}</textarea></div>
     <button class="btn btn--primary" type="submit">💾 ذخیره تنظیمات</button>
   </form>
 </div>
@@ -582,7 +667,7 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
 
 # ─────────────────────────────────────────────────────────────── handler
 class PanelHandler(BaseHTTPRequestHandler):
-    server_version = "DigitalXShBotPanel/1.3.2"
+    server_version = f"DigitalXShBotPanel/{__version__}"
     protocol_version = "HTTP/1.1"
 
     # ---------------------------------------------------------- utilities
@@ -703,7 +788,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             payload = {
                 "ok": True,
                 "configured": bool(cfg),
-                "panel": "1.3.2",
+                "panel": __version__,
                 "service": service_state()[0],
                 "config": find_config_path() or config_target(),
                 "config_writable": os.access(os.path.dirname(config_target()) or ".", os.W_OK),
@@ -712,6 +797,11 @@ class PanelHandler(BaseHTTPRequestHandler):
                 "heartbeat_age": st["age"],
                 "last_error": st["last_error"],
                 "bot_username": (cfg or {}).get("bot_username") or st["username"],
+                "rates": {k: (rates_snapshot(store) or {}).get(k) for k in
+                          ("ton_toman", "stars_toman", "usd_toman", "age", "stale", "source")},
+                "emoji": {"enabled": (store.setting("emoji_premium", "1") == "1") if store else False,
+                          "ids": len(emoji_lib.CATALOG)},
+                "stars_pay_enabled": (store.setting("stars_pay_enabled", "0") == "1") if store else False,
             }
             return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json")
         return self._send(404, layout("404", '<div class="card"><h2>صفحه پیدا نشد</h2>'
@@ -741,12 +831,33 @@ class PanelHandler(BaseHTTPRequestHandler):
             form = self._form()
             if store:
                 for key in ("channel_id", "force_join", "card_number", "card_holder", "ton_address",
-                            "ton_price_toman", "usdt_trc20", "wallet_reward_percent"):
+                            "ton_price_toman", "usdt_trc20", "wallet_reward_percent",
+                            "stars_pay_enabled", "rate_ttl", "usd_toman_manual", "stars_usd",
+                            "stars_markup_percent", "ton_markup_percent", "emoji_premium",
+                            "emoji_overrides"):
                     if key in form:
                         store.set_setting(key, form[key].strip())
+                raw = (form.get("emoji_overrides") or "").strip()
+                if raw:
+                    store.set_setting("emoji_overrides", raw if emoji_lib.parse_overrides(raw) else "{}")
                 store.log(0, "panel_settings")
             cfg = load_config() or {}
             return self._send(200, dashboard_page(cfg, store, notice="✅ تنظیمات ذخیره شد."))
+
+        if path == "/bot/rates/refresh":
+            if not self._authed():
+                return self._send(401, "unauthorized", "text/plain; charset=utf-8")
+            store = open_store()
+            notice = "⚠️ به‌روزرسانی نرخ ناموفق بود — لاگ سرویس را ببینید."
+            if store:
+                try:
+                    snap = Rates(store).refresh(force=True)
+                    if snap.get("ton_toman") or snap.get("stars_toman"):
+                        notice = (f"✅ نرخ‌ها به‌روز شد — گرام {snap.get('ton_toman', 0):,} · "
+                                  f"استارز {snap.get('stars_toman', 0):,} تومان")
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("panel rate refresh failed: %s", exc)
+            return self._send(200, dashboard_page(load_config() or {}, store, notice=notice))
 
         if path == "/bot/api/diagnose":
             if not self._authed():
@@ -804,7 +915,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             "password": digest,
             "session_secret": secrets.token_hex(24),
             "created_at": int(time.time()),
-            "panel": "1.3.2",
+            "panel": __version__,
         }
         try:
             saved_to = save_config(cfg)

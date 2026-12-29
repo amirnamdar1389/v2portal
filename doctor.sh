@@ -218,6 +218,17 @@ BOTEOF
       fi
       ERR="$(sed -n 's/.*"last_error":[ ]*"\([^"]*\)".*/\1/p' <<<"$BOT_JSON")"
       [[ -n "$ERR" ]] && warn "آخرین خطای ربات: $ERR"
+      # v1.4.0 — live rates + premium emoji + Stars gateway state
+      TON_NOW="$(sed -n 's/.*"ton_toman": \([0-9]*\).*/\1/p' <<<"$BOT_JSON")"
+      STARS_NOW="$(sed -n 's/.*"stars_toman": \([0-9]*\).*/\1/p' <<<"$BOT_JSON")"
+      if [[ "${TON_NOW:-0}" != "0" && "${STARS_NOW:-0}" != "0" ]]; then
+        ok "نرخ زنده در دسترس است (GRAM=${TON_NOW} · STAR=${STARS_NOW} تومان)"
+      else
+        warn "نرخ زنده هنوز دریافت نشده — در پنل /bot نرخ دستی بگذارید یا دسترسی سرور به APIهای بازار را بررسی کنید"
+      fi
+      [[ "$BOT_JSON" == *'"stars_pay_enabled": false'* ]] \
+        && ok "درگاه استارز غیرفعال است" \
+        || warn "درگاه استارز روشن است — اگر نمی‌خواهید، در پنل /bot خاموشش کنید"
     else
       warn "ربات هنوز ساخته نشده — آدرس /bot را باز کنید و توکن + آیدی مدیر را وارد کنید"
     fi

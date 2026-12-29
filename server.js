@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.3.2';
+const VERSION = '1.4.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -314,6 +314,87 @@ function readBody(req, limit = 16 * 1024) {
 
 const clean = (v, max = 400) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
+/* ─────────────────────────── live prices (v1.4.0) ───────────────────────────
+   Server-side proxy so the browser never talks to third-party APIs (no CORS
+   problems, no keys in the frontend). Cached for 5 minutes, and an outage falls
+   back to the last good snapshot instead of showing zeros. */
+const PRICE_TTL_MS = 5 * 60_000;
+let priceCache = { at: 0, data: null };
+
+async function fetchJson(url, init = {}) {
+  const res = await fetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(6000),
+    headers: { 'user-agent': `DigitalXSh/${VERSION}`, accept: 'application/json', ...(init.headers || {}) }
+  });
+  if (!res.ok) throw new Error(`http_${res.status}`);
+  return res.json();
+}
+
+async function livePrices(force = false) {
+  if (!force && priceCache.data && Date.now() - priceCache.at < PRICE_TTL_MS) {
+    return { ...priceCache.data, cached: true, age: Math.round((Date.now() - priceCache.at) / 1000) };
+  }
+  const prev = priceCache.data || {};
+  const got = { usd: 0, ton: 0, source: [] };
+
+  try {
+    const j = await fetchJson('https://api.wallex.ir/v1/markets');
+    const v = Number(j?.result?.USDTTMN?.stats?.lastPrice) || 0;
+    if (v > 1000) { got.usd = v; got.source.push('wallex'); }
+  } catch {}
+  if (!got.usd) {
+    try {
+      const j = await fetchJson('https://api.nobitex.ir/v2/orderbook/USDTIRT');
+      let v = Number(j?.lastTradePrice || j?.lastUpdate?.price || 0);
+      if (v > 1_000_000) v /= 10;
+      if (v > 1000) { got.usd = v; got.source.push('nobitex'); }
+    } catch {}
+  }
+  try {
+    const j = await fetchJson('https://api.binance.com/api/v3/ticker/price?symbol=TONUSDT');
+    const v = Number(j?.price) || 0;
+    if (v > 0) { got.ton = v; got.source.push('binance'); }
+  } catch {}
+  if (!got.ton) {
+    try {
+      const j = await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd');
+      const v = Number(j?.['the-open-network']?.usd) || 0;
+      if (v > 0) { got.ton = v; got.source.push('coingecko'); }
+    } catch {}
+  }
+
+  const envUsd = Number(process.env.USD_TOMAN || 0);
+  const envTon = Number(process.env.TON_USD || 0);
+  const usd = got.usd || envUsd || Number(prev.usd_toman || 0);
+  const ton = got.ton || envTon || Number(prev.ton_usd || 0);
+  if ((!got.usd && envUsd) || (!got.ton && envTon)) got.source.push('env');
+  const tonMarkup = Number(process.env.TON_MARKUP_PERCENT || 3);
+  const starsUsd = Number(process.env.STARS_USD || 0.0175);
+  const starsMarkup = Number(process.env.STARS_MARKUP_PERCENT || 12);
+  const ok = Boolean(usd && ton);
+  const data = {
+    ok,
+    usd_toman: Math.round(usd),
+    ton_usd: Number(ton.toFixed(4)),
+    ton_toman: usd && ton ? Math.round(ton * usd * (1 + tonMarkup / 100)) : Number(prev.ton_toman || 0),
+    stars_toman: usd ? Math.ceil((starsUsd * usd * (1 + starsMarkup / 100)) / 1000) * 1000 : Number(prev.stars_toman || 0),
+    stars_usd: starsUsd,
+    source: got.source.join('+') || prev.source || 'cache',
+    updated_at: new Date().toISOString(),
+    stale: false,
+    version: VERSION
+  };
+  if (ok) {
+    priceCache = { at: Date.now(), data };
+    return data;
+  }
+  if (prev.ok) {
+    return { ...prev, stale: true, age: Math.round((Date.now() - priceCache.at) / 1000) };
+  }
+  return { ...data, ok: false, error: 'prices_unavailable' };
+}
+
 async function handleApi(req, res, pathname) {
   const method = req.method;
 
@@ -333,6 +414,20 @@ async function handleApi(req, res, pathname) {
       ipv6: true,
       bot: { panel: '/bot', service: process.env.SERVICE_NAME || 'digitalxsh-bot' }
     }, req);
+  }
+
+  if (pathname === '/api/prices' && (method === 'GET' || method === 'HEAD')) {
+    if (!rateLimit(`prices:${clientIp(req)}`, 90, 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+    }
+    try {
+      const force = new URL(req.url, 'http://local').searchParams.get('refresh') === '1';
+      const data = await livePrices(force);
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      return sendJson(res, 200, data, req);
+    } catch (err) {
+      return sendJson(res, 200, { ok: false, error: 'prices_unavailable', detail: clean(err.message, 120) }, req);
+    }
   }
 
   if (pathname === '/api/config' && (method === 'GET' || method === 'HEAD')) {

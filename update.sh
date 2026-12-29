@@ -231,6 +231,16 @@ if systemctl is-active --quiet "$BOT_SERVICE"; then
     else
       warn "ربات ساخته شده ولی polling فعال نیست → اجرای doctor.sh آن را تعمیر می‌کند"
     fi
+    if [[ "$BOT_JSON" == *'"stars_pay_enabled": false'* ]]; then
+      ok "درگاه پرداخت استارز غیرفعال است (خرید استارز با کارت/گرام/کیف پول)"
+    fi
+    RATE_LINE="$(printf '%s' "$BOT_JSON" | sed -n 's/.*"ton_toman": \([0-9]*\).*"stars_toman": \([0-9]*\).*/GRAM=\1 STAR=\2/p')"
+    if [[ -n "$RATE_LINE" ]]; then
+      ok "نرخ لحظه‌ای: ${RATE_LINE} (تومان) — از پنل /bot قابل تغییر است"
+    fi
+    if [[ "$BOT_JSON" == *'"ages": null'* || "$BOT_JSON" == *'"ton_toman": 0'* ]]; then
+      warn "نرخ زنده هنوز دریافت نشده؛ در پنل /bot کارت «نرخ لحظه‌ای» را ببینید (یا نرخ دستی بگذارید)"
+    fi
   else
     ok "ربات آماده راه‌اندازی است — آدرس /bot را باز کنید"
   fi

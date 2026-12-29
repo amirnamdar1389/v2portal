@@ -215,12 +215,31 @@ def T(lang: str, key: str, **kw: Any) -> str:
 
 
 # ──────────────────────────────────────────────────────────── keyboards
-def btn(text: str, data: str) -> dict[str, str]:
-    return {"text": text, "callback_data": data[:64]}
+STYLES = ("primary", "success", "danger")
 
 
-def url_btn(text: str, url: str) -> dict[str, str]:
-    return {"text": text, "url": url}
+def btn(text: str, data: str, style: str | None = None, icon: str | None = None) -> dict:
+    """Inline button. `style` = primary/success/danger (Bot API 9.4).
+
+    Button text can't contain `<tg-emoji>`, so `icon` is the *id* of a custom
+    emoji (`icon_custom_emoji_id`); the emoji is also stripped from the caption
+    if it sneaks in (keeps labels clean and the glass look tidy).
+    """
+    out: dict = {"text": text, "callback_data": data[:64]}
+    if style in STYLES:
+        out["style"] = style
+    if icon:
+        out["icon_custom_emoji_id"] = str(icon)
+    return out
+
+
+def url_btn(text: str, url: str, style: str | None = None, icon: str | None = None) -> dict:
+    out: dict = {"text": text, "url": url}
+    if style in STYLES:
+        out["style"] = style
+    if icon:
+        out["icon_custom_emoji_id"] = str(icon)
+    return out
 
 
 def kb(*rows: list[dict]) -> dict:
@@ -229,13 +248,15 @@ def kb(*rows: list[dict]) -> dict:
 
 def main_menu(lang: str, is_admin: bool) -> dict:
     rows = [
-        [btn(T(lang, "menu_shop"), "shop")],
+        [btn(T(lang, "menu_shop"), "shop", style="primary")],
+        [btn(T(lang, "menu_rates"), "rates"), btn(T(lang, "menu_calc"), "calc")],
         [btn(T(lang, "menu_orders"), "orders"), btn(T(lang, "menu_profile"), "profile")],
+        [btn(T(lang, "menu_track"), "track"), btn(T(lang, "menu_alerts"), "alert:list")],
         [btn(T(lang, "menu_invite"), "invite"), btn(T(lang, "menu_support"), "support")],
         [btn(T(lang, "menu_rules"), "rules"), btn(T(lang, "language"), "lang:switch")],
     ]
     if is_admin:
-        rows.append([btn(T(lang, "menu_admin"), "adm")])
+        rows.append([btn(T(lang, "menu_admin"), "adm", style="success")])
     return kb(*rows)
 
 
@@ -251,5 +272,127 @@ def fmt_money(amount: int, lang: str = "fa") -> str:
     return f"{num} {'تومان' if lang == 'fa' else 'Toman'}"
 
 
+STATUS_LABELS = {
+    "pending": {"fa": "در انتظار پرداخت", "en": "Awaiting payment"},
+    "review": {"fa": "در حال بررسی", "en": "Under review"},
+    "approved": {"fa": "تأیید و تحویل شد", "en": "Approved & delivered"},
+    "rejected": {"fa": "رد شده", "en": "Rejected"},
+    "canceled": {"fa": "لغو شده", "en": "Cancelled"},
+}
+
+
+def status_label(status: str, lang: str = "fa") -> str:
+    entry = STATUS_LABELS.get((status or "").lower(), {})
+    return entry.get(lang) or entry.get("fa") or (status or "—")
+
+
 def fmt_stars(amount: int) -> str:
     return f"⭐ {int(amount):,}"
+
+
+# ───────────────────────────────────────────── v1.4.0 texts (live prices etc.)
+TEXTS.update({
+    "menu_rates": {"fa": "💱 نرخ لحظه‌ای", "en": "💱 Live rates"},
+    "menu_calc": {"fa": "🧮 محاسبه‌گر قیمت", "en": "🧮 Price calculator"},
+    "menu_track": {"fa": "🔎 پیگیری سفارش", "en": "🔎 Track order"},
+    "menu_alerts": {"fa": "🔔 هشدار قیمت", "en": "🔔 Price alerts"},
+
+    "rates_title": {
+        "fa": "<b>💱 نرخ لحظه‌ای بازار</b>\n\n"
+              "🇺🇸 دلار: <b>{usd}</b>\n"
+              "💎 گرام (TON): <b>{ton_toman}</b>  ·  ${ton_usd}\n"
+              "⭐️ استارز: <b>{stars}</b> برای هر استارز\n"
+              "🕒 آخرین به‌روزرسانی: {age}\n\n"
+              "<i>قیمت محصولات با همین نرخ‌ها محاسبه می‌شود؛ دیگر قیمت دستی نداریم.</i>",
+        "en": "<b>💱 Live market rates</b>\n\n"
+              "🇺🇸 USD: <b>{usd}</b>\n"
+              "💎 Gram (TON): <b>{ton_toman}</b>  ·  ${ton_usd}\n"
+              "⭐️ Stars: <b>{stars}</b> per star\n"
+              "🕒 Updated: {age}\n\n"
+              "<i>Product prices are computed from these rates.</i>"},
+    "rates_refresh": {"fa": "🔄 به‌روزرسانی نرخ", "en": "🔄 Refresh rates"},
+    "rates_stale": {"fa": "⚠️ نرخ‌ها قدیمی هستند — در حال به‌روزرسانی…",
+                    "en": "⚠️ Rates are stale — refreshing…"},
+    "rates_error": {"fa": "فعلاً نرخ‌ها در دسترس نیست؛ کمی بعد دوباره تلاش کنید.",
+                    "en": "Rates are unavailable right now, try again shortly."},
+
+    "calc_title": {
+        "fa": "<b>🧮 محاسبه‌گر قیمت</b>\n\nعدد استارز یا مقدار گرام را بفرستید:\n"
+              "• <code>100</code> → قیمت ۱۰۰ استارز\n• <code>2.5 TON</code> یا <code>2.5 gram</code> → قیمت گرام",
+        "en": "<b>🧮 Price calculator</b>\n\nSend a number of Stars or an amount of Gram:\n"
+              "• <code>100</code> → price for 100 Stars\n• <code>2.5 TON</code> or <code>2.5 gram</code> → Gram price"},
+    "calc_result": {
+        "fa": "⭐️ <b>{stars}</b> استارز ≈ <b>{stars_price}</b>\n💎 <b>{ton}</b> گرام ≈ <b>{ton_price}</b>\n\n"
+              "<i>نرخ لحظه‌ای: {line}</i>",
+        "en": "⭐️ <b>{stars}</b> Stars ≈ <b>{stars_price}</b>\n💎 <b>{ton}</b> Gram ≈ <b>{ton_price}</b>\n\n"
+              "<i>Live: {line}</i>"},
+    "calc_hint": {"fa": "مثلاً <code>500</code> یا <code>1.5 ton</code> را بفرستید.",
+                  "en": "Send e.g. <code>500</code> or <code>1.5 ton</code>."},
+
+    "alert_title": {
+        "fa": "<b>🔔 هشدار قیمت</b>\n\nقیمت هدف گرام به تومان را بفرستید تا وقتی به آن رسید خبرتان کنم.\n"
+              "مثال: <code>65000</code>\n\n{hint}",
+        "en": "<b>🔔 Price alerts</b>\n\nSend a target Gram price in Toman and I'll ping you when it hits.\n"
+              "Example: <code>65000</code>\n\n{hint}"},
+    "alert_set": {"fa": "✅ هشدار ثبت شد: وقتی گرام به {target} برسد خبر می‌دهم.",
+                  "en": "✅ Alert saved: I'll ping you when Gram reaches {target}."},
+    "alert_none": {"fa": "هنوز هشداری ثبت نکرده‌اید.", "en": "You have no alerts yet."},
+    "alert_list": {"fa": "<b>🔔 هشدارهای فعال</b>\n\n{items}", "en": "<b>🔔 Active alerts</b>\n\n{items}"},
+    "alert_fired": {"fa": "🔔 <b>قیمت هدف رسید!</b>\n\nگرام الان {price} است (هدف شما: {target}).",
+                    "en": "🔔 <b>Target hit!</b>\n\nGram is now {price} (your target: {target})."},
+    "alert_clear": {"fa": "🗑 پاک کردن هشدارها", "en": "🗑 Clear alerts"},
+    "alert_cleared": {"fa": "همه هشدارها پاک شد.", "en": "All alerts cleared."},
+
+    "track_prompt": {"fa": "🔎 کد سفارش را بفرستید (مثل <code>DXS-4F2A9C</code>).",
+                     "en": "🔎 Send your order code (e.g. <code>DXS-4F2A9C</code>)."},
+    "track_found": {
+        "fa": "🔎 <b>سفارش {code}</b>\n\nمحصول: {title}\nمبلغ: {total}\nوضعیت: {status}\nزمان: {when}",
+        "en": "🔎 <b>Order {code}</b>\n\nItem: {title}\nAmount: {total}\nStatus: {status}\nWhen: {when}"},
+    "track_missing": {"fa": "سفارشی با این کد پیدا نشد.", "en": "No order found with that code."},
+
+    "top_title": {"fa": "<b>🏆 برترین دعوت‌کنندگان</b>\n\n{items}",
+                  "en": "<b>🏆 Top inviters</b>\n\n{items}"},
+    "top_empty": {"fa": "هنوز کسی دعوت نکرده — اولین نفر باشید!",
+                  "en": "No invites yet — be the first!"},
+
+    "status_title": {
+        "fa": "<b>📊 وضعیت سرویس</b>\n\nسایت: {site}\nربات: {bot}\nنرخ‌ها: {rates}\nسفارش‌ها: {orders}",
+        "en": "<b>📊 Service status</b>\n\nSite: {site}\nBot: {bot}\nRates: {rates}\nOrders: {orders}"},
+
+    "stars_pay_disabled": {
+        "fa": "پرداخت با استارز غیرفعال است — برای خرید استارز از کارت به کارت، گرام یا کیف پول استفاده کنید.",
+        "en": "Stars payment is disabled — pay by card, Gram or wallet to buy Stars."},
+
+    "live_badge": {"fa": "نرخ لحظه‌ای", "en": "live price"},
+    "price_stale_warn": {"fa": "⚠️ نرخ لحظه‌ای در دسترس نیست؛ قیمت آخرین نرخ معتبر است.",
+                         "en": "⚠️ Live rate unavailable; showing the last known price."},
+
+    "adm_rates_btn": {"fa": "💱 نرخ‌ها", "en": "💱 Rates"},
+    "adm_rates": {
+        "fa": "<b>💱 نرخ‌های فعلی</b>\n\nدلار: {usd}\nگرام: {ton} (${ton_usd})\nاستارز: {stars}\n"
+              "منبع: {source}\nبه‌روزرسانی: {age}\n\nمارک‌آپ گرام: {ton_markup}٪ · مارک‌آپ استارز: {stars_markup}٪\n"
+              "نرخ دستی دلار: {manual}",
+        "en": "<b>💱 Current rates</b>\n\nUSD: {usd}\nGram: {ton} (${ton_usd})\nStars: {stars}\n"
+              "Source: {source}\nUpdated: {age}\n\nGram markup: {ton_markup}% · Stars markup: {stars_markup}%\n"
+              "Manual USD: {manual}"},
+    "adm_ask_manual_rate": {"fa": "نرخ دستی دلار (تومان) را بفرستید — 0 برای غیرفعال کردن:",
+                            "en": "Send manual USD rate in Toman — 0 to disable:"},
+    "adm_ask_stars_usd": {"fa": "قیمت دلاری هر استارز (مثلاً 0.0175):",
+                          "en": "USD price per Star (e.g. 0.0175):"},
+    "adm_ask_stars_markup": {"fa": "درصد مارک‌آپ استارز:", "en": "Stars markup percent:"},
+    "adm_ask_ton_markup": {"fa": "درصد مارک‌آپ گرام:", "en": "Gram markup percent:"},
+    "adm_rates_saved": {"fa": "✅ نرخ‌ها ذخیره شد.", "en": "✅ Rates saved."},
+
+    "adm_emoji_btn": {"fa": "😀 ایموجی پرمیوم", "en": "😀 Premium emoji"},
+    "adm_emoji_help": {
+        "fa": "<b>😀 ایموجی پرمیوم</b>\n\nوضعیت: {state}\nتعداد شناسه‌ها: {count}\n\n"
+              "برای افزودن، یک ایموجی پرمیوم را برای ربات بفرستید؛ شناسه‌اش را می‌گیرم و ذخیره می‌کنم.\n"
+              "برای خاموش/روشن: <code>/emoji off</code> یا <code>/emoji on</code>",
+        "en": "<b>😀 Premium emoji</b>\n\nState: {state}\nIDs: {count}\n\n"
+              "Send any premium emoji to the bot and I'll capture its id.\n"
+              "Toggle with <code>/emoji off</code> / <code>/emoji on</code>"},
+    "adm_emoji_seen": {"fa": "✅ شناسه ثبت شد: <code>{id}</code>\nاز این پس به‌عنوان «{emoji}» استفاده می‌شود.",
+                       "en": "✅ Saved id <code>{id}</code> for {emoji}."},
+    "adm_emoji_off": {"fa": "ایموجی پرمیوم خاموش شد.", "en": "Premium emoji disabled."},
+    "adm_emoji_on": {"fa": "ایموجی پرمیوم روشن شد.", "en": "Premium emoji enabled."},
+})

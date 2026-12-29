@@ -134,9 +134,44 @@ async function boot(path) {
     dd.window.close();
   }
 
+  console.log('\n── live prices (Gram / Stars) ──');
+  const pr = await (await fetch(BASE + '/api/prices')).json();
+  ok(typeof pr.ok === 'boolean' && 'ton_toman' in pr && 'stars_toman' in pr && 'usd_toman' in pr,
+    'prices API shape', JSON.stringify(Object.keys(pr)));
+  ok(!('token' in pr) && !('bot_token' in pr), 'prices API leaks no secrets');
+
+  dom = await boot('/fa');
+  let ww = dom.window, dd = ww.document;
+  ok(Boolean(dd.getElementById('liveRates')), 'live rates strip exists in the hero');
+  ok(ww.DXS_PRICES && typeof ww.DXS_PRICES.price === 'function', 'DXS_PRICES client is ready');
+  ok(ww.DXS_PRICES.price({ stars: 100, toman: 450000 }) === 450000,
+    'price() falls back to the static price until rates arrive');
+  ok(ww.DXS_PRICES.use({ ok: true, usd_toman: 96000, ton_usd: 7.1, ton_toman: 7000000,
+                        stars_toman: 2000, source: 'qa', stale: false,
+                        updated_at: new Date().toISOString() }), 'price snapshot injectable');
+  await new Promise((r) => setTimeout(r, 80));
+  const strip = dd.getElementById('liveRates');
+  ok(!strip.hidden, 'ticker becomes visible when rates arrive');
+  ok(/۷٬۰۰۰٬۰۰۰/.test(strip.textContent), 'ticker shows the GRAM price', strip.textContent);
+  ok(/۲٬۰۰۰/.test(strip.textContent), 'ticker shows the Stars price', strip.textContent);
+
+  const svcSel = dd.getElementById('svcSelect');
+  svcSel.value = 'stars';
+  svcSel.dispatchEvent(new ww.Event('change', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 60));
+  const planSel = dd.getElementById('planSelect');
+  planSel.value = 's100';
+  planSel.dispatchEvent(new ww.Event('change', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 90));
+  ok(/۲۰۰٬۰۰۰/.test(dd.getElementById('orderTotal').textContent),
+    'Stars plan is priced from the live rate', dd.getElementById('orderTotal').textContent);
+  const payOpts = Array.from(dd.getElementById('paySelect').options);
+  ok(!payOpts.some((o) => o.value === 'stars'), 'Stars gateway is not offered at checkout');
+  dom.window.close();
+
   console.log('\n── health / sitemap ──');
   const health = await (await fetch(BASE + '/api/health')).json();
-  ok(/^1\.3\./.test(health.version), 'health version ' + health.version);
+  ok(/^1\.4\./.test(health.version), 'health version ' + health.version);
   ok(health.bot && health.bot.panel === '/bot', 'health exposes bot panel');
   const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
   ok((sitemap.match(/<loc>/g) || []).length >= 85, 'sitemap has ≥85 urls');

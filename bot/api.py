@@ -31,9 +31,51 @@ class TelegramError(Exception):
 class Api:
     """Thin wrapper around https://api.telegram.org/bot<token>/<method>."""
 
-    def __init__(self, token: str, timeout: int = 40):
+    # v1.4.0 — premium emoji (Bot API 9.4), message effects and graceful degrade
+    def __init__(self, token: str, timeout: int = 40, emoji=None, on_premium_error=None):
         self.token = token
         self.timeout = timeout
+        self.emoji = emoji                # bot.emoji.EmojiSet | None
+        self.on_premium_error = on_premium_error
+        self.effect_enabled = True
+
+    # ---------------------------------------------------------- premium layer
+    def _premium_text(self, text: str) -> str:
+        if not self.emoji:
+            return text
+        try:
+            return self.emoji.premiumize(text)
+        except Exception:  # noqa: BLE001
+            return text
+
+    def _premium_markup(self, markup):
+        if not self.emoji or not markup:
+            return markup
+        try:
+            return self.emoji.markup(markup)
+        except Exception:  # noqa: BLE001
+            return markup
+
+    def disable_premium(self) -> None:
+        """Called when Telegram rejects custom emoji (bot owner has no Premium)."""
+        if self.emoji and getattr(self.emoji, "enabled", False):
+            self.emoji.enabled = False
+            log.warning("premium emoji disabled — Telegram rejected tg-emoji markup")
+        if self.on_premium_error:
+            try:
+                self.on_premium_error()
+            except Exception:  # noqa: BLE001
+                pass
+
+    @staticmethod
+    def _is_emoji_error(exc: "TelegramError") -> bool:
+        desc = (exc.description or "").lower()
+        return exc.code == 400 and ("emoji" in desc or "entit" in desc or "parse" in desc)
+
+    @staticmethod
+    def _is_effect_error(exc: "TelegramError") -> bool:
+        desc = (exc.description or "").lower()
+        return exc.code == 400 and "effect" in desc
 
     # ------------------------------------------------------------------ core
     def call(self, method: str, files: dict[str, Any] | None = None, **params: Any) -> Any:
@@ -110,30 +152,59 @@ class Api:
         )
 
     def send_message(self, chat_id: int, text: str, keyboard: dict | None = None, **kw: Any) -> dict:
-        return self.call(
-            "sendMessage",
+        """sendMessage with premium emoji, optional message effect and auto-degrade.
+
+        `effect` accepts a Bot API message_effect_id (e.g. the 🎉 confetti effect
+        ``5046509860389126442``); if Telegram dislikes it the message is resent
+        without it, so a cosmetic feature can never break a real sale.
+        """
+        effect = kw.pop("effect", None)
+        if effect and not self.effect_enabled:
+            effect = None
+        payload = dict(
             chat_id=chat_id,
-            text=text,
+            text=self._premium_text(text),
             parse_mode=kw.pop("parse_mode", "HTML"),
             disable_web_page_preview=True,
-            reply_markup=keyboard,
+            reply_markup=self._premium_markup(keyboard),
             **kw,
         )
+        if effect:
+            payload["message_effect_id"] = str(effect)
+        try:
+            return self.call("sendMessage", **payload)
+        except TelegramError as exc:
+            if self._is_emoji_error(exc) and "text" in payload:
+                self.disable_premium()
+                payload["text"] = text
+                payload["reply_markup"] = keyboard
+                return self.call("sendMessage", **payload)
+            if self._is_effect_error(exc) and "message_effect_id" in payload:
+                log.warning("message effect rejected — disabling effects")
+                self.effect_enabled = False
+                payload.pop("message_effect_id")
+                return self.call("sendMessage", **payload)
+            raise
 
     def edit_message(self, chat_id: int, message_id: int, text: str, keyboard: dict | None = None) -> Any:
+        payload = dict(
+            chat_id=chat_id,
+            message_id=message_id,
+            text=self._premium_text(text),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+            reply_markup=self._premium_markup(keyboard),
+        )
         try:
-            return self.call(
-                "editMessageText",
-                chat_id=chat_id,
-                message_id=message_id,
-                text=text,
-                parse_mode="HTML",
-                disable_web_page_preview=True,
-                reply_markup=keyboard,
-            )
+            return self.call("editMessageText", **payload)
         except TelegramError as exc:
             if "not modified" in exc.description:
                 return None
+            if self._is_emoji_error(exc):
+                self.disable_premium()
+                payload["text"] = text
+                payload["reply_markup"] = keyboard
+                return self.call("editMessageText", **payload)
             raise
 
     def answer_callback(self, callback_id: str, text: str = "", alert: bool = False) -> Any:
@@ -170,6 +241,10 @@ class Api:
 
     def get_webhook_info(self) -> dict[str, Any]:
         return self.call("getWebhookInfo")
+
+    def get_custom_emoji_stickers(self, ids: list[str]) -> list[dict[str, Any]]:
+        """Validate custom emoji IDs (Bot API: getCustomEmojiStickers)."""
+        return self.call("getCustomEmojiStickers", custom_emoji_ids=ids[:200])
 
     def get_me_safe(self) -> dict[str, Any] | None:
         try:
