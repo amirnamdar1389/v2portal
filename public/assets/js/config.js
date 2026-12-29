@@ -73,10 +73,11 @@ window.DXS = {
       icon: 'star',
       accent: 'stars',
       popular: true,
+      live: 'stars',
       plans: [
-        { id: 's50',  toman: 220000 },
-        { id: 's100', toman: 450000 },
-        { id: 's200', toman: 900000, best: true }
+        { id: 's50',  stars: 50,  toman: 100000 },
+        { id: 's100', stars: 100, toman: 200000 },
+        { id: 's200', stars: 200, toman: 400000, best: true }
       ]
     },
     {

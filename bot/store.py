@@ -53,7 +53,19 @@ CREATE TABLE IF NOT EXISTS products (
   delivery_en TEXT,
   active      INTEGER DEFAULT 1,
   sort        INTEGER DEFAULT 100,
+  price_mode  TEXT DEFAULT 'fixed',
+  price_value REAL DEFAULT 0,
   created_at  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS price_alerts (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL,
+  target_toman INTEGER NOT NULL,
+  direction    TEXT DEFAULT 'below',
+  asset        TEXT DEFAULT 'ton',
+  created_at   TEXT,
+  notified     INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -133,6 +145,25 @@ DEFAULT_SETTINGS = {
     "welcome_text": "",
     "rules_text": "",
     "min_topup": "50000",
+    # ── v1.4.0 ── live pricing
+    "rate_ttl": "300",
+    "rates_json": "{}",
+    "rate_usd_toman": "0",
+    "rate_ton_usd": "0",
+    "rate_updated_at": "0",
+    "rate_source": "",
+    "rate_error": "",
+    "usd_toman_manual": "0",
+    "stars_usd": "0.0175",
+    "stars_markup_percent": "12",
+    "ton_markup_percent": "3",
+    # ── v1.4.0 ── payments / emoji / extras
+    "stars_pay_enabled": "0",
+    "emoji_premium": "1",
+    "emoji_overrides": "{}",
+    "track_enabled": "1",
+    "alerts_enabled": "1",
+    "effect_enabled": "1",
 }
 
 SEED_CATEGORIES = [
@@ -142,21 +173,36 @@ SEED_CATEGORIES = [
     ("growth", "🚀", "بوست و ممبر", "Boost & Members", 40),
 ]
 
+# (cat, emoji, fa, en, desc_fa, desc_en, price_toman, price_stars, stock, delivery_fa, delivery_en,
+#  price_mode, price_value)  →  price_mode "stars"/"ton" = live pricing from the rates API
 SEED_PRODUCTS = [
     ("premium", "💎", "پریمیوم ۳ ماهه", "Premium 3 months", "فعال‌سازی روی اکانت خودتان، بدون نیاز به رمز و کد.",
-     "Activated on your account, no password needed.", 3800000, 950, 50, "۱ تا ۵ دقیقه", "1–5 minutes"),
+     "Activated on your account, no password needed.", 3800000, 950, 50, "۱ تا ۵ دقیقه", "1–5 minutes",
+     "fixed", 0),
     ("premium", "👑", "پریمیوم ۶ ماهه", "Premium 6 months", "بهترین ارزش — ۶ ماه پریمیوم با تحویل فوری.",
-     "Best value — 6 months with instant delivery.", 4950000, 1250, 50, "۱ تا ۵ دقیقه", "1–5 minutes"),
+     "Best value — 6 months with instant delivery.", 4950000, 1250, 50, "۱ تا ۵ دقیقه", "1–5 minutes",
+     "fixed", 0),
     ("premium", "🏆", "پریمیوم ۱۲ ماهه", "Premium 12 months", "یک سال کامل پریمیوم با بیشترین تخفیف.",
-     "A full year of Premium at the biggest discount.", 9000000, 2200, 30, "۱ تا ۵ دقیقه", "1–5 minutes"),
-    ("stars", "⭐", "۱۰۰ استارز", "100 Stars", "افزایش موجودی استارز برای هدیه و خرید.",
-     "Top up Stars for gifts and purchases.", 450000, 55, 200, "زیر ۱ دقیقه", "under 1 minute"),
-    ("stars", "🌟", "۲۰۰ استارز", "200 Stars", "اقتصادی‌ترین بسته استارز.", "The most economical Stars pack.",
-     900000, 105, 200, "زیر ۱ دقیقه", "under 1 minute"),
-    ("gram", "🎁", "هدیه گرام", "Gram gift", "هدیه رسمی گرام با قیمت توافقی — از پشتیبانی استعلام بگیرید.",
-     "Official Gram gift with negotiated price — ask support.", 0, 0, 999, "۵ تا ۳۰ دقیقه", "5–30 minutes"),
+     "A full year of Premium at the biggest discount.", 9000000, 2200, 30, "۱ تا ۵ دقیقه", "1–5 minutes",
+     "fixed", 0),
+    ("stars", "⭐", "۱۰۰ استارز", "100 Stars", "قیمت بر اساس نرخ لحظه‌ای استارز محاسبه می‌شود.",
+     "Price is computed from the live Stars rate.", 200000, 55, 200, "زیر ۱ دقیقه", "under 1 minute",
+     "stars", 100),
+    ("stars", "🌟", "۲۰۰ استارز", "200 Stars", "اقتصادی‌ترین بسته استارز با نرخ زنده.",
+     "The most economical Stars pack, live priced.", 400000, 105, 200, "زیر ۱ دقیقه", "under 1 minute",
+     "stars", 200),
+    ("stars", "✨", "۵۰۰ استارز", "500 Stars", "بسته حرفه‌ای استارز برای هدیه‌های سنگین.",
+     "Pro Stars pack for bigger gifts.", 1000000, 255, 100, "زیر ۱ دقیقه", "under 1 minute",
+     "stars", 500),
+    ("gram", "🎁", "هدیه گرام", "Gram gift", "قیمت بر اساس نرخ لحظه‌ای گرام — بدون قیمت دستی.",
+     "Priced live from the Gram rate — never hand-typed.", 0, 0, 999, "۵ تا ۳۰ دقیقه", "5–30 minutes",
+     "ton", 2.5),
+    ("gram", "💎", "گرام ۵ عددی", "5 Gram", "بسته گرام با محاسبه لحظه‌ای نرخ TON.",
+     "Gram pack priced from the live TON rate.", 0, 0, 200, "۵ تا ۳۰ دقیقه", "5–30 minutes",
+     "ton", 5.0),
     ("growth", "🚀", "۵ بوست کانال", "5 channel boosts", "بالا بردن سطح کانال با بوست قانونی.",
-     "Level up your channel with legitimate boosts.", 0, 0, 999, "تا ۴۸ ساعت", "up to 48h"),
+     "Level up your channel with legitimate boosts.", 0, 0, 999, "تا ۴۸ ساعت", "up to 48h",
+     "fixed", 0),
 ]
 
 
@@ -177,7 +223,8 @@ class Store:
     # ------------------------------------------------------------------ basics
     def _migrate(self) -> None:
         cols = {r["name"] for r in self.q("PRAGMA table_info(products)")}
-        for name, decl in (("delivery_fa", "TEXT"), ("delivery_en", "TEXT"), ("emoji", "TEXT DEFAULT '🛍'")):
+        for name, decl in (("delivery_fa", "TEXT"), ("delivery_en", "TEXT"), ("emoji", "TEXT DEFAULT '🛍'"),
+                           ("price_mode", "TEXT DEFAULT 'fixed'"), ("price_value", "REAL DEFAULT 0")):
             if name not in cols:
                 self.conn.execute(f"ALTER TABLE products ADD COLUMN {name} {decl}")
         self.conn.commit()
@@ -207,6 +254,49 @@ class Store:
         self.x("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                (key, str(value)))
 
+    def set_settings(self, values: dict[str, Any]) -> None:
+        """Write many settings in one transaction."""
+        self.conn.executemany(
+            "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            [(k, str(v)) for k, v in values.items()],
+        )
+        self.conn.commit()
+
+    # ---------------------------------------------------------- price alerts
+    def add_alert(self, user_id: int, target_toman: int, direction: str = "below",
+                  asset: str = "ton") -> int:
+        return self.x(
+            "INSERT INTO price_alerts(user_id,target_toman,direction,asset,created_at) VALUES(?,?,?,?,?)",
+            (user_id, target_toman, direction, asset, now()),
+        )
+
+    def alerts(self, only_active: bool = True) -> list[sqlite3.Row]:
+        sql = "SELECT * FROM price_alerts"
+        if only_active:
+            sql += " WHERE notified=0"
+        return self.q(sql + " ORDER BY id DESC LIMIT 500")
+
+    def user_alerts(self, user_id: int) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM price_alerts WHERE user_id=? AND notified=0 ORDER BY id DESC",
+                      (user_id,))
+
+    def mark_alert(self, alert_id: int) -> None:
+        self.x("UPDATE price_alerts SET notified=1 WHERE id=?", (alert_id,))
+
+    def del_alerts(self, user_id: int) -> None:
+        self.x("UPDATE price_alerts SET notified=1 WHERE user_id=? AND notified=0", (user_id,))
+
+    # -------------------------------------------------------- leaderboard
+    def top_inviters(self, limit: int = 5) -> list[sqlite3.Row]:
+        return self.q(
+            "SELECT referrer AS id, COUNT(*) AS invites FROM users "
+            "WHERE referrer IS NOT NULL GROUP BY referrer ORDER BY invites DESC LIMIT ?",
+            (limit,),
+        )
+
+    def track_order(self, code: str) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM orders WHERE code=? COLLATE NOCASE", (code.strip(),))
+
     def all_settings(self) -> dict[str, str]:
         data = dict(DEFAULT_SETTINGS)
         for row in self.q("SELECT key,value FROM settings"):
@@ -221,12 +311,15 @@ class Store:
                        (slug, emoji, fa, en, sort))
         if not self.q("SELECT 1 FROM products LIMIT 1"):
             cats = {r["slug"]: r["id"] for r in self.q("SELECT id,slug FROM categories")}
-            for cat, emoji, fa, en, dfa, den, price, stars, stock, d1, d2 in SEED_PRODUCTS:
+            for row in SEED_PRODUCTS:
+                (cat, emoji, fa, en, dfa, den, price, stars, stock, d1, d2,
+                 mode, value) = row
                 self.x(
                     """INSERT INTO products(category_id,emoji,title_fa,title_en,desc_fa,desc_en,
-                       price_toman,price_stars,stock,delivery_fa,delivery_en,created_at)
-                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-                    (cats.get(cat), emoji, fa, en, dfa, den, price, stars, stock, d1, d2, now()),
+                       price_toman,price_stars,stock,delivery_fa,delivery_en,price_mode,price_value,created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (cats.get(cat), emoji, fa, en, dfa, den, price, stars, stock, d1, d2,
+                     mode, value, now()),
                 )
 
     # ------------------------------------------------------------------ users

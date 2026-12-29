@@ -14,7 +14,7 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.3.2-5b8bff)](#تغییرات-نسخه-132)
+[![Version](https://img.shields.io/badge/version-1.4.0-5b8bff)](#تغییرات-نسخه-۱۴۰)
 [![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
@@ -310,6 +310,17 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۱.۴.۰
+
+- **قیمت زنده از API**: نرخ گرام (TON) و استارز به‌صورت لحظه‌ای از منابع عمومی گرفته می‌شود
+  (والکس/نوبیتکس برای دلار، بایننس/OKX/کوین‌گکو برای TON) و بسته‌های نرخ‌محور خودکار قیمت می‌خورند
+- **سایت**: نوار شیشه‌ای «نرخ لحظه‌ای» در هیرو + `/api/prices` (پروکسی سمت سرور) و قیمت زندهٔ استارز در ویزارد
+- **درگاه استارز غیرفعال شد** — خرید استارز فقط با کارت‌به‌کارت، گرام یا کیف پول
+- **ایموجی پرمیوم** با ۴۶ شناسهٔ تأییدشده در همهٔ پیام‌ها و دکمه‌ها (با تنزل خودکار اگر مالک ربات پریمیوم نداشته باشد)
+- دکمه‌های **شیشه‌ای** با رنگ‌های Bot API 9.4 و **message effects** برای لحظه‌های مهم
+- قابلیت‌های تازه: `/rates`، `/calc`، هشدار قیمت، `/track`، `/top`، `/status`، کارت نرخ‌ها و مدیریت ایموجی در پنل
+- تست‌های جدید: `tests/test_rates.py` (۲۵ سنجه) — مجموع تست‌ها به **۱۹۰ سنجه** رسید
 
 ## تغییرات نسخه ۱.۳.۲
 

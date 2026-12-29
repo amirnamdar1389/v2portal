@@ -100,13 +100,28 @@
     return tiers.reduce((pct, tier) => (qty >= tier.min ? Math.max(pct, tier.percent) : pct), 0);
   }
 
+  /* v1.4.0 — live price: Gram/Stars plans follow /api/prices, fixed plans stay. */
+  function planToman(plan) {
+    if (!plan) return 0;
+    const live = window.DXS_PRICES;
+    const priced = live && typeof live.price === 'function' ? live.price(plan) : 0;
+    return priced || plan.toman || 0;
+  }
+
+  document.addEventListener('dxs:prices', function () {
+    try {
+      if (typeof fillPlanSelect === 'function') fillPlanSelect();
+      if (typeof updateTotalsUI === 'function') updateTotalsUI();
+    } catch (err) { /* the price feed must never break the wizard */ }
+  });
+
   function computeTotals() {
     const svc = currentService();
     const plan = currentPlan();
-    if (isQuote(svc) || !plan.toman) {
+    if (isQuote(svc) || !planToman(plan)) {
       return { quote: true, base: 0, volumePct: 0, volumeAmount: 0, codePct: 0, codeAmount: 0, total: 0, saved: 0 };
     }
-    const base = plan.toman * state.qty;
+    const base = planToman(plan) * state.qty;
     const volumePct = volumePercent(state.qty);
     const volumeAmount = Math.round((base * volumePct) / 100);
     const codePct = state.code ? state.code.percent : 0;
@@ -128,8 +143,8 @@
     return [
       { id: 'card', label: t('order.paymentCard') },
       { id: 'gateway', label: t('order.paymentGateway') },
-      { id: 'usdt', label: t('order.paymentUsdt') },
-      { id: 'stars', label: t('order.paymentStars') }
+      { id: 'usdt', label: t('order.paymentUsdt') }
+      /* v1.4.0 — the Stars gateway is disabled by request, so it is not offered */
     ];
   }
   const paymentLabel = (id) => (paymentOptions().find((p) => p.id === id) || paymentOptions()[0]).label;
@@ -326,7 +341,7 @@
     sel.innerHTML = svc.plans
       .map((p) => {
         const label = planLabel(svc.id, p.id);
-        const price = isQuote(svc) || !p.toman ? t('services.priceInBot') : money(p.toman);
+        const price = isQuote(svc) || !planToman(p) ? t('services.priceInBot') : money(planToman(p));
         return `<option value="${p.id}">${label} — ${price}</option>`;
       })
       .join('');

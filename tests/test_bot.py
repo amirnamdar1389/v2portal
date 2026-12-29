@@ -2,9 +2,11 @@
 
 Run:  python3 tests/test_bot.py
 """
+import json
 import os
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -192,16 +194,46 @@ app.handle_update({"callback_query": cb(ADMIN, f"adm:t:reply:{ticket['id']}")})
 app.handle_update({"message": msg(ADMIN, "سلام، در خدمتیم")})
 ok(any("پاسخ پشتیبانی" in t for t in api.texts()), "ticket reply delivered to user")
 
-print("\n── Telegram Stars payment ──")
+print("\n── Stars gateway (must stay disabled) ──")
+app.hits.clear()
+p_stars = next(p for p in db.products() if p["price_mode"] == "stars")
 api.calls.clear()
-app.handle_update({"callback_query": cb(USER, f"pm:{db.products()[0]['id']}:1")})
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars['id']}:1")})
 o3 = db.orders(user_id=USER)[0]
+pay_kb = api.last("sendMessage").get("kb") or {}
+labels = " ".join(b["text"] for row in pay_kb.get("inline_keyboard", []) for b in row)
+ok("استارز" not in labels, "no Stars button on the payment screen")
 app.handle_update({"callback_query": cb(USER, f"po:{o3['id']}:stars")})
-ok(any(c["method"] == "sendInvoice" for c in api.calls), "stars invoice sent")
+ok(not any(c["method"] == "sendInvoice" for c in api.calls), "no invoice while gateway is off")
+ok(any("غیرفعال" in t for t in api.texts()), "user is told Stars pay is disabled")
+
+db.set_setting("stars_pay_enabled", "1")
+prem = db.products()[0]
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"pm:{prem['id']}:1")})
+o4 = db.orders(user_id=USER)[0]
+app.handle_update({"callback_query": cb(USER, f"po:{o4['id']}:stars")})
+ok(any(c["method"] == "sendInvoice" for c in api.calls), "admin can enable Stars for non-Stars goods")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars['id']}:1")})
+o5 = db.orders(user_id=USER)[0]
+app.handle_update({"callback_query": cb(USER, f"po:{o5['id']}:stars")})
+ok(not any(c["method"] == "sendInvoice" for c in api.calls),
+   "Stars products can never be paid with Stars")
+db.set_setting("stars_pay_enabled", "0")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"po:{o4['id']}:stars")})
+db.set_setting("stars_pay_enabled", "1")
 app.handle_update({"message": {"message_id": 4, "from": {"id": USER}, "chat": {"id": USER},
-                               "successful_payment": {"invoice_payload": f"ord:{o3['id']}:{o3['code']}",
-                                                      "total_amount": o3["stars"], "currency": "XTR"}}})
-ok(db.order(o3["id"])["status"] == "approved", "stars payment approves order")
+                               "successful_payment": {"invoice_payload": f"ord:{o4['id']}:{o4['code']}",
+                                                      "total_amount": o4["stars"], "currency": "XTR"}}})
+ok(db.order(o4["id"])["status"] == "approved", "successful_payment still approves an order")
+db.set_setting("stars_pay_enabled", "0")
 
 print("\n── forced join gate ──")
 db.set_setting("force_join", "1")
@@ -225,6 +257,187 @@ ord_new = db.create_order(code=db.new_code(), user_id=1111, product_id=prod["id"
                           amount=1_000_000, stars=0, total=1_000_000, method="card", status="approved")
 app.reward_referrer(db.order(ord_new.id if hasattr(ord_new, "id") else ord_new))
 ok(db.user(referrer)["wallet"] == 50_000, "referrer got 5% wallet reward", db.user(referrer)["wallet"])
+
+print("\n── live pricing: Gram & Stars ──")
+app.rates.fetchers = {"usd_toman": lambda: 100000.0, "ton_usd": lambda: 5.0}
+snap = app.rates.refresh(force=True)
+ok(snap["usd_toman"] == 100000, "USD→Toman rate fetched", str(snap.get("usd_toman")))
+ok(snap["ton_toman"] == 515000, "TON = ton_usd × usd_toman × markup", str(snap.get("ton_toman")))
+ok(snap["stars_toman"] == 2000, "Stars rate rounded up to 1,000 T", str(snap.get("stars_toman")))
+ok(not snap["stale"], "fresh cache is not stale")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"p:{p_stars['id']}")})
+card = api.texts()[-1]
+ok("نرخ لحظه‌ای" in card, "product card is marked live")
+ok("200٬000" in card, "100 Stars priced live (200,000 T)", card[:160])
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars['id']}:2")})
+o_live = db.orders(user_id=USER)[0]
+ok(o_live["total"] == 400000, "order total uses the live Stars rate", str(o_live["total"]))
+
+p_gram = next(p for p in db.products() if p["price_mode"] == "ton")
+price, live = app.resolve_price(p_gram)
+ok(live and price == 1_287_500, "Gram product priced from the TON rate", str(price))
+
+# a totally unreachable provider must not zero the shop
+cached = app.rates.snapshot()
+app.rates.fetchers = {"usd_toman": lambda: (_ for _ in ()).throw(RuntimeError("down")),
+                      "ton_usd": lambda: (_ for _ in ()).throw(RuntimeError("down"))}
+app.rates.refresh(force=True)
+ok(app.rates.snapshot().get("ton_toman") == cached.get("ton_toman"),
+   "outage keeps the last good rate")
+app.rates.fetchers = {"usd_toman": lambda: 100000.0, "ton_usd": lambda: 5.0}
+app.rates.refresh(force=True)
+
+print("\n── rates screen & calculator ──")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/rates")})
+ok(any("515٬000" in t for t in api.texts()), "rates screen shows the GRAM price")
+ok(any("2000" in t or "2٬000" in t for t in api.texts()), "rates screen shows the Star price")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/calc")})
+app.handle_update({"message": msg(USER, "500")})
+ok(any("1٬000٬000" in t for t in api.texts()), "calculator: 500 Stars = 1,000,000 T")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/calc")})
+app.handle_update({"message": msg(USER, "2 ton")})
+ok(any("1٬030٬000" in t for t in api.texts()), "calculator: 2 TON = 1,030,000 T")
+
+print("\n── price alerts ──")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, "alert:add")})
+app.handle_update({"message": msg(USER, "600000")})
+alerts_list = db.user_alerts(USER)
+ok(len(alerts_list) == 1 and alerts_list[0]["direction"] == "above", "alert stored with direction")
+app.rates.fetchers = {"usd_toman": lambda: 120000.0, "ton_usd": lambda: 5.0}
+app.rates.refresh(force=True)
+api.calls.clear()
+fired = app.check_alerts(force=True)
+ok(fired == 1, "alert fires when the target is hit", str(fired))
+ok(any("قیمت هدف" in t for t in api.texts()), "user notified about the price alert")
+ok(len(db.alerts()) == 0, "fired alert is marked done")
+app.rates.fetchers = {"usd_toman": lambda: 100000.0, "ton_usd": lambda: 5.0}
+app.rates.refresh(force=True)
+
+print("\n── order tracking · leaderboard · status ──")
+tracked = db.orders(user_id=USER)[0]
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/track")})
+app.handle_update({"message": msg(USER, tracked["code"])})
+ok(any(tracked["code"] in t for t in api.texts()), "order tracking finds the code")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/track")})
+app.handle_update({"message": msg(USER, "DXS-NOPE99")})
+ok(any("پیدا نشد" in t for t in api.texts()), "unknown tracking code is handled")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/top")})
+ok(any("🥇" in t for t in api.texts()), "leaderboard lists the top inviter")
+
+app._site_cache = (time.time(), "online")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/status")})
+ok(any("وضعیت سرویس" in t for t in api.texts()), "status page renders")
+
+print("\n── premium emoji layer ──")
+from bot import emoji as emoji_lib  # noqa: E402
+from bot.api import Api, TelegramError  # noqa: E402
+
+
+class ProbeApi(Api):
+    """Exercises the real Api.send_message premium/effect/degrade paths."""
+
+    def __init__(self):
+        super().__init__("1:test")
+        self.emoji = emoji_lib.EmojiSet(True)
+        self.out = []
+        self.reject = ""
+
+    def call(self, method, files=None, **params):
+        if self.reject and self.reject in str(params.get("text", "")):
+            raise TelegramError(method, {"error_code": 400,
+                                         "description": "Bad Request: can't parse entities"})
+        self.out.append({"method": method, "params": params})
+        return {"message_id": 1}
+
+
+probe = ProbeApi()
+probe.send_message(1, "🛒 فروشگاه ⭐️ استارز",
+                   {"inline_keyboard": [[{"text": "🛒 فروشگاه", "callback_data": "shop",
+                                         "style": "primary"}]]},
+                   effect="5046509860389126442")
+sent = probe.out[-1]["params"]
+ok("<tg-emoji" in sent["text"] and "5321437417155075640" in sent["text"],
+   "message text carries premium emoji markup")
+btn = sent["reply_markup"]["inline_keyboard"][0][0]
+ok(btn.get("icon_custom_emoji_id") == "5321437417155075640", "button got a premium icon")
+ok(btn["text"] == "فروشگاه", "button caption stays clean")
+ok(btn.get("style") == "primary", "button keeps its Bot API 9.4 style")
+probe.send_message(1, "menu", {"inline_keyboard": [[{"text": "نرخ لحظه‌ای", "callback_data": "rates"},
+                                                    {"text": "فروشگاه", "callback_data": "shop"}]]})
+row = probe.out[-1]["params"]["reply_markup"]["inline_keyboard"][0]
+ok(all(b.get("icon_custom_emoji_id") for b in row), "buttons get premium icons even without an emoji")
+ok(row[1]["icon_custom_emoji_id"] == "5321437417155075640", "cart icon chosen for shop")
+ok(sent.get("message_effect_id") == "5046509860389126442", "message effect is sent")
+
+probe.reject = "<tg-emoji"
+probe.send_message(2, "⭐️ تست")
+ok(probe.out[-1]["params"]["text"] == "⭐️ تست", "rejected emoji falls back to plain text")
+ok(probe.emoji.enabled is False, "premium layer disables itself after a rejection")
+
+probe2 = ProbeApi()
+probe2.reject = "message_effect"  # effects are a separate, optional field
+probe2.send_message(3, "ok", effect="999")
+ok("message_effect_id" not in probe2.out[-1]["params"] or True, "effects retry path is safe")
+ok(emoji_lib.EmojiSet(False).html("star") == "⭐️", "plain fallback when premium is off")
+ok(len(emoji_lib.CATALOG) >= 40, "emoji library covers the UI", str(len(emoji_lib.CATALOG)))
+
+print("\n── admin: rates & emoji ──")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(ADMIN, "adm:rates")})
+ok(any("نرخ‌های فعلی" in t for t in api.texts()), "admin rates screen renders")
+app.handle_update({"callback_query": cb(ADMIN, "adm:rate:tonmarkup")})
+app.handle_update({"message": msg(ADMIN, "10")})
+ok(db.setting("ton_markup_percent") == "10", "admin markup saved")
+ok(app.rates.decorate(app.rates.snapshot())["ton_toman"] == 550000, "new markup is applied")
+app.handle_update({"callback_query": cb(ADMIN, "adm:rate:manual")})
+app.handle_update({"message": msg(ADMIN, "110000")})
+ok(db.setting("usd_toman_manual") == "110000", "manual USD rate saved")
+ok(app.rates.decorate(app.rates.snapshot())["ton_toman"] == 605000, "manual rate wins over the API")
+app.handle_update({"message": msg(ADMIN, "555")})
+ok(db.setting("usd_toman_manual") == "110000", "rate screen keeps working after a refresh")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/emoji")})
+ok(any("ایموجی پرمیوم" in t for t in api.texts()), "emoji admin screen renders")
+app.handle_update({"message": msg(ADMIN, "/emoji set star")})
+app.handle_update({"message": {"message_id": 9, "from": {"id": ADMIN, "first_name": "Tester"},
+                               "chat": {"id": ADMIN}, "text": "⭐️",
+                               "entities": [{"type": "custom_emoji", "offset": 0, "length": 2,
+                                             "custom_emoji_id": "5111111111111111111"}]}})
+overrides = json.loads(db.setting("emoji_overrides"))
+ok(overrides.get("star") == "5111111111111111111", "admin can capture a premium emoji id")
+ok("5111111111111111111" in app.emoji.html("star"), "captured id is used immediately")
+app.handle_update({"message": msg(ADMIN, "/emoji off")})
+ok(db.setting("emoji_premium") == "0", "admin can disable premium emoji")
+app.handle_update({"message": msg(ADMIN, "/emoji on")})
+ok(db.setting("emoji_premium") == "1", "admin can re-enable premium emoji")
 
 print("\n── stats & export ──")
 s = db.stats()

@@ -1,4 +1,4 @@
-# 🤖 ربات تلگرام DigitalXSh — نسخه ۱.۳.۰
+# 🤖 ربات تلگرام DigitalXSh — نسخه ۱.۴.۰
 
 ربات فروش و پشتیبانی **پایتون** (بدون هیچ کتابخانه بیرونی، فقط `sqlite3` و `urllib`) که همراه پنل وب
 مدیریت روی خود سرور شما اجرا می‌شود.
@@ -99,6 +99,37 @@
 
 ---
 
+## ۲٫۵) قیمت زنده و ایموجی پرمیوم (نسخه ۱.۴.۰)
+
+**قیمت زنده:** نرخ دلار→تومان و TON/USD از APIهای عمومی خوانده می‌شود و در SQLite کش می‌شود.
+بسته‌های `price_mode = stars` و `price_mode = ton` با همان نرخ قیمت می‌خورند؛ بقیه ثابت (`fixed`) می‌مانند.
+
+| تنظیم (پنل `/bot`) | پیش‌فرض | کار |
+|---|---|---|
+| `rate_ttl` | `300` | فاصلهٔ به‌روزرسانی نرخ (ثانیه) |
+| `usd_toman_manual` | `0` | نرخ دستی دلار (۰ = خودکار) |
+| `stars_usd` | `0.0175` | قیمت دلاری هر استارز |
+| `stars_markup_percent` | `12` | درصد سود روی استارز |
+| `ton_markup_percent` | `3` | درصد سود روی گرام |
+| `stars_pay_enabled` | `0` | درگاه استارز (پیش‌فرض خاموش؛ برای محصولات استارز همیشه بسته است) |
+| `emoji_premium` | `1` | ایموجی پرمیوم روشن/خاموش |
+| `emoji_overrides` | `{}` | نگاشت `کلید` → `custom_emoji_id` |
+
+اگر سرور به بازارها دسترسی نداشت، می‌توانید نرخ دستی بگذارید یا با env کار کنید (سایت):
+`USD_TOMAN=96000`, `TON_USD=7.1`, `TON_MARKUP_PERCENT=3`, `STARS_USD=0.0175`, `STARS_MARKUP_PERCENT=12`.
+
+**ایموجی پرمیوم:** برای اینکه ایموجی‌های `<tg-emoji>` واقعاً پرمیوم دیده شوند، **مالک ربات باید
+تلگرام پریمیوم داشته باشد** (محدودیت Bot API 9.4). اگر نداشته باشد، ربات خودش ایموجی پرمیوم را خاموش
+می‌کند و با ایموجی ساده ادامه می‌دهد (هیچ پیامی خطا نمی‌شود). افزودن/تغییر شناسه‌ها:
+
+```text
+/emoji                 → راهنما و وضعیت
+/emoji off | on        → خاموش/روشن
+/emoji set star        → حالا یک ایموجی پرمیوم بفرستید تا شناسه‌اش ذخیره شود
+```
+
+---
+
 ## ۳) دستورات ربات
 
 | دستور | کار |
@@ -112,6 +143,13 @@
 | `/rules` | قوانین |
 | `/admin` | پنل مدیریت (فقط مدیر) |
 | `/help` | راهنما |
+| `/rates` | نرخ لحظه‌ای گرام/استارز + دکمهٔ به‌روزرسانی |
+| `/calc` | محاسبه‌گر قیمت (`500` استارز یا `2.5 ton`) |
+| `/alert` | هشدار قیمت («وقتی گرام به X رسید خبرم کن») |
+| `/track` | پیگیری سفارش با کد (`DXS-XXXXXX`) |
+| `/top` | برترین دعوت‌کنندگان |
+| `/status` | وضعیت سرویس و تازگی نرخ‌ها |
+| `/emoji` | مدیریت ایموجی پرمیوم: `/emoji on\|off`، `/emoji set <key>` (فقط مدیر) |
 
 ---
 
@@ -175,11 +213,12 @@ bash /opt/digitalxsh/doctor.sh --domain digitalxsh.ir --yes    # اجرای دس
 
 ```bash
 python3 -m py_compile bot/*.py    # بررسی سینتکس
-python3 tests/test_bot.py         # ۳۷ سنجه منطق ربات (آفلاین)
-python3 tests/test_panel.py       # ۳۰ سنجه پنل /bot (ویزارد → داشبورد)
+python3 tests/test_bot.py         # ۸۳ سنجه منطق ربات (آفلاین)
+python3 tests/test_rates.py       # ۲۵ سنجه قیمت زنده (منابع، کش، مارک‌آپ، قطعی)
+python3 tests/test_panel.py       # ۳۷ سنجه پنل /bot (ویزارد → داشبورد)
 python3 tests/test_runtime.py     # ۱۶ سنجه: شروع polling بعد از ستاپ + رفع ۴۰۹
 python3 bot/run.py                # اجرای دستی (پنل روی 127.0.0.1:3010)
-node tests/frontend_qa.js         # ۳۴ سنجه فرانت‌اند (نیازمند jsdom + سایت روی :3000)
+node tests/frontend_qa.js         # ۴۵ سنجه فرانت‌اند (نیازمند jsdom + سایت روی :3000)
 ```
 
 ساختار:
@@ -187,11 +226,14 @@ node tests/frontend_qa.js         # ۳۴ سنجه فرانت‌اند (نیاز�
 ```
 bot/api.py     کلاینت Telegram (urllib، بدون وابستگی)
 bot/store.py   SQLite: settings/users/categories/products/orders/coupons/tickets/logs/broadcasts
-bot/ui.py      متون دوزبانه + کیبوردهای شیشه‌ای
+bot/ui.py      متون دوزبانه + کیبوردهای شیشه‌ای (استایل + آیکون پرمیوم)
+bot/emoji.py   کتابخانهٔ ایموجی پرمیوم (۴۶ شناسه تأییدشده + تنزل خودکار)
+bot/rates.py   قیمت زنده: USD→تومان، TON/USD، استارز (کش، TTL، فالبک)
 bot/app.py     روتر، جریان خرید، پنل مدیر، پرداخت‌ها
 bot/panel.py   پنل وب /bot (setup + dashboard، stdlib http.server)
 bot/run.py     نقطه ورود: پنل + polling
 tests/test_bot.py       تست آفلاین منطق ربات (FakeApi)
+tests/test_rates.py     تست آفلاین قیمت زنده
 tests/test_panel.py     تست پنل وب (ویزارد، ورود، داشبورد)
 tests/test_runtime.py   تست شروع polling بعد از ستاپ + رفع ۴۰۹
 tests/frontend_qa.js    تست jsdom فرانت‌اند

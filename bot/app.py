@@ -1,16 +1,28 @@
 """DigitalXSh bot — update router, user flows and admin panel."""
 from __future__ import annotations
 
+import json
 import logging
+import re
+import threading
 import time
+import urllib.request
 from collections import defaultdict, deque
 from typing import Any
 
+from . import emoji as emoji_lib
 from . import ui
 from .api import Api, TelegramError, esc
+from .rates import Rates
 from .store import Store
 
 log = logging.getLogger("dxs.app")
+
+# Bot API message effects (private chats). Cosmetic only: api.py retries without
+# them if Telegram ever rejects an id, so a wrong constant can never break a sale.
+EFFECT_CONFETTI = "5046509860389126442"
+EFFECT_FIRE = "5104841245755180586"
+EFFECT_THUMBS = "5107584321108051014"
 
 
 class BotApp:
@@ -22,6 +34,68 @@ class BotApp:
         self.cfg = cfg or {}
         self.hits: dict[int, deque] = defaultdict(lambda: deque(maxlen=12))
         self.bot_username = (self.cfg.get("bot_username") or "").lstrip("@")
+        # v1.4.0 — live rates (Gram/Stars/USD→Toman) + premium emoji everywhere
+        self.started_at = time.time()
+        self.rates = Rates(store)
+        self.emoji = emoji_lib.current()
+        self._last_alert_check = 0.0
+        self.apply_emoji()
+        self.api.on_premium_error = self._premium_failed
+
+    # ═══════════════════════════════════════════════════ premium emoji layer
+    def apply_emoji(self) -> None:
+        """(Re)load the emoji set from settings; safe to call at runtime."""
+        enabled = self.db.setting("emoji_premium", "1") == "1"
+        overrides = emoji_lib.parse_overrides(self.db.setting("emoji_overrides", "{}"))
+        self.emoji = emoji_lib.configure(enabled, overrides)
+        if getattr(self, "api", None) is not None:
+            self.api.emoji = self.emoji
+
+    def _premium_failed(self) -> None:
+        self.db.set_setting("emoji_premium", "0")
+        self.db.set_setting(
+            "emoji_error",
+            "Telegram rejected custom emoji — bot owner needs Telegram Premium",
+        )
+
+    # ═══════════════════════════════════════════════════════════ pricing
+    def resolve_price(self, p) -> tuple[int, bool]:
+        """Toman price for a product; live-priced products follow the rates API."""
+        try:
+            mode = (p["price_mode"] or "fixed").lower()
+            value = float(p["price_value"] or 0)
+        except (KeyError, IndexError, TypeError):
+            mode, value = "fixed", 0.0
+        fallback = int(p["price_toman"] or 0)
+        if mode in ("ton", "stars") and value:
+            return self.rates.price_for(mode, value, fallback)
+        return fallback, False
+
+    def star_category_ids(self) -> set[int]:
+        try:
+            return {c["id"] for c in self.db.categories() if c["slug"] == "stars"}
+        except Exception:  # noqa: BLE001
+            return set()
+
+    def stars_pay_allowed(self, order=None) -> bool:
+        """Stars is never a payable gateway for Stars products (owner request),
+        and the whole gateway ships disabled unless an admin turns it on."""
+        if self.db.setting("stars_pay_enabled", "0") != "1":
+            return False
+        if order is not None:
+            p = self.db.product(order["product_id"]) if order["product_id"] else None
+            if p and p["category_id"] in self.star_category_ids():
+                return False
+        return True
+
+    def ticker(self) -> str:
+        snap = self.rates.decorate(self.rates.snapshot())
+        parts = []
+        if snap.get("ton_toman"):
+            parts.append(f"GRAM {snap['ton_toman']:,}")
+        if snap.get("stars_toman"):
+            parts.append(f"STAR {snap['stars_toman']:,}")
+        return " · ".join(parts)
 
     # ══════════════════════════════════════════════════════════ polling
     # v1.3.2 — the loop is split into bootstrap() + poll_once() so the service can
@@ -117,6 +191,9 @@ class BotApp:
 
     def run_forever(self) -> None:
         self.bootstrap()
+        # v1.4.0 — live rates + price-alert workers (daemon, never block polling)
+        threading.Thread(target=self.rates_loop, name="rates", daemon=True).start()
+        threading.Thread(target=self.alert_loop, name="alerts", daemon=True).start()
         offset = int(self.db.setting("update_offset", "0") or 0)
         backoff = 2
         while True:
@@ -212,6 +289,26 @@ class BotApp:
             return self.api.send_message(uid, ui.T(lang, "support_prompt"))
         if text == "/id":
             return self.api.send_message(uid, f"🆔 <code>{uid}</code>")
+        if text in ("/rates", "/price", "/نرخ"):
+            return self.show_rates(uid, lang)
+        if text == "/calc":
+            self.db.set_state(uid, "calc", {})
+            return self.api.send_message(uid, ui.T(lang, "calc_title"), ui.kb(ui.back_row(lang)))
+        if text == "/track":
+            self.db.set_state(uid, "track", {})
+            return self.api.send_message(uid, ui.T(lang, "track_prompt"), ui.kb(ui.back_row(lang)))
+        if text in ("/alert", "/alerts"):
+            return self.show_alerts(uid, lang)
+        if text == "/status":
+            return self.show_status(uid, lang)
+        if text == "/top":
+            return self.show_top(uid, lang)
+        if text.startswith("/emoji"):
+            return self.emoji_admin_cmd(uid, lang, text)
+        if self.db.is_admin(uid):
+            ids = emoji_lib.extract_custom_emoji(msg)
+            if ids and self.capture_emoji(uid, lang, ids[0]):
+                return
 
         # state machine
         state = row["state"] if row else None
@@ -238,6 +335,17 @@ class BotApp:
 
     def handle_state(self, uid: int, lang: str, state: str, payload: dict, text: str, msg: dict) -> bool:
         db = self.db
+        if state == "calc":
+            if not self.calc_answer(uid, lang, text):
+                self.api.send_message(uid, ui.T(lang, "calc_hint"), ui.kb(ui.back_row(lang)))
+            return True
+        if state == "track":
+            return self.track_answer(uid, lang, text)
+        if state == "alert":
+            if not self.alert_answer(uid, lang, text):
+                self.api.send_message(uid, ui.T(lang, "alert_title", hint=self.alerts_hint(uid, lang)),
+                                      ui.kb(ui.back_row(lang)))
+            return True
         if not text and not (state == "pay:receipt"):
             return False
 
@@ -293,7 +401,11 @@ class BotApp:
     def show_home(self, uid: int, lang: str, row=None) -> None:
         row = row or self.db.user(uid)
         name = esc(row["first_name"] or "دوست عزیز")
-        self.api.send_message(uid, ui.T(lang, "welcome", name=name), ui.main_menu(lang, self.db.is_admin(uid)))
+        text = ui.T(lang, "welcome", name=name)
+        ticker = self.ticker()
+        if ticker:
+            text += f"\n\n💱 <i>{ticker}</i>"
+        self.api.send_message(uid, text, ui.main_menu(lang, self.db.is_admin(uid)))
 
     def show_categories(self, uid: int, lang: str) -> None:
         if not self.gate(uid, lang):
@@ -316,8 +428,12 @@ class BotApp:
             return self.api.send_message(uid, ui.T(lang, "cat_empty"), ui.kb([ui.btn(ui.T(lang, "menu_back"), "shop")]))
         rows = []
         for p in prods:
-            price = self.money(p["price_toman"], lang) if p["price_toman"] else ui.T(lang, "price_negotiable")
-            rows.append([ui.btn(f"{p['emoji']} {p['title_fa']} — {price}", f"p:{p['id']}")])
+            price_int, live = self.resolve_price(p)
+            price = self.money(price_int, lang) if price_int else ui.T(lang, "price_negotiable")
+            if live:
+                price = f"{price} · {ui.T(lang, 'live_badge')}"
+            title_p = p["title_fa"] if lang == "fa" else (p["title_en"] or p["title_fa"])
+            rows.append([ui.btn(f"{p['emoji']} {title_p} — {price}", f"p:{p['id']}")])
         rows.append([ui.btn(ui.T(lang, "menu_back"), "shop")])
         self.api.send_message(uid, ui.T(lang, "cat_products", title=esc(title)), ui.kb(*rows))
 
@@ -325,7 +441,10 @@ class BotApp:
         p = self.db.product(pid)
         if not p:
             return self.show_categories(uid, lang)
-        price = self.money(p["price_toman"], lang) if p["price_toman"] else ui.T(lang, "price_negotiable")
+        price_int, live = self.resolve_price(p)
+        price = self.money(price_int, lang) if price_int else ui.T(lang, "price_negotiable")
+        if live:
+            price = f"{price} · {ui.T(lang, 'live_badge')}"
         stars = ui.fmt_stars(p["price_stars"]) if p["price_stars"] else "—"
         title = p["title_fa"] if lang == "fa" else (p["title_en"] or p["title_fa"])
         desc = (p["desc_fa"] if lang == "fa" else (p["desc_en"] or p["desc_fa"])) or "—"
@@ -334,7 +453,7 @@ class BotApp:
                     price=esc(price), stars=stars, stock=p["stock"], delivery=esc(delivery))
         rows = []
         if p["stock"] > 0:
-            rows.append([ui.btn(ui.T(lang, "buy_now"), f"buy:{pid}")])
+            rows.append([ui.btn(ui.T(lang, "buy_now"), f"buy:{pid}", style="success")])
         else:
             rows.append([ui.btn(ui.T(lang, "out_of_stock"), "noop")])
         rows.append([ui.btn(ui.T(lang, "menu_back"), f"cat:{p['category_id']}")])
@@ -346,13 +465,15 @@ class BotApp:
             return self.show_categories(uid, lang)
         qty = max(1, min(20, qty))
         self.db.set_state(uid, "qty", {"pid": pid, "qty": qty})
-        total = p["price_toman"] * qty
+        unit, _live = self.resolve_price(p)
+        total = unit * qty
         total_txt = self.money(total, lang) if total else ui.T(lang, "price_negotiable")
         title = p["title_fa"] if lang == "fa" else (p["title_en"] or p["title_fa"])
         text = f"{ui.T(lang, 'choose_qty')}\n\n{p['emoji']} <b>{esc(title)}</b>\n🔢 {qty} × — <b>{esc(total_txt)}</b>"
         rows = [
-            [ui.btn("➖", f"qty:{pid}:{qty - 1}"), ui.btn(f"{qty}", f"qty:{pid}:{qty}"), ui.btn("➕", f"qty:{pid}:{qty + 1}")],
-            [ui.btn(ui.T(lang, "confirm_qty"), f"pm:{pid}:{qty}")],
+            [ui.btn("➖", f"qty:{pid}:{qty - 1}"), ui.btn(f"{qty}", f"qty:{pid}:{qty}"),
+             ui.btn("➕", f"qty:{pid}:{qty + 1}")],
+            [ui.btn(ui.T(lang, "confirm_qty"), f"pm:{pid}:{qty}", style="success")],
             [ui.btn(ui.T(lang, "menu_back"), f"p:{pid}")],
         ]
         self.api.send_message(uid, text, ui.kb(*rows))
@@ -360,9 +481,12 @@ class BotApp:
     # ═══════════════════════════════════════════════════════ user: order
     def ask_payment(self, uid: int, lang: str, order) -> None:
         rows = []
-        if order["stars"]:
-            rows.append([ui.btn(ui.T(lang, "pay_stars") + f" ({order['stars']}⭐)", f"po:{order['id']}:stars")])
-        rows.append([ui.btn(ui.T(lang, "pay_card"), f"po:{order['id']}:card")])
+        # v1.4.0 — the Stars gateway is disabled by default and is *never* offered
+        # for Stars products (you can't buy Stars with Stars).
+        if order["stars"] and self.stars_pay_allowed(order):
+            rows.append([ui.btn(ui.T(lang, "pay_stars") + f" ({order['stars']}⭐)",
+                                f"po:{order['id']}:stars")])
+        rows.append([ui.btn(ui.T(lang, "pay_card"), f"po:{order['id']}:card", style="primary")])
         rows.append([ui.btn(ui.T(lang, "pay_gram"), f"po:{order['id']}:gram")])
         if self.db.setting("usdt_trc20"):
             rows.append([ui.btn(ui.T(lang, "pay_usdt"), f"po:{order['id']}:usdt")])
@@ -378,7 +502,8 @@ class BotApp:
         if not p or p["stock"] <= 0:
             return self.api.send_message(uid, ui.T(lang, "cat_empty"), ui.kb(ui.back_row(lang, "shop")))
         title = p["title_fa"] if lang == "fa" else (p["title_en"] or p["title_fa"])
-        amount = p["price_toman"] * qty
+        unit, _live = self.resolve_price(p)
+        amount = unit * qty
         stars = (p["price_stars"] or 0) * qty
         oid = self.db.create_order(
             code=self.db.new_code(), user_id=uid, product_id=pid, title=title, qty=qty,
@@ -399,6 +524,9 @@ class BotApp:
         order = self.db.order(oid)
 
         if method == "stars":
+            if not self.stars_pay_allowed(order):
+                return self.api.send_message(uid, ui.T(lang, "stars_pay_disabled"),
+                                             ui.kb(ui.back_row(lang, "shop")))
             if not order["stars"]:
                 return self.api.send_message(uid, ui.T(lang, "error"))
             try:
@@ -485,8 +613,10 @@ class BotApp:
 
     def show_invite(self, uid: int, lang: str) -> None:
         link = f"https://t.me/{self.bot_username}?start=ref_{uid}" if self.bot_username else "—"
+        rows = [[ui.btn(ui.T(lang, "top_title").replace("<b>", "").replace("</b>", ""), "top")],
+                ui.back_row(lang)]
         self.api.send_message(uid, ui.T(lang, "invite_text", percent=self.db.setting("wallet_reward_percent", "5"),
-                                        link=link), ui.kb(ui.back_row(lang)))
+                                        link=link), ui.kb(*rows))
 
     def show_rules(self, uid: int, lang: str) -> None:
         text = self.db.setting("rules_text") or (
@@ -495,6 +625,353 @@ class BotApp:
             "۴) در صورت عدم تحویل، مبلغ بازگردانده می‌شود.\n\n💙 با تشکر از اعتماد شما."
         )
         self.api.send_message(uid, text, ui.kb(ui.back_row(lang)))
+
+    # ═════════════════════════════════════════════ v1.4.0 live features
+    #  rates · calculator · price alerts · order tracking · status · leaderboard
+    def age_txt(self, seconds) -> str:
+        if seconds is None:
+            return "—"
+        if seconds < 90:
+            return "همین حالا"
+        if seconds < 5400:
+            return f"{seconds // 60} دقیقه پیش"
+        return f"{seconds // 3600} ساعت پیش"
+
+    def show_rates(self, uid: int, lang: str, refresh: bool = False) -> None:
+        snap = self.rates.refresh(force=True) if refresh else self.rates.ensure()
+        if not snap.get("ton_toman") and not snap.get("stars_toman"):
+            return self.api.send_message(
+                uid, ui.T(lang, "rates_error"),
+                ui.kb([ui.btn(ui.T(lang, "rates_refresh"), "rates:refresh", style="primary")],
+                      ui.back_row(lang)),
+            )
+        text = ui.T(
+            lang, "rates_title",
+            usd=esc(ui.fmt_money(snap.get("usd_toman", 0), lang)),
+            ton_toman=esc(ui.fmt_money(snap.get("ton_toman", 0), lang)),
+            ton_usd=f"{snap.get('ton_usd', 0):,.3f}",
+            stars=esc(ui.fmt_money(snap.get("stars_toman", 0), lang)),
+            age=esc(self.age_txt(snap.get("age"))),
+        )
+        rows = [
+            [ui.btn(ui.T(lang, "rates_refresh"), "rates:refresh")],
+            [ui.btn(ui.T(lang, "menu_calc"), "calc"), ui.btn(ui.T(lang, "menu_alerts"), "alert:add")],
+            ui.back_row(lang),
+        ]
+        self.api.send_message(uid, text, ui.kb(*rows))
+
+    def calc_answer(self, uid: int, lang: str, text: str) -> bool:
+        raw = text.replace("،", "").replace("٬", "").replace(",", "").strip().lower()
+        m = re.search(r"\d+(?:\.\d+)?", raw)
+        if not m:
+            return False
+        value = float(m.group(0))
+        if value <= 0 or value > 5_000_000:
+            return False
+        snap = self.rates.ensure()
+        ton_toman = snap.get("ton_toman") or 0
+        stars_toman = snap.get("stars_toman") or 0
+        if not ton_toman and not stars_toman:
+            self.db.set_state(uid, None)
+            self.api.send_message(uid, ui.T(lang, "rates_error"), ui.kb(ui.back_row(lang)))
+            return True
+        wants_ton = any(k in raw for k in ("ton", "gram", "گرام", "تون", "t on"))
+        if wants_ton:
+            ton = value
+            stars = round(ton * ton_toman / stars_toman) if stars_toman else 0
+        else:
+            stars = int(value)
+            ton = round(stars * stars_toman / ton_toman, 2) if ton_toman else 0
+        if not stars_toman:
+            stars_price = 0
+        else:
+            stars_price = self.money(int(stars * stars_toman), lang)
+        ton_price = self.money(int(ton * ton_toman), lang) if ton_toman else "—"
+        self.db.set_state(uid, None)
+        self.api.send_message(
+            uid,
+            ui.T(lang, "calc_result", stars=f"{stars:,}", stars_price=esc(stars_price),
+                 ton=f"{ton:,}", ton_price=esc(ton_price),
+                 line=esc(self.rates.line(fetch=False))),
+            ui.kb([ui.btn(ui.T(lang, "buy_now"), "shop", style="primary")], ui.back_row(lang)),
+        )
+        return True
+
+    # ─────────────────────────────────────────────────────── price alerts
+    def alerts_hint(self, uid: int, lang: str) -> str:
+        snap = self.rates.decorate(self.rates.snapshot())
+        rows = self.db.user_alerts(uid)
+        parts = []
+        if snap.get("ton_toman"):
+            parts.append(f"گرام الان: {esc(ui.fmt_money(snap['ton_toman'], lang))}")
+        if rows:
+            parts.append(f"هشدارهای فعال: {len(rows)}")
+        return "\n".join(parts)
+
+    def show_alerts(self, uid: int, lang: str) -> None:
+        if self.db.setting("alerts_enabled", "1") != "1":
+            return self.api.send_message(uid, ui.T(lang, "error"), ui.kb(ui.back_row(lang)))
+        rows = self.db.user_alerts(uid)
+        current = self.rates.decorate(self.rates.snapshot()).get("ton_toman") or 0
+        if not rows:
+            text = ui.T(lang, "alert_none") + "\n\n" + self.alerts_hint(uid, lang)
+        else:
+            items = []
+            for a in rows[:10]:
+                arrow = "≤" if (a["direction"] or "below") == "below" else "≥"
+                items.append(f"• گرام {arrow} {esc(ui.fmt_money(a['target_toman'], lang))}")
+            text = ui.T(lang, "alert_list", items="\n".join(items))
+            if current:
+                text += "\n\n" + self.alerts_hint(uid, lang)
+        kb_rows = [[ui.btn(ui.T(lang, "menu_alerts"), "alert:add", style="primary")]]
+        if rows:
+            kb_rows.append([ui.btn(ui.T(lang, "alert_clear"), "alert:clear", style="danger")])
+        kb_rows.append(ui.back_row(lang))
+        self.api.send_message(uid, text, ui.kb(*kb_rows))
+
+    def alert_answer(self, uid: int, lang: str, text: str) -> bool:
+        m = re.search(r"\d[\d٬,\.]*", text)
+        if not m:
+            return False
+        try:
+            target = int(re.sub(r"[^\d]", "", m.group(0)))
+        except ValueError:
+            return False
+        if target < 1000:
+            return False
+        current = self.rates.decorate(self.rates.snapshot()).get("ton_toman") or 0
+        direction = "above" if current and target > current else "below"
+        self.db.add_alert(uid, target, direction, "ton")
+        self.db.set_state(uid, None)
+        self.api.send_message(
+            uid,
+            ui.T(lang, "alert_set", target=esc(ui.fmt_money(target, lang))),
+            ui.kb([ui.btn(ui.T(lang, "menu_alerts"), "alert:list")], ui.back_row(lang)),
+        )
+        return True
+
+    def check_alerts(self, force: bool = False) -> int:
+        """Background job: ping users whose Gram target was hit."""
+        if self.db.setting("alerts_enabled", "1") != "1":
+            return 0
+        now = time.time()
+        if not force and now - self._last_alert_check < 60:
+            return 0
+        self._last_alert_check = now
+        price = self.rates.decorate(self.rates.snapshot()).get("ton_toman") or 0
+        if not price:
+            return 0
+        fired = 0
+        for alert in self.db.alerts():
+            target = int(alert["target_toman"] or 0)
+            direction = (alert["direction"] or "below").lower()
+            hit = price <= target if direction == "below" else price >= target
+            if not hit:
+                continue
+            lang = self.lang_of(self.db.user(alert["user_id"]))
+            try:
+                self.api.send_message(
+                    alert["user_id"],
+                    ui.T(lang, "alert_fired", price=esc(ui.fmt_money(price, lang)),
+                         target=esc(ui.fmt_money(target, lang))),
+                    ui.kb([ui.btn(ui.T(lang, "menu_shop"), "shop", style="primary")], ui.back_row(lang)),
+                    effect=EFFECT_CONFETTI,
+                )
+            except TelegramError:
+                pass
+            self.db.mark_alert(alert["id"])
+            fired += 1
+        if fired:
+            log.info("price alerts fired: %s", fired)
+        return fired
+
+    # ────────────────────────────────────────────────── order tracking
+    def track_answer(self, uid: int, lang: str, text: str) -> bool:
+        code = text.strip().split()[0].upper() if text.strip() else ""
+        order = self.db.track_order(code) if code else None
+        if not order or (order["user_id"] != uid and not self.db.is_admin(uid)):
+            self.db.set_state(uid, None)
+            self.api.send_message(uid, ui.T(lang, "track_missing"), ui.kb(ui.back_row(lang)))
+            return True
+        self.db.set_state(uid, None)
+        self.api.send_message(
+            uid,
+            ui.T(lang, "track_found", code=esc(order["code"]),
+                 title=esc(order["title"]), total=esc(self.money(order["total"], lang)),
+                 status=esc(ui.status_label(order["status"], lang)),
+                 when=esc(order["created_at"] or "—")),
+            ui.kb([ui.btn(ui.T(lang, "menu_support"), "support")], ui.back_row(lang)),
+        )
+        return True
+
+    # ────────────────────────────────────────────────────── status page
+    def site_status(self) -> str:
+        cached = getattr(self, "_site_cache", None)
+        if cached and time.time() - cached[0] < 120:
+            return cached[1]
+        url = self.cfg.get("site_url") or "https://digitalxsh.ir"
+        status = "offline"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "DigitalXShBot/1.4"})
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                status = "online" if resp.status < 500 else f"HTTP {resp.status}"
+        except Exception:  # noqa: BLE001
+            status = "offline"
+        self._site_cache = (time.time(), status)
+        return status
+
+    def show_status(self, uid: int, lang: str) -> None:
+        snap = self.rates.decorate(self.rates.snapshot())
+        stats = self.db.stats()
+        uptime_min = int((time.time() - getattr(self, "started_at", time.time())) // 60)
+        rates = "ok" if snap.get("ton_toman") and not snap.get("stale") else "stale"
+        text = ui.T(
+            lang, "status_title",
+            site=esc(self.site_status()),
+            bot=f"ok · {uptime_min}m",
+            rates=f"{rates} · {esc(self.age_txt(snap.get('age')))}",
+            orders=str(stats.get("orders_all", 0)),
+        )
+        self.api.send_message(uid, text, ui.kb([ui.btn(ui.T(lang, "rates_refresh"), "rates:refresh")],
+                                               ui.back_row(lang)))
+
+    # ─────────────────────────────────────────────────── leaderboard
+    def show_top(self, uid: int, lang: str) -> None:
+        rows = self.db.top_inviters(5)
+        if not rows:
+            return self.api.send_message(uid, ui.T(lang, "top_empty"), ui.kb(ui.back_row(lang)))
+        medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"]
+        items = []
+        for i, r in enumerate(rows):
+            user = self.db.user(r["id"])
+            name = esc((user["first_name"] if user else str(r["id"])) or "—")
+            items.append(f"{medals[i]} {name} — {r['invites']}")
+        self.api.send_message(uid, ui.T(lang, "top_title", items="\n".join(items)),
+                              ui.kb([ui.btn(ui.T(lang, "menu_invite"), "invite")], ui.back_row(lang)))
+
+    # ───────────────────────────────────────────────── admin: rates
+    def admin_rates(self, uid: int, lang: str, force: bool = False) -> None:
+        snap = self.rates.refresh(force=True) if force else self.rates.decorate(self.rates.snapshot())
+        text = ui.T(
+            lang, "adm_rates",
+            usd=esc(ui.fmt_money(snap.get("usd_toman", 0), lang)),
+            ton=esc(ui.fmt_money(snap.get("ton_toman", 0), lang)),
+            ton_usd=f"{snap.get('ton_usd', 0):,.4f}",
+            stars=esc(ui.fmt_money(snap.get("stars_toman", 0), lang)),
+            source=esc(snap.get("source") or "cache"),
+            age=esc(self.age_txt(snap.get("age"))),
+            ton_markup=snap.get("ton_markup_percent", 0),
+            stars_markup=snap.get("stars_markup_percent", 0),
+            manual=esc(self.db.setting("usd_toman_manual", "0")),
+        )
+        if snap.get("error"):
+            text += f"\n\n⚠️ {esc(snap['error'])}"
+        rows = [
+            [ui.btn(ui.T(lang, "rates_refresh"), "adm:rates:refresh", style="primary")],
+            [ui.btn(ui.T(lang, "adm_ask_manual_rate").split("(")[0], "adm:rate:manual")],
+            [ui.btn("قیمت دلاری استارز", "adm:rate:starsusd"),
+             ui.btn("مارک‌آپ استارز", "adm:rate:starsmarkup")],
+            [ui.btn("مارک‌آپ گرام", "adm:rate:tonmarkup")],
+            [ui.btn(ui.T(lang, "menu_back"), "adm")],
+        ]
+        self.api.send_message(uid, text, ui.kb(*rows))
+
+    def save_rate_input(self, uid: int, lang: str, state: str, text: str) -> bool:
+        key = state.split(":")[-1]
+        mapping = {
+            "manual": ("usd_toman_manual", "adm_ask_manual_rate"),
+            "starsusd": ("stars_usd", "adm_ask_stars_usd"),
+            "starsmarkup": ("stars_markup_percent", "adm_ask_stars_markup"),
+            "tonmarkup": ("ton_markup_percent", "adm_ask_ton_markup"),
+        }
+        if key not in mapping:
+            return False
+        raw = text.replace(",", "").replace("٬", "").replace("٪", "").replace("%", "").strip()
+        try:
+            value = float(raw)
+        except ValueError:
+            return False
+        if value < 0 or value > 10_000_000:
+            return False
+        setting_key = mapping[key][0]
+        if float(value).is_integer():
+            value = int(value)          # store "10" not "10.0" (cleaner in the panel)
+        self.db.set_setting(setting_key, value)
+        self.db.set_state(uid, None)
+        if key == "manual":
+            self.rates.refresh(force=True)
+        self.api.send_message(uid, ui.T(lang, "adm_rates_saved"))
+        self.admin_rates(uid, lang, force=(key == "manual"))
+        return True
+
+    # ───────────────────────────────────────────────── admin: emoji
+    def admin_emoji(self, uid: int, lang: str) -> None:
+        count = len(self.emoji.ids)
+        state = "روشن" if self.emoji.enabled else "خاموش"
+        text = ui.T(lang, "adm_emoji_help", state=state, count=count)
+        if self.db.setting("emoji_error"):
+            text += f"\n\n⚠️ {esc(self.db.setting('emoji_error'))}"
+        self.api.send_message(
+            uid, text,
+            ui.kb(
+                [ui.btn("روشن/خاموش", "adm:emoji:toggle", style="primary"),
+                 ui.btn("ریست", "adm:emoji:reset")],
+                [ui.btn("فهرست شناسه‌ها", "adm:emoji:list")],
+                [ui.btn(ui.T(lang, "menu_back"), "adm")],
+            ),
+        )
+
+    def emoji_admin_cmd(self, uid: int, lang: str, text: str) -> None:
+        if not self.db.is_admin(uid):
+            return
+        arg = text[len("/emoji"):].strip()
+        if arg in ("on", "off"):
+            self.db.set_setting("emoji_premium", "1" if arg == "on" else "0")
+            self.db.set_setting("emoji_error", "")
+            self.apply_emoji()
+            return self.api.send_message(
+                uid, ui.T(lang, "adm_emoji_on" if arg == "on" else "adm_emoji_off"))
+        if arg.startswith("set "):
+            key = arg[4:].strip()
+            self.db.set_state(uid, "adm:emoji:set", {"key": key})
+            return self.api.send_message(
+                uid, f"کلید <code>{esc(key)}</code> انتخاب شد. حالا یک ایموجی پرمیوم بفرستید.")
+        if arg == "reset":
+            self.db.set_setting("emoji_overrides", "{}")
+            self.apply_emoji()
+            return self.api.send_message(uid, "بازنشانی شد ✅")
+        return self.admin_emoji(uid, lang)
+
+    def capture_emoji(self, uid: int, lang: str, emoji_id: str) -> bool:
+        row = self.db.user(uid)
+        payload = self.db.payload(row) or {}
+        if (row["state"] if row else None) != "adm:emoji:set":
+            return False
+        key = (payload.get("key") or "sparkle").strip()
+        overrides = emoji_lib.parse_overrides(self.db.setting("emoji_overrides", "{}"))
+        overrides[key] = emoji_id
+        self.db.set_setting("emoji_overrides", json.dumps(overrides, ensure_ascii=False))
+        self.db.set_state(uid, None)
+        self.apply_emoji()
+        self.api.send_message(uid, ui.T(lang, "adm_emoji_seen", id=esc(emoji_id), emoji=esc(key)))
+        return True
+
+    # ─────────────────────────────────────────────────────────── jobs
+    def rates_loop(self) -> None:
+        while True:
+            try:
+                self.rates.refresh()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("rates loop: %s", exc)
+            time.sleep(max(60, min(self.rates.ttl, 1800)))
+
+    def alert_loop(self) -> None:
+        while True:
+            try:
+                self.check_alerts()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("alert loop: %s", exc)
+            time.sleep(30)
 
     # ═══════════════════════════════════════════════════ notifications
     def order_card(self, order) -> str:
@@ -593,6 +1070,31 @@ class BotApp:
         if data == "support":
             self.db.set_state(uid, "ticket")
             return self.api.send_message(uid, ui.T(lang, "support_prompt"))
+        if data == "rates":
+            return self.show_rates(uid, lang)
+        if data == "rates:refresh":
+            return self.show_rates(uid, lang, refresh=True)
+        if data == "calc":
+            self.db.set_state(uid, "calc", {})
+            return self.api.send_message(uid, ui.T(lang, "calc_title"), ui.kb(ui.back_row(lang)))
+        if data == "track":
+            self.db.set_state(uid, "track", {})
+            return self.api.send_message(uid, ui.T(lang, "track_prompt"), ui.kb(ui.back_row(lang)))
+        if data == "alert:list":
+            return self.show_alerts(uid, lang)
+        if data == "alert:add":
+            self.db.set_state(uid, "alert", {})
+            return self.api.send_message(
+                uid, ui.T(lang, "alert_title", hint=self.alerts_hint(uid, lang)),
+                ui.kb(ui.back_row(lang)))
+        if data == "alert:clear":
+            self.db.del_alerts(uid)
+            return self.api.send_message(uid, ui.T(lang, "alert_cleared"), ui.kb(ui.back_row(lang)))
+        if data == "top":
+            return self.show_top(uid, lang)
+        if data == "status":
+            return self.show_status(uid, lang)
+
         if data == "lang:switch":
             new = "en" if lang == "fa" else "fa"
             self.db.x("UPDATE users SET lang=? WHERE user_id=?", (new, uid))
@@ -615,6 +1117,7 @@ class BotApp:
             [ui.btn(ui.T(lang, "adm_coupons_btn"), "adm:cpn"), ui.btn(ui.T(lang, "adm_broadcast_btn"), "adm:bc")],
             [ui.btn(ui.T(lang, "adm_users_btn"), "adm:users"), ui.btn(ui.T(lang, "adm_tickets_btn"), "adm:tickets")],
             [ui.btn(ui.T(lang, "adm_settings_btn"), "adm:set"), ui.btn(ui.T(lang, "adm_export_btn"), "adm:export")],
+            [ui.btn(ui.T(lang, "adm_rates_btn"), "adm:rates"), ui.btn(ui.T(lang, "adm_emoji_btn"), "adm:emoji")],
             [ui.btn(ui.T(lang, "menu_home"), "m")],
         ]
         self.api.send_message(uid, ui.T(lang, "adm_title"), ui.kb(*rows))
@@ -655,7 +1158,8 @@ class BotApp:
                 try:
                     self.api.send_message(order["user_id"], ui.T(self.lang_of(db.user(order["user_id"])), "order_approved",
                                                                 code=order["code"],
-                                                                delivery="سرویس شما فعال شد ✅" if order["method"] != "stars" else "پرداخت استارز تأیید شد ⭐"))
+                                                                delivery="سرویس شما فعال شد ✅" if order["method"] != "stars" else "پرداخت استارز تأیید شد ⭐"),
+                                          effect=EFFECT_CONFETTI)
                 except TelegramError:
                     pass
                 self.reward_referrer(order)
@@ -693,6 +1197,41 @@ class BotApp:
             data = payload.get("data", {})
             db.set_state(uid, None)
             return self.finish_new_product(uid, lang, data, int(parts[3]))
+
+        if data == "adm:rates":
+            return self.admin_rates(uid, lang)
+        if data == "adm:rates:refresh":
+            return self.admin_rates(uid, lang, force=True)
+        if data.startswith("adm:rate:"):
+            key = data.split(":", 2)[2]
+            prompts = {
+                "manual": "adm_ask_manual_rate",
+                "starsusd": "adm_ask_stars_usd",
+                "starsmarkup": "adm_ask_stars_markup",
+                "tonmarkup": "adm_ask_ton_markup",
+            }
+            if key in prompts:
+                db.set_state(uid, f"adm:rate:{key}", {})
+                return self.api.send_message(uid, ui.T(lang, prompts[key]),
+                                             ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm:rates")]))
+            return self.admin_rates(uid, lang)
+        if data == "adm:emoji":
+            return self.admin_emoji(uid, lang)
+        if data == "adm:emoji:toggle":
+            new = "0" if db.setting("emoji_premium", "1") == "1" else "1"
+            db.set_setting("emoji_premium", new)
+            db.set_setting("emoji_error", "")
+            self.apply_emoji()
+            return self.admin_emoji(uid, lang)
+        if data == "adm:emoji:reset":
+            db.set_setting("emoji_overrides", "{}")
+            self.apply_emoji()
+            return self.admin_emoji(uid, lang)
+        if data == "adm:emoji:list":
+            items = "\n".join(f"<code>{c['key']}</code> {c['emoji']} → {c['id']}"
+                              for c in self.emoji.catalog())
+            return self.api.send_message(uid, items[:3900],
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm:emoji")]))
 
         if data == "adm:prod":
             prods = db.products(active_only=False)
@@ -821,6 +1360,8 @@ class BotApp:
 
     def handle_admin_state(self, uid: int, lang: str, state: str, payload: dict, text: str, msg: dict) -> bool:
         db = self.db
+        if state.startswith("adm:rate:"):
+            return self.save_rate_input(uid, lang, state, text)
         if not db.is_admin(uid):
             db.set_state(uid, None)
             return False
