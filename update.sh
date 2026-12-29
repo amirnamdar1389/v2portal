@@ -18,6 +18,8 @@ SERVICE_NAME="digitalxsh"
 BOT_SERVICE="digitalxsh-bot"
 BOT_PORT="3010"
 ASSUME_YES="0"
+RUN_DOCTOR="1"
+DOMAIN_ARG=""
 
 C_RESET=$'\033[0m'; C_G=$'\033[38;5;42m'; C_C=$'\033[38;5;45m'; C_Y=$'\033[38;5;220m'; C_R=$'\033[38;5;203m'
 log()  { printf '%s▸%s %s\n' "$C_C" "$C_RESET" "$*"; }
@@ -31,6 +33,8 @@ while [[ $# -gt 0 ]]; do
     --branch) BRANCH="${2:-}"; shift 2 ;;
     --repo) REPO="${2:-}"; shift 2 ;;
     --yes|-y) ASSUME_YES="1"; shift ;;
+    --domain) DOMAIN_ARG="${2:-}"; shift 2 ;;
+    --no-doctor) RUN_DOCTOR="0"; shift ;;
     --help|-h) sed -n '6,12p' "$0"; exit 0 ;;
     *) die "گزینه ناشناخته: $1" ;;
   esac
@@ -52,6 +56,15 @@ mkdir -p "$TMP/src" && tar -xzf "$TMP/app.tar.gz" -C "$TMP/src" --strip-componen
 
 NEW_VERSION="$(sed -n "s/^const VERSION = '\(.*\)';/\1/p" "$TMP/src/server.js" | head -1)"
 ok "نسخه جدید: ${NEW_VERSION:-unknown}"
+
+# پایتون برای سرویس ربات لازم است
+if ! command -v python3 >/dev/null 2>&1; then
+  warn "python3 نصب نیست — نصب می‌شود"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 >/dev/null 2>&1 || true
+fi
+PYTHON_BIN="$(command -v python3 || true)"
+[[ -n "$PYTHON_BIN" ]] && ok "Python $("$PYTHON_BIN" -c 'import sys;print(".".join(map(str,sys.version_info[:3])))')" \
+  || warn "python3 در دسترس نیست — ربات بالا نمی‌آید (apt install python3)"
 
 # ─────────────────────── 2. صحت‌سنجی قبل از تغییر ───────────────────────────
 if command -v node >/dev/null 2>&1; then
@@ -133,8 +146,14 @@ fi
 
 # ────────────────────────── 6. سرویس ربات پایتون ────────────────────────────
 if command -v python3 >/dev/null 2>&1 && [[ -f "$APP_DIR/bot/run.py" ]]; then
-  install -d -m 700 -o digitalxsh -g digitalxsh /etc/digitalxsh-bot 2>/dev/null || true
   install -d -m 750 -o digitalxsh -g digitalxsh "$DATA_DIR" 2>/dev/null || true
+  install -d -m 700 -o digitalxsh -g digitalxsh "$DATA_DIR/bot" 2>/dev/null || true
+  # مهاجرت تنظیمات نسخه ۱.۳.۰ (/etc فقط-خواندنی) به StateDirectory قابل نوشتن
+  if [[ -f /etc/digitalxsh-bot/config.json && ! -f "${DATA_DIR}/bot/config.json" ]]; then
+    cp -a /etc/digitalxsh-bot/config.json "${DATA_DIR}/bot/config.json" 2>/dev/null || true
+    chown digitalxsh:digitalxsh "${DATA_DIR}/bot/config.json" 2>/dev/null || true
+    ok "تنظیمات ربات به ${DATA_DIR}/bot منتقل شد"
+  fi
   cat > /etc/systemd/system/${BOT_SERVICE}.service <<BOTEOF
 [Unit]
 Description=DigitalXSh Telegram bot + web setup panel
@@ -149,16 +168,18 @@ WorkingDirectory=${APP_DIR}
 Environment=PYTHONUNBUFFERED=1
 Environment=BOT_HOST=127.0.0.1
 Environment=BOT_PORT=${BOT_PORT}
-Environment=BOT_CONFIG=/etc/digitalxsh-bot/config.json
-Environment=BOT_DB=${DATA_DIR}/bot.db
+Environment=BOT_CONFIG=${DATA_DIR}/bot/config.json
+Environment=BOT_DB=${DATA_DIR}/bot/bot.db
+Environment=BOT_DATA_DIR=${DATA_DIR}/bot
 Environment=BOT_SERVICE=${BOT_SERVICE}
-ExecStart=/usr/bin/python3 ${APP_DIR}/bot/run.py
+ExecStart=${PYTHON_BIN:-/usr/bin/python3} ${APP_DIR}/bot/run.py
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
+ReadWritePaths=${DATA_DIR}
 
 [Install]
 WantedBy=multi-user.target
@@ -176,7 +197,7 @@ PORT_NOW="${PORT_NOW:-3000}"
 
 systemctl daemon-reload
 systemctl start "$SERVICE_NAME" >/dev/null 2>&1 || true
-systemctl start "$BOT_SERVICE" >/dev/null 2>&1 || true
+systemctl restart "$BOT_SERVICE" >/dev/null 2>&1 || true   # restart = پیکربندی جدید هم اعمال شود
 
 HEALTHY="0"
 for _ in $(seq 1 20); do
@@ -208,5 +229,12 @@ fi
 curl -fsS --max-time 3 "http://127.0.0.1:${PORT_NOW}/healthz" >/dev/null 2>&1 && ok "تست سلامت موفق" || warn "تست سلامت پاسخ نداد"
 ok "پنل لیدها: https://<دامنه>/admin?token=$(sed -n 's/^ADMIN_TOKEN=//p' /etc/digitalxsh.env | head -1)"
 ok "پنل ربات: https://<دامنه>/bot"
-ok "اگر ۵۲۱ دیدید: bash ${APP_DIR}/doctor.sh --domain <دامنه> --yes"
+if [[ "$RUN_DOCTOR" == "1" && -f "$APP_DIR/doctor.sh" ]]; then
+  echo
+  log "بررسی خودکار Cloudflare 521 / nginx / پورت ۴۴۳ (doctor.sh)…"
+  DOCTOR_ARGS=(--yes)
+  [[ -n "$DOMAIN_ARG" ]] && DOCTOR_ARGS+=(--domain "$DOMAIN_ARG")
+  bash "$APP_DIR/doctor.sh" "${DOCTOR_ARGS[@]}" || warn "doctor.sh هشدار داد — خروجی بالا را ببینید"
+fi
+ok "اگر باز هم ۵۲۱ دیدید: bash ${APP_DIR}/doctor.sh --domain <دامنه> --yes"
 ok "پاک کردن کش کلادفلر: Dash → Caching → Purge Everything"

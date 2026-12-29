@@ -14,7 +14,7 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.3.0-5b8bff)](#تغییرات-نسخه-130)
+[![Version](https://img.shields.io/badge/version-1.3.1-5b8bff)](#تغییرات-نسخه-131)
 [![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
@@ -52,6 +52,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/amirnamdar1389/v2portal/main
 `doctor.sh` به‌ترتیب سرویس systemd، پورت، پاسخ محلی، nginx، فایروال، IP عمومی و DNS را بررسی می‌کند،
 کانفیگ nginx را در صورت نیاز بازمی‌سازد و در پایان می‌گوید در پنل Cloudflare چه چیزی را عوض کنید
 (رکورد A + حالت SSL). بررسی دستی: `journalctl -u digitalxsh -n 50`.
+
+**از نسخه ۱.۳.۱:** `update.sh` خودش در پایان همین doctor را اجرا می‌کند و اگر اوریجین روی **۴۴۳** گوش ندهد
+(شایع‌ترین علت ۵۲۱) بلوک `listen 443 ssl` + گواهی را می‌سازد. جزئیات در [`BOT.md`](BOT.md) بخش ۴٫۵.
 
 ---
 
@@ -307,6 +310,15 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۱.۳.۱
+
+- **رفع خطای نصب ربات**: تنظیمات به `/var/lib/digitalxsh/bot` (قابل نوشتن برای سرویس hardened) منتقل شد؛
+  پنل دیگر اتصال را قطع نمی‌کند (صفحه خطای خوانا + لاگ در journald) و کارت «سلامت نصب» اضافه شد
+- **رفع قطعی ۵۲۱**: ساخت خودکار `listen 443 ssl` + گواهی، تست `--resolve` روی ۸۰/۴۴۳،
+  تشخیص AAAA/A-record، و اجرای خودکار `doctor.sh --yes` در پایان هر آپدیت
+- نصب خودکار `python3` و تعمیر خودکار سرویس ربات در doctor
+- تست جدید `tests/test_panel.py` (۳۰ سنجه)
 
 ## تغییرات نسخه ۱.۳.۰
 

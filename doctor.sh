@@ -111,29 +111,117 @@ fi
 
 # ------------------------------------------------- 3b. سرویس ربات تلگرام
 log "بررسی سرویس ربات «${SERVICE_NAME}-bot»"
-if systemctl list-unit-files 2>/dev/null | grep -q "^${SERVICE_NAME}-bot\.service"; then
-  if systemctl is-active --quiet "${SERVICE_NAME}-bot"; then
+BOT_SERVICE="${SERVICE_NAME}-bot"
+BOT_DATA="${DATA_DIR}/bot"
+BOT_PORT_NOW="3010"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  warn "python3 نصب نیست → نصب می‌شود (ربات به آن نیاز دارد)"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 >/dev/null 2>&1 || true
+fi
+
+if [[ -f "${APP_DIR}/bot/run.py" ]]; then
+  # مسیر داده قابل نوشتن (StateDirectory) — نسخه ۱.۳.۰ تنظیمات را در /etc می‌نوشت
+  mkdir -p "$BOT_DATA" 2>/dev/null || true
+  if id digitalxsh >/dev/null 2>&1; then
+    chown -R digitalxsh:digitalxsh "$BOT_DATA" 2>/dev/null || true
+    chmod 700 "$BOT_DATA" 2>/dev/null || true
+  fi
+  if [[ -f /etc/digitalxsh-bot/config.json && ! -f "${BOT_DATA}/config.json" ]]; then
+    cp -a /etc/digitalxsh-bot/config.json "${BOT_DATA}/config.json" 2>/dev/null || true
+    chown digitalxsh:digitalxsh "${BOT_DATA}/config.json" 2>/dev/null || true
+    ok "تنظیمات ربات از /etc به ${BOT_DATA} منتقل شد"
+    FIXED+=("مهاجرت تنظیمات ربات به مسیر قابل نوشتن")
+  fi
+
+  if ! systemctl list-unit-files 2>/dev/null | grep -q "^${BOT_SERVICE}\.service"; then
+    warn "unit سرویس ربات نیست → ساخته می‌شود"
+    cat > "/etc/systemd/system/${BOT_SERVICE}.service" <<BOTEOF
+[Unit]
+Description=DigitalXSh Telegram bot + web setup panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=digitalxsh
+Group=digitalxsh
+WorkingDirectory=${APP_DIR}
+Environment=PYTHONUNBUFFERED=1
+Environment=BOT_HOST=127.0.0.1
+Environment=BOT_PORT=${BOT_PORT_NOW}
+Environment=BOT_CONFIG=${BOT_DATA}/config.json
+Environment=BOT_DB=${BOT_DATA}/bot.db
+Environment=BOT_DATA_DIR=${BOT_DATA}
+Environment=BOT_SERVICE=${BOT_SERVICE}
+ExecStart=$(command -v python3) ${APP_DIR}/bot/run.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=${DATA_DIR}
+
+[Install]
+WantedBy=multi-user.target
+BOTEOF
+    systemctl daemon-reload
+    systemctl enable "$BOT_SERVICE" >/dev/null 2>&1 || true
+    FIXED+=("ساخت unit سرویس ربات")
+  fi
+
+  systemctl is-active --quiet "$BOT_SERVICE" || systemctl restart "$BOT_SERVICE" >/dev/null 2>&1 || true
+  sleep 1
+  if systemctl is-active --quiet "$BOT_SERVICE"; then
     ok "سرویس ربات فعال است"
   else
-    bad "سرویس ربات خاموش است → استارت"
-    systemctl restart "${SERVICE_NAME}-bot" >/dev/null 2>&1 || true
-    sleep 1
-    systemctl is-active --quiet "${SERVICE_NAME}-bot" \
-      && { ok "ربات بالا آمد"; FIXED+=("restart سرویس ربات"); } \
-      || PROBLEMS+=("ربات بالا نیامد — journalctl -u ${SERVICE_NAME}-bot -n 30")
+    bad "سرویس ربات بالا نیامد"
+    journalctl -u "$BOT_SERVICE" -n 15 --no-pager 2>/dev/null || true
+    PROBLEMS+=("ربات بالا نیامد — journalctl -u ${BOT_SERVICE} -n 40")
   fi
-  BOTPORT="$(systemctl show -p Environment --value "${SERVICE_NAME}-bot" 2>/dev/null | tr ' ' '\n' | sed -n 's/^BOT_PORT=//p' | head -1)"
-  BOTPORT="${BOTPORT:-3010}"
-  BOTCODE="$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://127.0.0.1:${BOTPORT}/bot/health" || echo 000)"
-  [[ "$BOTCODE" == "200" ]] && ok "پنل ربات روی 127.0.0.1:${BOTPORT} پاسخ می‌دهد" \
-    || PROBLEMS+=("پنل ربات (/bot) پاسخ نمی‌دهد — پورت ${BOTPORT}")
+
+  BOT_PORT_NOW="$(systemctl show -p Environment --value "$BOT_SERVICE" 2>/dev/null | tr ' ' '\n' | sed -n 's/^BOT_PORT=//p' | head -1)"
+  BOT_PORT_NOW="${BOT_PORT_NOW:-3010}"
+  BOT_JSON="$(curl -s -m 5 "http://127.0.0.1:${BOT_PORT_NOW}/bot/health" 2>/dev/null || true)"
+  if [[ -n "$BOT_JSON" ]]; then
+    ok "پنل ربات روی 127.0.0.1:${BOT_PORT_NOW} پاسخ می‌دهد"
+    if [[ "$BOT_JSON" == *'"config_writable": false'* ]]; then
+      warn "مسیر تنظیمات ربات قابل نوشتن نیست → دسترسی اصلاح می‌شود"
+      chown -R digitalxsh:digitalxsh "$BOT_DATA" 2>/dev/null || true
+      chmod 700 "$BOT_DATA" 2>/dev/null || true
+      systemctl restart "$BOT_SERVICE" >/dev/null 2>&1 || true
+      FIXED+=("اصلاح دسترسی پوشه تنظیمات ربات")
+    fi
+    [[ "$BOT_JSON" == *'"configured": true'* ]] \
+      && ok "ربات ساخته شده است (توکن ذخیره شده)" \
+      || warn "ربات هنوز ساخته نشده — آدرس /bot را باز کنید و توکن + آیدی مدیر را وارد کنید"
+  else
+    PROBLEMS+=("پنل ربات (/bot/health) پاسخ نمی‌دهد — پورت ${BOT_PORT_NOW}")
+  fi
 else
-  warn "سرویس ربات نصب نیست (اگر می‌خواهید ربات داشته باشید، install.sh/update.sh را اجرا کنید)"
+  warn "کد ربات در ${APP_DIR}/bot پیدا نشد — update.sh را اجرا کنید"
 fi
 
 # ---------------------------------------------------------------- 4. nginx
-log "بررسی nginx (پروکسی پورت ۸۰)"
+log "بررسی nginx (پروکسی ۸۰ و ۴۴۳ — مسیر واقعی Cloudflare)"
 NGINX_OK="0"
+SSL_DIR="/etc/nginx/ssl"
+CERT_FILE="${SSL_DIR}/digitalxsh.crt"
+KEY_FILE="${SSL_DIR}/digitalxsh.key"
+LE_CERT="$(ls -1 /etc/letsencrypt/live/*/fullchain.pem 2>/dev/null | head -1 || true)"
+USE_CERT=""; USE_KEY=""
+if [[ -n "$LE_CERT" ]]; then
+  USE_CERT="$LE_CERT"
+  USE_KEY="${LE_CERT%/fullchain.pem}/privkey.pem"
+  ok "گواهی Let's Encrypt موجود است → کلادفلر: Full (strict)"
+elif [[ -f "$CERT_FILE" && -f "$KEY_FILE" ]]; then
+  USE_CERT="$CERT_FILE"; USE_KEY="$KEY_FILE"
+  ok "گواهی self-signed موجود است → کلادفلر: Full (نه strict)"
+else
+  warn "هیچ گواهی‌ای روی اوریجین نیست → ساخته می‌شود (کلادفلر: Full)"
+fi
+
 if command -v nginx >/dev/null 2>&1; then
   if systemctl is-active --quiet nginx; then
     ok "nginx فعال است"
@@ -142,34 +230,60 @@ if command -v nginx >/dev/null 2>&1; then
     systemctl enable --now nginx >/dev/null 2>&1 || true
     systemctl is-active --quiet nginx && { ok "nginx روشن شد"; FIXED+=("restart nginx"); }
   fi
-  if has_listen 80; then NGINX_OK="1"; ok "پورت ۸۰ در حال شنود است"; else bad "پورت ۸۰ بسته است"; fi
-  if nginx -t >/dev/null 2>&1; then ok "کانفیگ nginx سالم است"; else bad "کانفیگ nginx خطا دارد"; nginx -t || true; fi
-  if grep -rqs "proxy_pass.*127.0.0.1:${PORT}" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/; then
-    ok "پروکسی به 127.0.0.1:$PORT تنظیم است"
+  has_listen 80  && ok "پورت ۸۰ در حال شنود است" || { bad "پورت ۸۰ بسته است"; NGINX_OK="0"; }
+  if has_listen 443; then
+    ok "پورت ۴۴۳ در حال شنود است"
   else
-    NGINX_OK="0"
+    bad "پورت ۴۴۳ بسته است — کلادفلر در حالت Full/Full(strict) اینجا وصل می‌شود (علت اصلی 521)"
+  fi
+  nginx -t >/dev/null 2>&1 && ok "کانفیگ nginx سالم است" || { bad "کانفیگ nginx خطا دارد"; nginx -t || true; }
+
+  if grep -rqs "proxy_pass.*127.0.0.1:${PORT}" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/; then
+    ok "پروکسی به 127.0.0.1:${PORT} تنظیم است"
+    has_listen 443 && grep -rqsE "listen[^;]*443" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ && NGINX_OK="1"
+  else
     bad "پروکسی به پورت $PORT پیدا نشد"
   fi
 else
   bad "nginx نصب نیست"
 fi
 
-if [[ "$NGINX_OK" != "1" ]]; then
-  warn "سایت nginx ناقص است — بازسازی کانفیگ"
-  if ask "کانفیگ nginx برای $DOMAIN روی پورت $PORT بازسازی شود؟"; then
-    apt-get update -qq >/dev/null 2>&1 || true
-    dpkg -s nginx >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx >/dev/null 2>&1
-    NGINX_SITE="/etc/nginx/sites-available/digitalxsh"
-    cat > "$NGINX_SITE" <<NGINXEOF
-# DigitalXSh — generated by doctor.sh (Cloudflare friendly)
+# همیشه گواهی بساز تا بلوک ۴۴۳ بتواند کار کند
+if [[ -z "$USE_CERT" ]]; then
+  mkdir -p "$SSL_DIR"
+  CN="${DOMAIN:-digitalxsh.local}"
+  if openssl req -x509 -nodes -newkey rsa:2048 -days 3650 -subj "/CN=${CN}" \
+       -addext "subjectAltName=DNS:${CN},DNS:www.${CN}" \
+       -keyout "$KEY_FILE" -out "$CERT_FILE" >/dev/null 2>&1; then
+    chmod 600 "$KEY_FILE"; chmod 644 "$CERT_FILE"
+    USE_CERT="$CERT_FILE"; USE_KEY="$KEY_FILE"
+    ok "گواهی موقت self-signed ساخته شد (کلادفلر: حالت Full)"
+    FIXED+=("ساخت گواهی self-signed")
+  else
+    warn "ساخت گواهی ناموفق بود — openssl را بررسی کنید"
+  fi
+fi
+
+write_vhost() {
+  local site="/etc/nginx/sites-available/digitalxsh"
+  local cn="${DOMAIN:-_}"
+  # اگر سایت دیگری از قبل روی ۴۴۳ default_server گرفته باشد، نباید دوباره بگیریم
+  local DS80=" default_server" DS443=" default_server" f
+  for f in /etc/nginx/sites-enabled/*; do
+    [[ -e "$f" ]] || continue
+    case "$(basename "$f")" in digitalxsh*) continue ;; esac
+    grep -qsE "listen[^;]*80[^;]*default_server" "$f" && DS80=""
+    grep -qsE "listen[^;]*443[^;]*default_server" "$f" && DS443=""
+  done
+  cat > "$site" <<NGINXEOF
+# DigitalXSh — generated by doctor.sh (Cloudflare friendly: 80 + 443)
 server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    server_name ${DOMAIN} www.${DOMAIN} _;
+    listen 80${DS80};
+    listen [::]:80${DS80};
+    server_name ${cn} www.${cn} _;
 
     access_log /var/log/nginx/digitalxsh.access.log;
     error_log  /var/log/nginx/digitalxsh.error.log warn;
-
     client_max_body_size 2m;
     server_tokens off;
 
@@ -180,20 +294,60 @@ server {
         proxy_set_header X-Real-IP         \$remote_addr;
         proxy_set_header X-Forwarded-For   \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$http_x_forwarded_proto;
-        proxy_set_header X-Forwarded-Host  \$host;
         proxy_set_header CF-Connecting-IP  \$http_cf_connecting_ip;
-        proxy_set_header CF-IPCountry      \$http_cf_ipcountry;
-        proxy_connect_timeout 10s;
-        proxy_send_timeout    60s;
-        proxy_read_timeout    60s;
+        proxy_read_timeout 60s;
     }
 }
 NGINXEOF
-    ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/digitalxsh
-    rm -f /etc/nginx/sites-enabled/default
+  if [[ -n "${USE_CERT}" && -f "${USE_CERT}" ]]; then
+    cat >> "$site" <<NGINXEOF
+
+server {
+    listen 443 ssl${DS443};
+    listen [::]:443 ssl${DS443};
+    server_name ${cn} www.${cn} _;
+
+    ssl_certificate     ${USE_CERT};
+    ssl_certificate_key ${USE_KEY};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 10m;
+
+    access_log /var/log/nginx/digitalxsh.access.log;
+    error_log  /var/log/nginx/digitalxsh.error.log warn;
+    client_max_body_size 2m;
+    server_tokens off;
+
+    location / {
+        proxy_pass http://127.0.0.1:${PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Connection        "";
+        proxy_set_header Host              \$host;
+        proxy_set_header X-Real-IP         \$remote_addr;
+        proxy_set_header X-Forwarded-For   \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header CF-Connecting-IP  \$http_cf_connecting_ip;
+        proxy_read_timeout 60s;
+    }
+}
+NGINXEOF
+  fi
+  ln -sfn "$site" /etc/nginx/sites-enabled/digitalxsh
+  rm -f /etc/nginx/sites-enabled/default
+}
+
+if [[ "$NGINX_OK" != "1" || -z "$(grep -lsE 'listen[^;]*443' /etc/nginx/sites-enabled/digitalxsh 2>/dev/null || true)" ]]; then
+  warn "کانفیگ nginx کامل نیست (۸۰/۴۴۳) — بازسازی"
+  if ask "کانفیگ nginx برای ${DOMAIN:-_} روی پورت ${PORT} با ۸۰ و ۴۴۳ بازسازی شود؟"; then
+    if ! command -v nginx >/dev/null 2>&1; then
+      apt-get update -qq >/dev/null 2>&1 || true
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx >/dev/null 2>&1 || warn "نصب nginx ناموفق"
+    fi
+    write_vhost
     if nginx -t >/dev/null 2>&1; then
       systemctl reload nginx 2>/dev/null || systemctl restart nginx
-      ok "کانفیگ nginx نوشته و اعمال شد"; FIXED+=("بازسازی کانفیگ nginx")
+      ok "کانفیگ nginx نوشته و اعمال شد (۸۰ + ۴۴۳)"; FIXED+=("بازسازی کانفیگ nginx با ۴۴۳")
+      NGINX_OK="1"
     else
       bad "کانفیگ nginx خطا دارد"; nginx -t || true
       PROBLEMS+=("nginx -t خطا می‌دهد")
@@ -228,16 +382,50 @@ for fw in firewalld iptables; do
   fi
 done
 
-# ---------------------------------------------------------------- 6. تست از طریق nginx
-log "تست از طریق پورت ۸۰ (همان مسیری که Cloudflare استفاده می‌کند)"
-for host in "${DOMAIN}" "127.0.0.1"; do
-  code="$(curl -s -o /dev/null -m 6 -H "Host: ${host}" http://127.0.0.1/ -w '%{http_code}' || echo 000)"
-  if [[ "$code" =~ ^(200|301|302|307|308)$ ]]; then
-    ok "http://${host}/ → ${code} (سمت اوریجین سالم است)"
+# ------------------------------------------------- 6. تست دقیقاً مثل Cloudflare
+ORIGIN_80_OK="0"; ORIGIN_443_OK="0"
+log "تست اوریجین روی ۸۰ و ۴۴۳ (همان مسیری که Cloudflare طی می‌کند)"
+
+code80="$(curl -s -o /dev/null -m 6 -w '%{http_code}' -H "Host: ${DOMAIN:-127.0.0.1}" http://127.0.0.1/healthz || echo 000)"
+if [[ "$code80" =~ ^(200|204)$ ]]; then ORIGIN_80_OK="1"; ok "http://127.0.0.1/ (Host: ${DOMAIN:-—}) → $code80"; else bad "پورت ۸۰ → $code80"; fi
+
+if has_listen 443; then
+  code443="$(curl -sk -o /dev/null -m 8 -w '%{http_code}' --resolve "${DOMAIN:-localhost}:443:127.0.0.1" "https://${DOMAIN:-localhost}/healthz" || echo 000)"
+  if [[ "$code443" =~ ^(200|204)$ ]]; then
+    ORIGIN_443_OK="1"; ok "https://${DOMAIN:-localhost}/ از اوریجین → $code443 (کلادفلر می‌تواند وصل شود)"
   else
-    bad "http://${host}/ → ${code}"
+    bad "https://...:443 → $code443  ← همین باعث 521 می‌شود"
+    # اگر بلوک ۴۴۳ خراب است، بازسازی
+    if ask "کانفیگ ۴۴۳ بازسازی شود؟"; then
+      USE_CERT="${USE_CERT:-$CERT_FILE}"; USE_KEY="${USE_KEY:-$KEY_FILE}"
+      write_vhost
+      if nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx 2>/dev/null || systemctl restart nginx
+        sleep 1
+        code443="$(curl -sk -o /dev/null -m 8 -w '%{http_code}' --resolve "${DOMAIN:-localhost}:443:127.0.0.1" "https://${DOMAIN:-localhost}/healthz" || echo 000)"
+        [[ "$code443" =~ ^(200|204)$ ]] && { ORIGIN_443_OK="1"; ok "۴۴۳ پس از بازسازی → $code443"; FIXED+=("تعمیر بلوک ۴۴۳"); } \
+          || PROBLEMS+=("۴۴۳ هنوز پاسخ نمی‌دهد ($code443) — journalctl -u nginx و nginx -t را ببینید")
+      else
+        PROBLEMS+=("nginx -t بعد از بازسازی خطا داد")
+      fi
+    fi
   fi
-done
+else
+  PROBLEMS+=("هیچ شنودکننده‌ای روی ۴۴۳ نیست — حالت SSL کلادفلر را روی Flexible بگذارید یا doctor را با --yes اجرا کنید")
+fi
+
+# اگر اوریجین سالم است ولی کلادفلر ۵۲۱ می‌دهد → مشکل سمت کلادفلر است
+EDGE_CODE="000"
+if [[ -n "$DOMAIN" ]]; then
+  EDGE_CODE="$(curl -s -o /dev/null -m 10 -w '%{http_code}' "https://${DOMAIN}/healthz" || echo 000)"
+  case "$EDGE_CODE" in
+    200|204|301|302|307|308) ok "کلادفلر دامنه را سالم سرو می‌کند (HTTP $EDGE_CODE)" ;;
+    521) bad "کلادفلر هنوز 521 می‌دهد (اوریجین ۸۰=$ORIGIN_80_OK / ۴۴۳=$ORIGIN_443_OK)" ;;
+    522|523|524) warn "کلادفلر خطای $EDGE_CODE می‌دهد (اتصال/تایم‌اوت به اوریجین)" ;;
+    000) warn "از سرور نتوانستم https://$DOMAIN را تست کنم (DNS یا فایروال خروجی)" ;;
+    *) warn "پاسخ کلادفلر برای دامنه: HTTP $EDGE_CODE" ;;
+  esac
+fi
 
 # ---------------------------------------------------------------- 7. IP و DNS
 log "بررسی IP سرور و رکورد DNS"
@@ -245,20 +433,34 @@ SERVER_IP="$(timeout 6 curl -4 -fsS https://api.ipify.org 2>/dev/null || true)"
 [[ -n "$SERVER_IP" ]] || SERVER_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{print $7; exit}')"
 [[ -n "$SERVER_IP" ]] && ok "IP عمومی سرور: $SERVER_IP" || warn "IP عمومی تشخیص داده نشد"
 
-if [[ -n "$DOMAIN" ]] && command -v dig >/dev/null 2>&1 || command -v host >/dev/null 2>&1; then
-  if command -v dig >/dev/null 2>&1; then
-    DNS_IPS="$(dig +short A "$DOMAIN" @1.1.1.1 2>/dev/null | tr '\n' ' ')"
-    proxied="$(dig +short "$DOMAIN" @1.1.1.1 2>/dev/null | grep -cE '^(104\.|172\.6[4-9]\.|172\.7[0-1]\.|188\.114\.|162\.15[89]\.|173\.245\.|103\.21\.|141\.101\.|108\.162\.|190\.93\.|197\.234\.|198\.41\.|131\.0\.|199\.18\.)' || true)"
+DNS_MATCH="unknown"
+if [[ -n "$DOMAIN" ]] && command -v dig >/dev/null 2>&1; then
+  DNS_ALL="$(dig +short "$DOMAIN" @1.1.1.1 2>/dev/null | grep -E '^[0-9a-f.:]+$' | tr '\n' ' ')"
+  A_REC="$(dig +short A "$DOMAIN" @1.1.1.1 2>/dev/null | tr '\n' ' ')"
+  AAAA_REC="$(dig +short AAAA "$DOMAIN" @1.1.1.1 2>/dev/null | tr '\n' ' ')"
+  printf '   A    : %s\n' "${A_REC:-—}"
+  printf '   AAAA : %s\n' "${AAAA_REC:-—}"
+  if [[ -n "$SERVER_IP" && "$A_REC" == *"$SERVER_IP"* ]]; then
+    ok "رکورد A با IP سرور مطابق است"
   else
-    DNS_IPS="$(host -t A "$DOMAIN" 2>/dev/null | awk '{print $4}' | tr '\n' ' ')"
-    proxied="0"
+    warn "رکورد A با IP سرور مطابق نیست — در کلادفلر A را روی $SERVER_IP بگذارید (Proxied/نارنجی)"
+    DNS_MATCH="mismatch"
   fi
-  printf '   رکورد A فعلی: %s\n' "${DNS_IPS:-—}"
-  if [[ "$proxied" != "0" ]]; then
-    ok "رکورد DNS از Cloudflare (proxied) پاسخ می‌دهد"
-  else
-    warn "رکورد DNS پروکسی‌شده (نارنجی) نیست یا IP متفاوت است"
+  if [[ -n "$AAAA_REC" ]] && ! ip -6 addr 2>/dev/null | grep -q 'inet6 .*scope global'; then
+    warn "رکورد AAAA وجود دارد ولی سرور IPv6 ندارد → 521 می‌دهد؛ AAAA را حذف کنید"
+    PROBLEMS+=("AAAA بدون IPv6 روی سرور")
   fi
+fi
+
+# iptables / nftables: قوانین DROP که ۴۴۳ را می‌بندند
+if iptables -S INPUT 2>/dev/null | grep -qE -- "-j (DROP|REJECT)"; then
+  warn "قانون DROP/REJECT در iptables هست؛ مطمئن شوید ۸۰/۴۴۳ مجازند"
+fi
+
+# ------------------------------------------------- 7b. سلامت پنل ربات در وب
+if [[ "$ORIGIN_80_OK" == "1" ]]; then
+  BOT_WEB="$(curl -s -o /dev/null -m 6 -w '%{http_code}' -H "Host: ${DOMAIN:-127.0.0.1}" http://127.0.0.1/bot || echo 000)"
+  [[ "$BOT_WEB" == "200" ]] && ok "/bot از طریق nginx سالم است" || PROBLEMS+=("/bot از طریق nginx پاسخ $BOT_WEB داد")
 fi
 
 # ---------------------------------------------------------------- 8. TLS / certbot
@@ -282,16 +484,36 @@ if [[ ${#PROBLEMS[@]} -gt 0 ]]; then
   for p in "${PROBLEMS[@]}"; do printf '  ✖ %s\n' "$p"; done
 fi
 
-printf '\n%sاگر همچنان 521 می‌گیرید، این ۴ مورد را در پنل Cloudflare چک کنید:%s\n' "$C_B" "$C_RESET"
+# ---- حکم نهایی: مشکل سمت ماست یا سمت کلادفلر؟ ----
+printf '\n%sحکم نهایی ۵۲۱%s\n' "$C_B" "$C_RESET"
+printf '─%.0s' {1..66}; printf '\n'
+if [[ "${ORIGIN_443_OK:-0}" == "1" && "${ORIGIN_80_OK:-0}" == "1" ]]; then
+  ok "اوریجین روی ۸۰ و ۴۴۳ کاملاً سالم است → ۵۲۱ دیگر نباید رخ دهد"
+  if [[ "${EDGE_CODE}" == "521" ]]; then
+    printf '%sحالا فقط این دو کار در کلادفلر بمانده:%s\n' "$C_Y" "$C_RESET"
+    printf '  ۱) SSL/TLS → Overview → حالت را روی %s بگذارید\n' \
+      "$( [[ "${USE_CERT}" == /etc/letsencrypt/* ]] && echo 'Full (strict)' || echo 'Full' )"
+    printf '  ۲) DNS → رکورد A = %s و ابر نارنجی (Proxied)\n' "${SERVER_IP:-IP سرور}"
+    printf '  سپس: Caching → Purge Everything و ۳۰ ثانیه صبر کنید.\n'
+  fi
+else
+  printf '%sاوریجین هنوز کامل نیست:%s\n' "$C_R" "$C_RESET"
+  printf '  ۸۰=%s  ۴۴۳=%s\n' "${ORIGIN_80_OK:-0}" "${ORIGIN_443_OK:-0}"
+  printf '  اگر ۴۴۳ درست نشد، موقتاً در کلادفلر حالت SSL را روی «Flexible» بگذارید تا سایت بالا بیاید،\n'
+  printf '  بعد با certbot گواهی بگیرید و به Full (strict) برگردید:\n'
+  printf '     certbot --nginx -d %s --agree-tos -m you@example.com --redirect\n' "${DOMAIN:-<domain>}"
+fi
+printf '\n%sچک‌لیست کلادفلر (فقط اگر بالاتر سبز نشد):%s\n' "$C_B" "$C_RESET"
 cat <<TIP
-  ۱) DNS → رکورد A دامنه = $SERVER_IP و ابر «Proxied» (نارنجی) باشد. اگر IP قدیمی است، عوض کنید.
-  ۲) SSL/TLS → Overview: $( [[ "$HAS_CERT" == "1" ]] && echo "Full (strict)" || echo "Full  (یا Flexible اگر گواهی ندارید)" )
-  ۳) SSL/TLS → Edge Certificates → Always Use HTTPS: روشن باشد.
-  ۴) اتصال Cloudflare به اوریجین فقط روی پورت‌های 80/443/2052/2053/2082/2083/2086/2087/2095/2096/8080/8443/8880 مجاز است.
-     اگر دامنه را با :$PORT باز می‌کنید، آن را حذف کنید و از nginx روی ۸۰ استفاده کنید (همین اسکریپت تنظیمش کرد).
+  ۱) DNS → رکورد A دامنه = ${SERVER_IP:-<IP سرور>} و ابر «Proxied» (نارنجی).
+  ۲) SSL/TLS → Overview: $( [[ "${USE_CERT}" == /etc/letsencrypt/* ]] && echo "Full (strict)" || echo "Full" )
+  ۳) SSL/TLS → Edge Certificates → Always Use HTTPS: روشن.
+  ۴) اتصال کلادفلر به اوریجین فقط روی 80/443/8080/8443/8880 مجاز است — دامنه را با :${PORT} باز نکنید.
+  ۵) اگر Provider فایروال بیرونی دارد، ۸۰ و ۴۴۳ را باز کنید.
 
-  پس از اصلاح: Dash → Caching → Purge Everything، سپس تست:
-     curl -sI https://$DOMAIN | head -3
+  تست نهایی از داخل سرور:
+     curl -skI --resolve ${DOMAIN:-localhost}:443:127.0.0.1 https://${DOMAIN:-localhost}/healthz | head -3
+  و از اینترنت: curl -sI https://${DOMAIN:-your-domain} | head -3
 TIP
 printf '%s\n' "─────────────────────────────────────────────────────────────────"
 printf 'وضعیت نهایی سرویس: %s\n' "$(systemctl is-active "$SERVICE_NAME" 2>/dev/null || echo unknown)"

@@ -134,6 +134,26 @@ python3 /opt/digitalxsh/tests/test_bot.py # تست آفلاین منطق ربا�
 
 ---
 
+## ۴٫۵) چرا ۵۲۱ می‌گیرم و چطور قطعی حل می‌شود؟
+
+`Error 521` یعنی کلادفلر به اوریجین وصل می‌شود ولی اوریجین جواب نمی‌دهد. سه علتِ ۹۹٪ موارد:
+
+| علت | نشانه | راه‌حل خودکار |
+|---|---|---|
+| **اوریجین روی ۴۴۳ گوش نمی‌دهد** (کلادفلر روی حالت Full / Full strict) | `ss -ltnp \| grep :443` خالی است | update/doctor بلوک `listen 443 ssl` + گواهی (Let's Encrypt یا self-signed) می‌سازد |
+| کانفیگ nginx اشتباه/غیرفعال بودن آن | `curl -I -H "Host: دامنه" http://127.0.0.1/` خطا می‌دهد | کانفیگ کامل ۸۰+۴۴۳ بازسازی می‌شود |
+| رکورد A/AAAA یا فایروال | IP سرور ≠ رکورد A، یا AAAA بدون IPv6 | doctor مقایسه می‌کند و می‌گوید چه چیزی را در کلادفلر عوض کنید |
+
+```bash
+bash /opt/digitalxsh/update.sh                                # آخر کار خودش doctor --yes را اجرا می‌کند
+bash /opt/digitalxsh/doctor.sh --domain digitalxsh.ir --yes    # اجرای دستی همان تعمیر
+```
+
+> حالت SSL پیشنهادی: گواهی Let's Encrypt موجود → **Full (strict)** · فقط گواهی self-signed → **Full** ·
+> هیچ گواهی‌ای نیست → موقتاً **Flexible** تا سایت بالا بیاید، بعد certbot و بازگشت به Full strict.
+
+---
+
 ## ۵) توسعه
 
 ```bash
