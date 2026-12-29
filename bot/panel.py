@@ -1,6 +1,14 @@
 """DigitalXSh bot — web setup wizard & admin dashboard (stdlib http.server).
 
 Served behind the Node front-end at /bot  (Node proxies to 127.0.0.1:3010).
+
+v1.3.1 fixes the "bot install error" class of problems:
+  • the config lives in the service *StateDirectory* (/var/lib/digitalxsh) so a
+    hardened unit (ProtectSystem=full) can still write it — /etc is read-only there
+  • every request is wrapped: an exception is logged to journald and rendered as a
+    readable error page instead of dropping the connection
+  • restart/stop work without root: the panel exits and systemd (Restart=always)
+    brings the service back
 """
 from __future__ import annotations
 
@@ -8,11 +16,14 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import os
 import secrets
 import shutil
 import subprocess
+import threading
 import time
+import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -21,10 +32,18 @@ from urllib.parse import parse_qs, urlparse
 from .api import Api, TelegramError
 from .store import Store
 
-CONFIG_PATH = os.environ.get("BOT_CONFIG", "/etc/digitalxsh-bot/config.json")
-DB_PATH = os.environ.get("BOT_DB", "/var/lib/digitalxsh/bot.db")
+log = logging.getLogger("dxs.panel")
+
+DATA_DIR = os.environ.get("BOT_DATA_DIR", "/var/lib/digitalxsh")
+DB_PATH = os.environ.get("BOT_DB", os.path.join(DATA_DIR, "bot.db"))
 SERVICE = os.environ.get("BOT_SERVICE", "digitalxsh-bot")
 COOKIE = "dxs_bot"
+
+# config location: env wins, then the state dir (writable under ProtectSystem=full),
+# then the legacy /etc path created by v1.3.0 installs.
+CONFIG_ENV = os.environ.get("BOT_CONFIG", "")
+CONFIG_PRIMARY = os.path.join(DATA_DIR, "config.json")
+CONFIG_LEGACY = "/etc/digitalxsh-bot/config.json"
 
 CSS = """
 :root{color-scheme:dark}
@@ -90,22 +109,44 @@ th{color:#8e9dbb;font-weight:600;font-size:.72rem}
 """
 
 
-# ─────────────────────────────────────────────────────────────── helpers
-def load_config() -> dict[str, Any] | None:
+# ─────────────────────────────────────────────────── config & system helpers
+def config_target() -> str:
+    """Where a *new* config should be written (must be writable by the service)."""
+    if CONFIG_ENV:
+        return CONFIG_ENV
+    return CONFIG_PRIMARY
+
+
+def _read_json(path: str) -> dict[str, Any] | None:
     try:
-        with open(CONFIG_PATH, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             return json.load(fh)
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (FileNotFoundError, json.JSONDecodeError, PermissionError, IsADirectoryError):
         return None
 
 
-def save_config(cfg: dict[str, Any]) -> None:
-    os.makedirs(os.path.dirname(CONFIG_PATH) or ".", exist_ok=True)
-    tmp = CONFIG_PATH + ".tmp"
+def find_config_path() -> str | None:
+    for path in (CONFIG_ENV, CONFIG_PRIMARY, CONFIG_LEGACY):
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def load_config() -> dict[str, Any] | None:
+    path = find_config_path()
+    return _read_json(path) if path else None
+
+
+def save_config(cfg: dict[str, Any]) -> str:
+    path = config_target()
+    folder = os.path.dirname(path) or "."
+    os.makedirs(folder, exist_ok=True)
+    tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(cfg, fh, ensure_ascii=False, indent=2)
     os.chmod(tmp, 0o600)
-    os.replace(tmp, CONFIG_PATH)
+    os.replace(tmp, path)
+    return path
 
 
 def hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
@@ -136,17 +177,31 @@ def service_state() -> tuple[str, bool]:
         return "unknown", False
 
 
+def exit_for_restart(delay: float = 0.6) -> None:
+    """systemd (Restart=always) brings us back — works without root/polkit."""
+    threading.Timer(delay, lambda: os._exit(0)).start()
+
+
 def service_action(action: str) -> tuple[bool, str]:
-    if not shutil.which("systemctl"):
-        return False, "systemctl در دسترس نیست"
-    if action not in ("restart", "start", "stop"):
+    if action not in ("restart", "start", "stop", "reload"):
         return False, "دستور نامعتبر"
-    try:
-        subprocess.run(["systemctl", action, SERVICE], capture_output=True, text=True, timeout=25, check=False)
+    ok_cmd = False
+    if shutil.which("systemctl"):
+        try:
+            subprocess.run(["systemctl", action, SERVICE], capture_output=True, text=True, timeout=20, check=False)
+            ok_cmd = True
+        except Exception:  # noqa: BLE001
+            ok_cmd = False
+    if action == "restart":
         state, active = service_state()
+        if active:
+            return True, state
+        exit_for_restart()
+        return True, "restarting (systemd will start it again)"
+    state, active = service_state()
+    if ok_cmd:
         return True, state
-    except Exception as exc:  # noqa: BLE001
-        return False, str(exc)
+    return False, "systemctl در دسترس نیست — از داخل سرور اجرا کنید: systemctl " + action + " " + SERVICE
 
 
 def tail_log(lines: int = 60) -> str:
@@ -164,6 +219,7 @@ def open_store() -> Store | None:
     try:
         return Store(DB_PATH)
     except Exception:  # noqa: BLE001
+        log.exception("cannot open store at %s", DB_PATH)
         return None
 
 
@@ -173,6 +229,24 @@ def mask(token: str) -> str:
     return token[:8] + "…" + token[-4:] if len(token) > 14 else "•••"
 
 
+def diag_rows() -> list[tuple[str, str, bool]]:
+    """(label, value, ok) rows shown on the dashboard for fast troubleshooting."""
+    import platform  # noqa: PLC0415
+
+    cfg_path = find_config_path()
+    rows: list[tuple[str, str, bool]] = []
+    rows.append(("نسخه پایتون", platform.python_version(), True))
+    rows.append(("مسیر کد ربات", os.path.dirname(os.path.dirname(os.path.abspath(__file__))), True))
+    rows.append(("فایل تنظیمات", cfg_path or config_target(), bool(cfg_path)))
+    data_dir = os.path.dirname(DB_PATH) or "."
+    rows.append(("دیتابیس", DB_PATH, os.path.isfile(DB_PATH)))
+    rows.append(("نوشتن در مسیر داده", data_dir, os.access(data_dir, os.W_OK)))
+    if cfg_path:
+        rows.append(("نوشتن در فایل تنظیمات", cfg_path, os.access(cfg_path, os.W_OK)))
+    return rows
+
+
+# ─────────────────────────────────────────────────────────────── pages
 def layout(title: str, body: str, state: str = "", active: bool = False) -> str:
     pill = (f'<span class="pill"><i></i>{html.escape(state)}</span>' if active
             else f'<span class="pill off"><i></i>{html.escape(state or "offline")}</span>')
@@ -186,23 +260,42 @@ def layout(title: str, body: str, state: str = "", active: bool = False) -> str:
   {pill}
 </div>
 {body}
-<div class="foot">DigitalXSh Bot Panel · نسخه ۱.۳.۰ — <a href="/">بازگشت به سایت</a></div>
+<div class="foot">DigitalXSh Bot Panel · نسخه ۱.۳.۱ — <a href="/">بازگشت به سایت</a></div>
 </div></body></html>"""
 
 
-# ─────────────────────────────────────────────────────────────── pages
+def error_page(message: str, detail: str = "", state: str = "", active: bool = False) -> str:
+    body = f"""
+<div class="card" style="max-width:560px;margin:40px auto">
+  <h2>خطا در پردازش درخواست</h2>
+  <div class="alert alert--err">{html.escape(message)}</div>
+  {f'<pre class="mono" style="white-space:pre-wrap;font-size:.72rem;color:#93a3c2">{html.escape(detail[-1500:])}</pre>' if detail else ''}
+  <p class="sub">این خطا در <span class="mono">journalctl -u {html.escape(SERVICE)} -n 40</span> هم ثبت شده است.</p>
+  <div class="row">
+    <a class="btn btn--ghost" href="/bot">تلاش مجدد</a>
+    <a class="btn btn--ghost" href="/">بازگشت به سایت</a>
+  </div>
+</div>"""
+    return layout("خطا", body, state, active)
+
+
 def setup_page(error: str = "", data: dict[str, str] | None = None) -> str:
     d = data or {}
     err = f'<div class="alert alert--err">{html.escape(error)}</div>' if error else ""
     ok = f'<div class="alert alert--ok">{html.escape(error)}</div>' if error.startswith("✅") else ""
+    writable = os.access(os.path.dirname(config_target()) or ".", os.W_OK)
+    warn = "" if writable else (
+        '<div class="alert alert--err">مسیر ذخیره تنظیمات قابل نوشتن نیست: '
+        f'<span class="mono">{html.escape(os.path.dirname(config_target()))}</span> — '
+        'روی سرور اجرا کنید: <span class="mono">bash /opt/digitalxsh/update.sh</span></div>')
     body = f"""
 <div class="card">
   <div class="steps"><span class="step on">۱. توکن ربات</span><span class="step">۲. مدیران</span>
   <span class="step">۳. پرداخت</span><span class="step">۴. راه‌اندازی</span></div>
   <h2>راه‌اندازی ربات تلگرام</h2>
   <p class="sub">اولین ورود است: توکن ربات و آیدی مدیر را وارد کنید. اطلاعات فقط روی همین سرور
-  (در <span class="mono">/etc/digitalxsh-bot/config.json</span> با دسترسی ۶۰۰) ذخیره می‌شود.</p>
-  {ok}{err}
+  (در <span class="mono">{html.escape(config_target())}</span> با دسترسی ۶۰۰) ذخیره می‌شود.</p>
+  {warn}{ok}{err}
   <form method="post" action="/bot/setup">
     <div class="field">
       <label>توکن ربات (از @BotFather)</label>
@@ -242,7 +335,7 @@ def setup_page(error: str = "", data: dict[str, str] | None = None) -> str:
 <div class="card">
   <h2>چطور کار می‌کند؟</h2>
   <p class="sub">پس از ثبت، توکن اعتبارسنجی می‌شود، دیتابیس ساخته می‌شود و سرویس
-  <span class="mono">digitalxsh-bot</span> به‌صورت خودکار اجرا می‌شود. بعد از آن ربات با
+  <span class="mono">{html.escape(SERVICE)}</span> به‌صورت خودکار اجرا می‌شود. بعد از آن ربات با
   <span class="mono">/start</span> آماده فروش است. پنل مدیریت درون ربات با دستور
   <span class="mono">/admin</span> باز می‌شود.</p>
 </div>"""
@@ -276,7 +369,8 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
         alerts += f'<div class="alert alert--err">{html.escape(error)}</div>'
     if not active:
         alerts += ('<div class="alert alert--err">سرویس ربات فعال نیست. اگر اولین بار است، چند ثانیه صبر کنید '
-                   'یا دکمه «ری‌استارت» را بزنید. برای لاگ: <span class="mono">journalctl -u digitalxsh-bot -n 40</span></div>')
+                   'یا دکمه «ری‌استارت» را بزنید. برای لاگ: <span class="mono">journalctl -u '
+                   f'{html.escape(SERVICE)} -n 40</span></div>')
 
     rows = "".join(
         f"<tr><td class='mono'>{html.escape(o['code'])}</td><td>{html.escape(str(o['title']))}</td>"
@@ -284,6 +378,12 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
         f"<td>{html.escape(o['status'])}</td><td class='mono'>{html.escape(o['created_at'] or '')}</td></tr>"
         for o in orders
     ) or "<tr><td colspan='6'>هنوز سفارشی ثبت نشده</td></tr>"
+
+    diag = "".join(
+        f"<tr><td>{html.escape(label)}</td><td class='mono'>{html.escape(str(value))}</td>"
+        f"<td style='color:{'#4ce0bb' if good else '#ff9b9b'}'>{'✔' if good else '✖'}</td></tr>"
+        for label, value, good in diag_rows()
+    )
 
     stats = f"""
 <div class="grid">
@@ -305,7 +405,6 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
   <div class="row">
     <a class="btn btn--primary" href="https://t.me/{html.escape((cfg.get('bot_username') or '').lstrip('@'))}" target="_blank" rel="noopener">باز کردن ربات</a>
     <button class="btn btn--ghost" data-act="restart">♻️ ری‌استارت سرویس</button>
-    <button class="btn btn--ghost" data-act="stop">⏹ توقف</button>
     <a class="btn btn--ghost" href="/bot/logs" target="_blank">📜 لاگ زنده</a>
     <a class="btn btn--danger" href="/bot/logout">خروج</a>
   </div>
@@ -344,13 +443,20 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
   <p class="sub">تأیید یا رد سفارش‌ها از داخل ربات انجام می‌شود (دکمه‌های زیر هر سفارش).</p>
   <table><thead><tr><th>کد</th><th>محصول</th><th>مبلغ</th><th>روش</th><th>وضعیت</th><th>زمان</th></tr></thead>
   <tbody>{rows}</tbody></table>
+</div>
+
+<div class="card">
+  <h2>سلامت نصب (Diagnostics)</h2>
+  <p class="sub">اگر جایی ✖ دیدید، خروجی این دستور را بفرستید:
+  <span class="mono">journalctl -u {html.escape(SERVICE)} -n 60</span></p>
+  <table><tbody>{diag}</tbody></table>
 </div>"""
     return layout("پنل ربات", body, state, active)
 
 
 # ─────────────────────────────────────────────────────────────── handler
 class PanelHandler(BaseHTTPRequestHandler):
-    server_version = "DigitalXShBotPanel/1.3"
+    server_version = "DigitalXShBotPanel/1.3.1"
     protocol_version = "HTTP/1.1"
 
     # ---------------------------------------------------------- utilities
@@ -366,7 +472,10 @@ class PanelHandler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
-            self.wfile.write(raw)
+            try:
+                self.wfile.write(raw)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
     def _redirect(self, location: str, cookie: str | None = None) -> None:
         self.send_response(HTTPStatus.SEE_OTHER)
@@ -400,11 +509,38 @@ class PanelHandler(BaseHTTPRequestHandler):
             return False
         return hmac.compare_digest(sig, sign(secret, int(exp_s)))
 
-    def log_message(self, fmt: str, *args: Any) -> None:  # quieter logs
+    def log_message(self, fmt: str, *args: Any) -> None:  # keep journald tidy
         return
 
     # -------------------------------------------------------------- routes
     def do_GET(self) -> None:  # noqa: N802
+        try:
+            self.route_get()
+        except Exception as exc:  # noqa: BLE001
+            self.fail(exc)
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        try:
+            self.route_get()
+        except Exception as exc:  # noqa: BLE001
+            self.fail(exc)
+
+    def do_POST(self) -> None:  # noqa: N802
+        try:
+            self.route_post()
+        except Exception as exc:  # noqa: BLE001
+            self.fail(exc)
+
+    def fail(self, exc: Exception) -> None:
+        """Never drop the connection: log to journald and show a readable page."""
+        detail = traceback.format_exc()
+        log.exception("panel request failed: %s %s", self.path, exc)
+        try:
+            self._send(500, error_page(f"{type(exc).__name__}: {exc}", detail, *service_state()))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def route_get(self) -> None:
         path = urlparse(self.path).path.rstrip("/") or "/"
         cfg = load_config()
         if path in ("/bot", "/"):
@@ -427,13 +563,20 @@ class PanelHandler(BaseHTTPRequestHandler):
             data = {"service": state, "active": active, "stats": store.stats() if store else {}}
             return self._send(200, json.dumps(data, ensure_ascii=False), "application/json")
         if path == "/bot/health":
-            return self._send(200, json.dumps({"ok": True, "configured": bool(cfg)}), "application/json")
-        return self._send(404, layout("404", '<div class="card"><h2>صفحه پیدا نشد</h2></div>'))
+            payload = {
+                "ok": True,
+                "configured": bool(cfg),
+                "panel": "1.3.1",
+                "service": service_state()[0],
+                "config": find_config_path() or config_target(),
+                "config_writable": os.access(os.path.dirname(config_target()) or ".", os.W_OK),
+                "db": DB_PATH,
+            }
+            return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json")
+        return self._send(404, layout("404", '<div class="card"><h2>صفحه پیدا نشد</h2>'
+                                             '<p class="sub"><a href="/bot">بازگشت به پنل</a></p></div>'))
 
-    def do_HEAD(self) -> None:  # noqa: N802
-        return self.do_GET()
-
-    def do_POST(self) -> None:  # noqa: N802
+    def route_post(self) -> None:
         path = urlparse(self.path).path.rstrip("/") or "/"
 
         if path == "/bot/setup":
@@ -444,7 +587,8 @@ class PanelHandler(BaseHTTPRequestHandler):
             form = self._form()
             if verify_password(form.get("password", ""), cfg):
                 exp = int(time.time()) + 12 * 3600
-                cookie = f"{COOKIE}={exp}.{sign(cfg.get('session_secret',''), exp)}; Path=/bot; HttpOnly; SameSite=Lax; Max-Age=43200"
+                cookie = (f"{COOKIE}={exp}.{sign(cfg.get('session_secret',''), exp)}; "
+                          "Path=/bot; HttpOnly; SameSite=Lax; Max-Age=43200")
                 return self._redirect("/bot", cookie)
             time.sleep(0.6)
             return self._send(401, login_page("رمز اشتباه است."))
@@ -482,8 +626,8 @@ class PanelHandler(BaseHTTPRequestHandler):
         admins_raw = (form.get("admins") or "").strip()
         password = form.get("password") or ""
 
-        if not token or ":" not in token:
-            return self._send(400, setup_page("توکن ربات معتبر نیست.", form))
+        if not token or token.count(":") != 1 or not token.split(":")[0].isdigit():
+            return self._send(400, setup_page("توکن ربات معتبر نیست (قالب درست: 123456:ABC…).", form))
         admins = [int(x) for x in admins_raw.replace(" ", "").split(",") if x.isdigit()]
         if not admins:
             return self._send(400, setup_page("حداقل یک آیدی عددی مدیر لازم است.", form))
@@ -496,7 +640,9 @@ class PanelHandler(BaseHTTPRequestHandler):
         except TelegramError as exc:
             return self._send(400, setup_page(f"تلگرام توکن را نپذیرفت: {exc.description}", form))
         except Exception as exc:  # noqa: BLE001
-            return self._send(400, setup_page(f"اتصال به تلگرام ناموفق بود: {exc}", form))
+            return self._send(400, setup_page(
+                f"اتصال به تلگرام ناموفق بود: {exc} — اگر سرور به api.telegram.org دسترسی دارد "
+                "این پیام نباید ظاهر شود؛ وگرنه توکن را دوباره بررسی کنید.", form))
 
         salt, digest = hash_password(password)
         cfg = {
@@ -508,9 +654,15 @@ class PanelHandler(BaseHTTPRequestHandler):
             "password": digest,
             "session_secret": secrets.token_hex(24),
             "created_at": int(time.time()),
-            "panel": "1.3.0",
+            "panel": "1.3.1",
         }
-        save_config(cfg)
+        try:
+            saved_to = save_config(cfg)
+        except OSError as exc:
+            log.error("cannot write config: %s", exc)
+            return self._send(500, setup_page(
+                f"ذخیره تنظیمات ناموفق بود ({exc}). روی سرور اجرا کنید: "
+                "bash /opt/digitalxsh/update.sh — این نسخه مسیر نوشتن را اصلاح می‌کند.", form))
 
         store = open_store()
         if store:
@@ -524,10 +676,14 @@ class PanelHandler(BaseHTTPRequestHandler):
                     store.set_setting(key, val)
             store.set_setting("force_join", "1" if (form.get("channel") or "").strip() else "0")
             store.log(admins[0], "panel_setup")
+        else:
+            log.warning("store unavailable at %s — settings will use defaults", DB_PATH)
 
-        ok, state = service_action("restart")
+        log.info("bot configured for @%s (config: %s)", me.get("username", "?"), saved_to)
+        service_action("restart")
         exp = int(time.time()) + 12 * 3600
-        cookie = f"{COOKIE}={exp}.{sign(cfg['session_secret'], exp)}; Path=/bot; HttpOnly; SameSite=Lax; Max-Age=43200"
+        cookie = (f"{COOKIE}={exp}.{sign(cfg['session_secret'], exp)}; Path=/bot; "
+                  "HttpOnly; SameSite=Lax; Max-Age=43200")
         self.send_response(HTTPStatus.SEE_OTHER)
         self.send_header("Location", "/bot")
         self.send_header("Set-Cookie", cookie)
@@ -537,4 +693,5 @@ class PanelHandler(BaseHTTPRequestHandler):
 
 def serve(host: str = "127.0.0.1", port: int = 3010) -> ThreadingHTTPServer:
     httpd = ThreadingHTTPServer((host, port), PanelHandler)
+    httpd.daemon_threads = True
     return httpd

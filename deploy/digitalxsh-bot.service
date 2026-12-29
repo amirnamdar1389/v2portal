@@ -12,14 +12,16 @@ WorkingDirectory=/opt/digitalxsh
 Environment=PYTHONUNBUFFERED=1
 Environment=BOT_HOST=127.0.0.1
 Environment=BOT_PORT=3010
-Environment=BOT_CONFIG=/etc/digitalxsh-bot/config.json
-Environment=BOT_DB=/var/lib/digitalxsh/bot.db
+Environment=BOT_DATA_DIR=/var/lib/digitalxsh/bot
+Environment=BOT_CONFIG=/var/lib/digitalxsh/bot/config.json
+Environment=BOT_DB=/var/lib/digitalxsh/bot/bot.db
 Environment=BOT_SERVICE=digitalxsh-bot
 ExecStart=/usr/bin/python3 /opt/digitalxsh/bot/run.py
 Restart=always
 RestartSec=3
 StateDirectory=digitalxsh
-ReadWritePaths=/var/lib/digitalxsh /etc/digitalxsh-bot
+# the panel writes config.json + bot.db inside StateDirectory, so /etc can stay read-only
+ReadWritePaths=/var/lib/digitalxsh
 
 # --- hardening ---
 NoNewPrivileges=true

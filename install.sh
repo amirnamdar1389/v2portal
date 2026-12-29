@@ -92,6 +92,19 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl tar gzip >/dev/null
 ok "curl / tar / ca-certificates"
 
+# ربات تلگرام با پایتون اجرا می‌شود → نصب اجباری python3
+if ! command -v python3 >/dev/null 2>&1; then
+  warn "python3 نصب نیست — نصب می‌شود (ربات به آن نیاز دارد)"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 >/dev/null 2>&1 || true
+fi
+if command -v python3 >/dev/null 2>&1; then
+  ok "Python $(python3 -c 'import sys;print(".".join(map(str,sys.version_info[:3])))')"
+  PYTHON_BIN="$(command -v python3)"
+else
+  PYTHON_BIN=""
+  warn "python3 نصب نشد — ربات تلگرام غیرفعال می‌ماند (بعداً: apt install python3)"
+fi
+
 # ----------------------------- 2. Node.js ------------------------------------
 step "2/8 — Node.js"
 need_node="yes"
@@ -269,8 +282,9 @@ systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || true
 
 # --- ربات تلگرام (پایتون) + پنل راه‌اندازی /bot ---
 if command -v python3 >/dev/null 2>&1; then
-  install -d -m 700 -o digitalxsh -g digitalxsh /etc/digitalxsh-bot || true
   install -d -m 750 -o digitalxsh -g digitalxsh "${DATA_DIR}" || true
+  # تنظیمات ربات داخل StateDirectory ذخیره می‌شود تا سرویسِ hardened هم بتواند بنویسد
+  install -d -m 700 -o digitalxsh -g digitalxsh "${DATA_DIR}/bot" || true
 
   if [[ -f "${APP_DIR}/bot/run.py" ]]; then
     cat > /etc/systemd/system/${SERVICE_NAME}-bot.service <<BOTEOF
@@ -287,21 +301,23 @@ WorkingDirectory=${APP_DIR}
 Environment=PYTHONUNBUFFERED=1
 Environment=BOT_HOST=127.0.0.1
 Environment=BOT_PORT=3010
-Environment=BOT_CONFIG=/etc/digitalxsh-bot/config.json
-Environment=BOT_DB=${DATA_DIR}/bot.db
+Environment=BOT_CONFIG=${DATA_DIR}/bot/config.json
+Environment=BOT_DB=${DATA_DIR}/bot/bot.db
+Environment=BOT_DATA_DIR=${DATA_DIR}/bot
 Environment=BOT_SERVICE=${SERVICE_NAME}-bot
-ExecStart=/usr/bin/python3 ${APP_DIR}/bot/run.py
+ExecStart=${PYTHON_BIN:-/usr/bin/python3} ${APP_DIR}/bot/run.py
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
+ReadWritePaths=${DATA_DIR}
 
 [Install]
 WantedBy=multi-user.target
 BOTEOF
-    python3 -m py_compile "${APP_DIR}/bot/run.py" 2>/dev/null || warn "کامپایل پایتون ربات هشدار داد"
+    "${PYTHON_BIN:-python3}" -m py_compile "${APP_DIR}/bot/run.py" 2>/dev/null || warn "کامپایل پایتون ربات هشدار داد"
     systemctl daemon-reload
     systemctl enable "${SERVICE_NAME}-bot" >/dev/null 2>&1 || true
     systemctl restart "${SERVICE_NAME}-bot" >/dev/null 2>&1 || true
@@ -414,6 +430,50 @@ EOF
 EOF
     } > "$NGINX_SITE"
 
+    # ── Cloudflare Full(strict)/Full به پورت ۴۴۳ اوریجین وصل می‌شود.
+    #    اگر اوریجین فقط ۸۰ گوش بدهد، کلادفلر «Error 521» می‌دهد.
+    SSL_DIR="/etc/nginx/ssl"
+    CERT_FILE="${SSL_DIR}/${SERVICE_NAME}.crt"
+    KEY_FILE="${SSL_DIR}/${SERVICE_NAME}.key"
+    HS=""
+    if [[ -n "$DOMAIN" ]]; then HS="$DOMAIN"; else HS="_"; fi
+    if [[ ! -f "$CERT_FILE" ]]; then
+      mkdir -p "$SSL_DIR"
+      # گواهی موقت self-signed؛ بعداً certbot جایگزینش می‌کند (کلادفلر: حالت Full)
+      openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+        -subj "/CN=${DOMAIN:-digitalxsh.local}" \
+        -addext "subjectAltName=DNS:${DOMAIN:-digitalxsh.local},DNS:www.${DOMAIN:-digitalxsh.local}" \
+        -keyout "$KEY_FILE" -out "$CERT_FILE" >/dev/null 2>&1 || warn "ساخت گواهی موقت ناموفق بود"
+      chmod 600 "$KEY_FILE"; chmod 644 "$CERT_FILE"
+    fi
+    if [[ -f "$CERT_FILE" ]]; then
+      sed -i "s|^[[:space:]]*server_name ${SERVER_NAME};|server_name ${SERVER_NAME};\n    listen 443 ssl;\n    listen [::]:443 ssl;\n    ssl_certificate ${CERT_FILE};\n    ssl_certificate_key ${KEY_FILE};\n    ssl_protocols TLSv1.2 TLSv1.3;\n    ssl_session_cache shared:SSL:10m;\n    ssl_session_timeout 10m;|" "$NGINX_SITE"
+      if ! grep -q "listen 443 ssl" "$NGINX_SITE"; then
+        # fallback: append a dedicated https server block
+        cat >> "$NGINX_SITE" <<HTTPSBLOCK
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name ${HS};
+    ssl_certificate ${CERT_FILE};
+    ssl_certificate_key ${KEY_FILE};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    location / {
+        proxy_pass http://${SERVICE_NAME}_app;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header CF-Connecting-IP \$http_cf_connecting_ip;
+    }
+}
+HTTPSBLOCK
+      fi
+      ok "اوریجین روی ۴۴۳ آماده شد (کلادفلر: Full/Full strict)"
+    fi
+
     ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/"${SERVICE_NAME}.conf"
     # اگر فقط صفحه پیش‌فرض nginx فعال است، آن را غیرفعال کن تا سایت ما پاسخ دهد
     if [[ -f /etc/nginx/sites-enabled/default ]] && grep -q 'var/www/html' /etc/nginx/sites-enabled/default 2>/dev/null; then
@@ -455,6 +515,10 @@ elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 
 else
   ok "فایروال فعالی پیدا نشد (اگر provider شما فایروال دارد، 80 و 443 را باز کنید)"
 fi
+# باز بودن ۴۴۳ برای کلادفلر حیاتی است
+if command -v iptables >/dev/null 2>&1 && iptables -S INPUT 2>/dev/null | grep -qE -- "-j (DROP|REJECT)"; then
+  warn "زدن قانون DROP در iptables دیده شد — اگر ۵۲۱ گرفتید: bash ${APP_DIR}/doctor.sh --yes"
+fi
 
 # ----------------------------- 8. تست سلامت + SSL ----------------------------
 step "8/8 — تست سلامت"
@@ -481,7 +545,7 @@ if [[ -n "$SSL_EMAIL" && -n "$DOMAIN" ]]; then
   if apt-get install -y -qq certbot python3-certbot-nginx >/dev/null 2>&1; then
     if certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos \
          -m "$SSL_EMAIL" --redirect --keep-until-expiring >/dev/null 2>&1; then
-      ok "گواهی SSL نصب شد → https://$DOMAIN"
+      ok "گواهی SSL نصب شد → https://$DOMAIN  (کلادفلر: Full strict)"
       PUBLIC_URL="https://$DOMAIN"
     else
       warn "certbot موفق نبود — DNS دامنه باید به IP سرور اشاره کند. بعداً: certbot --nginx -d $DOMAIN"

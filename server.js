@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -490,20 +490,60 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
+function banner(extra = '') {
+  const nets = Object.values(os.networkInterfaces()).flat().filter((n) => n && !n.internal);
+  log('──────────────────────────────────────────────');
+  log(`  DigitalXSh v${VERSION} — server is live`);
+  log(`  Listening : http://${HOST}:${PORT}  ${extra}`);
+  log(`  Root      : ${PUBLIC_DIR}`);
+  log(`  Mode      : ${IS_PROD ? 'production' : 'development'}`);
+  if (nets.length) {
+    for (const n of nets.slice(0, 6)) log(`  Interface : ${n.address} (${n.family})`);
+  }
+  log('──────────────────────────────────────────────');
+}
+
+// v1.3.1 — bullet-proof binding.
+// If the kernel runs a v6-only stack (`net.ipv6.bindv6only=1`, common on some VPS
+// images) a plain `::` bind is unreachable over IPv4: nginx gets ECONNREFUSED on
+// 127.0.0.1 and Cloudflare answers 521/502. So the primary socket is IPv4
+// (0.0.0.0) — exactly what nginx proxies to — and an extra v6-only listener is
+// opened on the same port when the kernel supports IPv6.
+let bannerShown = false;
+function showBannerOnce(extra) {
+  if (bannerShown) return;
+  bannerShown = true;
+  banner(extra);
+}
+
+function attachV6() {
+  try {
+    const reqHandler = server.listeners('request')[0];
+    const v6 = http.createServer(reqHandler);
+    v6.on('error', () => {});
+    v6.listen({ port: PORT, host: '::', ipv6Only: true }, () => log(`  IPv6      : [::]:${PORT}`));
+  } catch {
+    /* no IPv6 on this host — IPv4 keeps serving */
+  }
+}
+
 function listen() {
-  // `::` gives us a dual-stack socket (IPv4 + IPv6) on Linux.
-  server.listen(PORT, HOST, () => {
-    const nets = Object.values(os.networkInterfaces()).flat().filter((n) => n && !n.internal);
-    log('──────────────────────────────────────────────');
-    log(`  DigitalXSh v${VERSION} — server is live`);
-    log(`  Listening : http://${HOST}:${PORT}  (IPv4 + IPv6 dual-stack)`);
-    log(`  Root      : ${PUBLIC_DIR}`);
-    log(`  Mode      : ${IS_PROD ? 'production' : 'development'}`);
-    if (nets.length) {
-      for (const n of nets.slice(0, 6)) log(`  Interface : ${n.address} (${n.family})`);
-    }
-    log('──────────────────────────────────────────────');
-  });
+  if (HOST === '::' || HOST === '0.0.0.0') {
+    server.once('error', (err) => {
+      if (err && err.code === 'EADDRINUSE') {
+        log(`  ✖ port ${PORT} is already in use — stop the old process first`);
+        process.exit(1);
+      }
+      log(`  ! IPv4 bind failed (${err && err.code}) — retrying on ${HOST}`);
+      server.listen(PORT, HOST, () => showBannerOnce('(fallback bind)'));
+    });
+    server.listen(PORT, '0.0.0.0', () => {
+      showBannerOnce('(IPv4 0.0.0.0 + IPv6 when available)');
+      attachV6();
+    });
+    return;
+  }
+  server.listen(PORT, HOST, () => showBannerOnce(`(${HOST})`));
 }
 listen();
 
