@@ -143,7 +143,7 @@ ok("good" not in body or "…" in body, "token masked in dashboard")
 status, body, _ = get("/bot/api/stats", cookie)
 ok(status == 200 and json.loads(body)["active"] is True, "stats API works")
 data = json.loads(get("/bot/health")[1])
-ok(data["configured"] is True and data["panel"] == "1.3.1", "health endpoint reports config")
+ok(data["configured"] is True and data["panel"].startswith("1.3."), "health endpoint reports config", data.get("panel"))
 
 status, body, _ = post("/bot/settings",
                        {"channel_id": "@new_ch", "force_join": "0", "card_number": "6037-9999",

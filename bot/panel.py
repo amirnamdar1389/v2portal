@@ -229,6 +229,93 @@ def mask(token: str) -> str:
     return token[:8] + "…" + token[-4:] if len(token) > 14 else "•••"
 
 
+def bot_status(store: Store | None) -> dict[str, Any]:
+    """What the polling loop last reported (written by BotApp.poll_once)."""
+    if store is None:
+        return {"ready": False, "heartbeat": 0, "age": None, "last_error": "دیتابیس باز نشد", "username": ""}
+    hb = int(store.setting("heartbeat", "0") or 0)
+    age = int(time.time()) - hb if hb else None
+    return {
+        "ready": store.setting("bot_ready", "0") == "1",
+        "heartbeat": hb,
+        "age": age,
+        "last_error": store.setting("last_error", "") or "",
+        "username": store.setting("bot_username", "") or "",
+    }
+
+
+def diagnose(cfg: dict[str, Any], store: Store | None, ping_admin: bool = False) -> dict[str, Any]:
+    """Talk to Telegram from the server and report exactly what is wrong."""
+    token = (cfg.get("bot_token") or "").strip()
+    steps: list[dict[str, Any]] = []
+    ok_all = True
+
+    def add(name: str, ok: bool, detail: str = "") -> None:
+        nonlocal ok_all
+        steps.append({"step": name, "ok": ok, "detail": detail})
+        ok_all = ok_all and ok
+
+    if not token:
+        add("توکن", False, "توکنی ذخیره نشده — دوباره از /bot راه‌اندازی کنید")
+        return {"ok": False, "steps": steps, "status": bot_status(store)}
+
+    api = Api(token, timeout=15)
+    try:
+        me = api.get_me()
+        add("getMe", True, f"@{me.get('username','?')} (id {me.get('id','?')})")
+    except TelegramError as exc:
+        add("getMe", False, f"تلگرام توکن را رد کرد: {exc.description}")
+        return {"ok": False, "steps": steps, "status": bot_status(store)}
+    except Exception as exc:  # noqa: BLE001
+        add("getMe", False, f"اتصال به api.telegram.org برقرار نشد: {exc}")
+        return {"ok": False, "steps": steps, "status": bot_status(store)}
+
+    try:
+        info = api.get_webhook_info()
+        url = info.get("url") or ""
+        if url:
+            api.delete_webhook()
+            add("webhook", True, f"وب‌هوک قبلی ({url}) حذف شد تا polling کار کند")
+        else:
+            add("webhook", True, "وب‌هوک تنظیم نشده (درست است)")
+    except Exception as exc:  # noqa: BLE001
+        add("webhook", False, f"بررسی وب‌هوک ناموفق: {exc}")
+
+    try:
+        pending = api.get_updates(offset=-1, timeout=0)
+        add("getUpdates", True, f"آپدیت‌های معلق: {len(pending)} — polling آزاد است")
+    except TelegramError as exc:
+        hint = ""
+        if exc.code == 409:
+            hint = " (یک نسخه دیگر از ربات یا وب‌هوک فعال است)"
+        add("getUpdates", False, f"{exc.description}{hint}")
+    except Exception as exc:  # noqa: BLE001
+        add("getUpdates", False, str(exc))
+
+    st = bot_status(store)
+    fresh = st["age"] is not None and st["age"] < 90
+    add("polling", fresh,
+        f"آخرین فعالیت {st['age']}s پیش" if st["age"] is not None else "هنوز هیچ polling ثبت نشده")
+
+    if ping_admin:
+        admins = [a for a in (cfg.get("admins") or []) if str(a).isdigit()]
+        if admins:
+            try:
+                api.send_message(int(admins[0]),
+                                 "🧪 <b>تست ربات DigitalXSh</b>\nاگر این پیام را می‌بینید، توکن و "
+                                 "polling درست کار می‌کنند. /start را بزنید.")
+                add("پیام تست", True, f"به آیدی {admins[0]} ارسال شد")
+            except TelegramError as exc:
+                add("پیام تست", False, f"ارسال ناموفق: {exc.description} (آیا کاربر /start زده است؟)")
+
+    try:
+        if store:
+            store.log(0, "panel_diagnose")
+    except Exception:  # noqa: BLE001
+        pass
+    return {"ok": ok_all, "steps": steps, "status": st}
+
+
 def diag_rows() -> list[tuple[str, str, bool]]:
     """(label, value, ok) rows shown on the dashboard for fast troubleshooting."""
     import platform  # noqa: PLC0415
@@ -260,8 +347,34 @@ def layout(title: str, body: str, state: str = "", active: bool = False) -> str:
   {pill}
 </div>
 {body}
-<div class="foot">DigitalXSh Bot Panel · نسخه ۱.۳.۱ — <a href="/">بازگشت به سایت</a></div>
-</div></body></html>"""
+<div class="foot">DigitalXSh Bot Panel · نسخه ۱.۳.۲ — <a href="/">بازگشت به سایت</a></div>
+</div>
+<script>
+document.querySelectorAll('[data-act]').forEach(function (b) {{
+  b.addEventListener('click', async function () {{
+    b.disabled = true; b.textContent = '…';
+    try {{
+      const r = await fetch('/bot/api/action', {{method:'POST', headers:{{'Content-Type':'application/x-www-form-urlencoded'}}, body:'act=' + encodeURIComponent(b.dataset.act)}});
+      const j = await r.json();
+      b.textContent = j.ok ? '✔ ' + j.state : '✖ ' + j.state;
+    }} catch (e) {{ b.textContent = '✖ خطا'; }}
+    setTimeout(function () {{ location.reload(); }}, 2500);
+  }});
+}});
+var diagBtn = document.getElementById('diagBtn');
+if (diagBtn) diagBtn.addEventListener('click', async function () {{
+  const out = document.getElementById('diagOut');
+  out.innerHTML = 'در حال تست…';
+  try {{
+    const r = await fetch('/bot/api/diagnose', {{method:'POST', headers:{{'Content-Type':'application/x-www-form-urlencoded'}}, body:'ping=1'}});
+    const j = await r.json();
+    out.innerHTML = j.steps.map(function (s) {{
+      return '<div>' + (s.ok ? '✔' : '✖') + ' <b>' + s.step + '</b> — ' + (s.detail || '') + '</div>';
+    }}).join('') + '<div style="margin-top:8px;color:' + (j.ok ? '#4ce0bb' : '#ff9b9b') + '">' +
+      (j.ok ? 'ربات سالم است ✅' : 'موارد بالا را برطرف کنید ❌') + '</div>';
+  }} catch (e) {{ out.textContent = 'خطا در تست: ' + e; }}
+}});
+</script></body></html>"""
 
 
 def error_page(message: str, detail: str = "", state: str = "", active: bool = False) -> str:
@@ -395,6 +508,16 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
   <div class="stat"><b>{s.get('categories',0):,}</b><span>دسته</span></div>
 </div>"""
 
+    st = bot_status(store)
+    if st["age"] is None:
+        live_cls, live_txt = "alert--err", "polling هنوز شروع نشده (یا سرویس تازه ری‌استارت شده)"
+    elif st["age"] < 90 and st["ready"]:
+        live_cls, live_txt = "alert--ok", f"polling فعال است — آخرین فعالیت {st['age']} ثانیه پیش"
+    else:
+        live_cls, live_txt = "alert--err", (f"polling غیرفعال است — آخرین فعالیت {st['age']} ثانیه پیش"
+                                           + (f" · خطا: {st['last_error']}" if st["last_error"] else ""))
+    live = f'<div class="alert {live_cls}">{html.escape(live_txt)}</div>'
+
     body = f"""
 {alerts}
 <div class="card">
@@ -405,9 +528,12 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
   <div class="row">
     <a class="btn btn--primary" href="https://t.me/{html.escape((cfg.get('bot_username') or '').lstrip('@'))}" target="_blank" rel="noopener">باز کردن ربات</a>
     <button class="btn btn--ghost" data-act="restart">♻️ ری‌استارت سرویس</button>
+    <button class="btn btn--ghost" id="diagBtn">🧪 تست ربات</button>
     <a class="btn btn--ghost" href="/bot/logs" target="_blank">📜 لاگ زنده</a>
     <a class="btn btn--danger" href="/bot/logout">خروج</a>
   </div>
+  {live}
+  <div id="diagOut" style="font-size:.78rem;line-height:2"></div>
   {stats}
 </div>
 
@@ -456,7 +582,7 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
 
 # ─────────────────────────────────────────────────────────────── handler
 class PanelHandler(BaseHTTPRequestHandler):
-    server_version = "DigitalXShBotPanel/1.3.1"
+    server_version = "DigitalXShBotPanel/1.3.2"
     protocol_version = "HTTP/1.1"
 
     # ---------------------------------------------------------- utilities
@@ -555,6 +681,15 @@ class PanelHandler(BaseHTTPRequestHandler):
             if not self._authed():
                 return self._send(401, "unauthorized", "text/plain; charset=utf-8")
             return self._send(200, tail_log(), "text/plain; charset=utf-8")
+        if path == "/bot/api/diagnose":
+            if not self._authed():
+                return self._send(401, json.dumps({"error": "unauthorized"}), "application/json")
+            cfg = load_config() or {}
+            store = open_store()
+            form = self._form()
+            result = diagnose(cfg, store, ping_admin=form.get("ping") == "1")
+            return self._send(200, json.dumps(result, ensure_ascii=False), "application/json")
+
         if path == "/bot/api/stats":
             if not self._authed():
                 return self._send(401, json.dumps({"error": "unauthorized"}), "application/json")
@@ -563,14 +698,20 @@ class PanelHandler(BaseHTTPRequestHandler):
             data = {"service": state, "active": active, "stats": store.stats() if store else {}}
             return self._send(200, json.dumps(data, ensure_ascii=False), "application/json")
         if path == "/bot/health":
+            store = open_store()
+            st = bot_status(store)
             payload = {
                 "ok": True,
                 "configured": bool(cfg),
-                "panel": "1.3.1",
+                "panel": "1.3.2",
                 "service": service_state()[0],
                 "config": find_config_path() or config_target(),
                 "config_writable": os.access(os.path.dirname(config_target()) or ".", os.W_OK),
                 "db": DB_PATH,
+                "ready": st["ready"],
+                "heartbeat_age": st["age"],
+                "last_error": st["last_error"],
+                "bot_username": (cfg or {}).get("bot_username") or st["username"],
             }
             return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json")
         return self._send(404, layout("404", '<div class="card"><h2>صفحه پیدا نشد</h2>'
@@ -606,6 +747,15 @@ class PanelHandler(BaseHTTPRequestHandler):
                 store.log(0, "panel_settings")
             cfg = load_config() or {}
             return self._send(200, dashboard_page(cfg, store, notice="✅ تنظیمات ذخیره شد."))
+
+        if path == "/bot/api/diagnose":
+            if not self._authed():
+                return self._send(401, json.dumps({"error": "unauthorized"}), "application/json")
+            cfg = load_config() or {}
+            store = open_store()
+            form = self._form()
+            result = diagnose(cfg, store, ping_admin=form.get("ping") == "1")
+            return self._send(200, json.dumps(result, ensure_ascii=False), "application/json")
 
         if path == "/bot/api/action":
             if not self._authed():
@@ -654,7 +804,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             "password": digest,
             "session_secret": secrets.token_hex(24),
             "created_at": int(time.time()),
-            "panel": "1.3.1",
+            "panel": "1.3.2",
         }
         try:
             saved_to = save_config(cfg)
@@ -680,7 +830,10 @@ class PanelHandler(BaseHTTPRequestHandler):
             log.warning("store unavailable at %s — settings will use defaults", DB_PATH)
 
         log.info("bot configured for @%s (config: %s)", me.get("username", "?"), saved_to)
-        service_action("restart")
+        # No systemctl restart needed: the supervisor in run.py re-reads the config
+        # every couple of seconds and starts polling in-place (v1.3.2). This is what
+        # makes setup work even when polkit forbids the service user from restarting
+        # its own unit — the old behaviour left the bot "installed but silent".
         exp = int(time.time()) + 12 * 3600
         cookie = (f"{COOKIE}={exp}.{sign(cfg['session_secret'], exp)}; Path=/bot; "
                   "HttpOnly; SameSite=Lax; Max-Age=43200")

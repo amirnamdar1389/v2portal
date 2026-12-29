@@ -24,12 +24,40 @@ class BotApp:
         self.bot_username = (self.cfg.get("bot_username") or "").lstrip("@")
 
     # ══════════════════════════════════════════════════════════ polling
-    def run_forever(self) -> None:
-        offset = int(self.db.setting("update_offset", "0") or 0)
+    # v1.3.2 — the loop is split into bootstrap() + poll_once() so the service can
+    # (a) start polling the moment /bot writes the config, without a systemctl
+    #     restart (works even when polkit forbids restart from inside the unit),
+    # (b) recover from a leftover webhook (409 Conflict), network errors and
+    #     bad tokens instead of exiting silently.
+    def bootstrap(self) -> bool:
+        """Validate the token, clear any webhook, publish the command menu.
+
+        Returns True when Telegram accepted the token. Never raises.
+        """
+        ok = False
         try:
             me = self.api.get_me()
             self.bot_username = me.get("username", self.bot_username)
             self.db.set_setting("bot_username", self.bot_username)
+            self.db.set_setting("bot_id", str(me.get("id", "")))
+            ok = True
+            log.info("connected as @%s", self.bot_username)
+        except TelegramError as exc:
+            log.error("getMe failed: %s", exc)
+            self.db.set_setting("last_error", f"getMe: {exc}")
+
+        # A webhook left over from another bot/instance blocks getUpdates with
+        # 409 Conflict — the classic "installed but completely silent" case.
+        try:
+            info = self.api.get_webhook_info()
+            if info.get("url"):
+                log.warning("webhook %s was set — removing it so polling can work", info["url"])
+            self.api.delete_webhook()
+            self.db.set_setting("webhook_url", "")
+        except TelegramError as exc:
+            log.warning("deleteWebhook failed: %s", exc)
+
+        try:
             self.api.set_my_commands([
                 {"command": "start", "description": "شروع / Start"},
                 {"command": "shop", "description": "فروشگاه / Shop"},
@@ -38,29 +66,68 @@ class BotApp:
                 {"command": "support", "description": "پشتیبانی / Support"},
                 {"command": "admin", "description": "پنل مدیریت / Admin"},
             ])
-            log.info("connected as @%s", self.bot_username)
         except TelegramError as exc:
-            log.error("getMe failed: %s", exc)
+            log.warning("setMyCommands failed: %s", exc)
 
+        self.db.set_setting("bot_ready", "1" if ok else "0")
+        return ok
+
+    def poll_once(self, offset: int | None, timeout: int = 25, retried: bool = False) -> int | None:
+        """Fetch and dispatch one batch. Returns the new offset. Never raises."""
+        try:
+            updates = self.api.get_updates(offset=offset or None, timeout=timeout)
+        except TelegramError as exc:
+            self.db.set_setting("last_error", f"getUpdates: {exc}")
+            log.warning("getUpdates failed: %s", exc)
+            if exc.code == 409:
+                # Either a leftover webhook or a second process polling the same token.
+                if not retried:
+                    try:
+                        self.api.delete_webhook()
+                        log.info("webhook cleared after 409 — retrying once")
+                        return self.poll_once(offset, timeout, retried=True)
+                    except TelegramError as exc2:
+                        log.warning("cannot clear webhook: %s", exc2)
+                self.db.set_setting(
+                    "last_error",
+                    "409 Conflict — یک نسخه دیگر از ربات با همین توکن در حال اجراست "
+                    "یا وب‌هوک فعال است",
+                )
+            if exc.code in (401, 409):  # caller backs off instead of hammering Telegram
+                self.db.set_setting("bot_ready", "0")
+            return offset
+        except Exception:  # noqa: BLE001  (socket/ssl oddities must not kill the loop)
+            log.exception("getUpdates crashed")
+            return offset
+
+        for upd in updates:
+            offset = int(upd["update_id"]) + 1
+            try:
+                self.handle_update(upd)
+            except TelegramError as exc:
+                log.warning("telegram error: %s", exc)
+            except Exception:  # noqa: BLE001
+                log.exception("handler crash")
+        if updates:
+            self.db.set_setting("update_offset", offset)
+        self.db.set_setting("heartbeat", str(int(time.time())))
+        self.db.set_setting("bot_ready", "1")
+        self.db.set_setting("last_error", "")
+        return offset
+
+    def run_forever(self) -> None:
+        self.bootstrap()
+        offset = int(self.db.setting("update_offset", "0") or 0)
+        backoff = 2
         while True:
             try:
-                updates = self.api.get_updates(offset=offset or None, timeout=25)
-            except TelegramError as exc:
-                log.warning("getUpdates failed: %s", exc)
-                time.sleep(3)
-                continue
+                offset = self.poll_once(offset) or offset
+                backoff = 2
             except KeyboardInterrupt:
                 break
-            for upd in updates:
-                offset = int(upd["update_id"]) + 1
-                try:
-                    self.handle_update(upd)
-                except TelegramError as exc:
-                    log.warning("telegram error: %s", exc)
-                except Exception:  # noqa: BLE001
-                    log.exception("handler crash")
-            if updates:
-                self.db.set_setting("update_offset", offset)
+            if not self.db.setting("bot_ready", "0") == "1":
+                time.sleep(backoff)
+                backoff = min(backoff * 2, 30)
 
     # ══════════════════════════════════════════════════════════ router
     def handle_update(self, upd: dict[str, Any]) -> None:

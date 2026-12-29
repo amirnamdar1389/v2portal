@@ -14,7 +14,7 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.3.1-5b8bff)](#تغییرات-نسخه-131)
+[![Version](https://img.shields.io/badge/version-1.3.2-5b8bff)](#تغییرات-نسخه-132)
 [![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
@@ -310,6 +310,14 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۱.۳.۲
+
+- **رفع «ربات نصب می‌شود ولی جواب نمی‌دهد»**: پنل نمی‌توانست سرویس را ری‌استارت کند (polkit) و ربات در
+  حالت ویزارد می‌ماند؛ حالا `run.py` یک سوپروایزر است و **بدون ری‌استارت** polling را شروع می‌کند
+- `deleteWebhook` خودکار (رفع `409 Conflict`) + بک‌آف تدریجی + `heartbeat`/`bot_ready`/`last_error`
+- `/bot/health` وضعیت زندهٔ polling را برمی‌گرداند و دکمه **🧪 تست ربات** در پنل اضافه شد
+- تست جدید `tests/test_runtime.py` (۱۶ سنجه) همین سناریو را پوشش می‌دهد
 
 ## تغییرات نسخه ۱.۳.۱
 

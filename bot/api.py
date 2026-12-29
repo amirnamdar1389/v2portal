@@ -162,6 +162,22 @@ class Api:
     def set_my_commands(self, commands: list[dict[str, str]]) -> Any:
         return self.call("setMyCommands", commands=commands)
 
+    # --------------------------------------------------- webhook / polling state
+    def delete_webhook(self, drop_pending_updates: bool = False) -> Any:
+        """Polling and webhooks are mutually exclusive: a leftover webhook makes
+        getUpdates fail with 409 Conflict and the bot looks 'installed but dead'."""
+        return self.call("deleteWebhook", drop_pending_updates=drop_pending_updates)
+
+    def get_webhook_info(self) -> dict[str, Any]:
+        return self.call("getWebhookInfo")
+
+    def get_me_safe(self) -> dict[str, Any] | None:
+        try:
+            return self.get_me()
+        except TelegramError as exc:
+            log.warning("getMe failed: %s", exc)
+            return None
+
     def get_file(self, file_id: str) -> dict:
         return self.call("getFile", file_id=file_id)
 
