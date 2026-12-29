@@ -42,7 +42,8 @@
 
 <link rel="preload" href="/assets/fonts/vazirmatn-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/vazirmatn-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/main.css?v=1.0.0">
+<link rel="preload" href="/assets/css/main.css?v=1.1.0" as="style">
+<link rel="stylesheet" href="/assets/css/main.css?v=1.1.0">
 
 <noscript><style>[data-reveal]{opacity:1!important;transform:none!important}.theme-toggle,.burger{display:none!important}</style></noscript>
 
@@ -55,8 +56,8 @@
     if (!theme) theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     root.dataset.theme = theme;
 
-    var p = (location.pathname || '/').replace(/^\/+|\/+$/g, '');
-    var lang = /^(fa|en|ar)$/.test(p) ? p : localStorage.getItem('dxs-lang');
+    var first = (location.pathname || '/').replace(/^\/+/, '').split('/')[0];
+    var lang = /^(fa|en|ar)$/.test(first) ? first : localStorage.getItem('dxs-lang');
     if (!/^(fa|en|ar)$/.test(lang || '')) {
       var nav = (navigator.language || 'fa').slice(0, 2).toLowerCase();
       lang = /^(fa|en|ar)$/.test(nav) ? nav : 'fa';
@@ -364,6 +365,28 @@
     </div>
   </section>
 
+  <!-- ══════════════════ OFFER STRIP (countdown) ══════════════════ -->
+  <div class="offer-strip" id="offerStrip" hidden>
+    <div class="container offer-strip__inner">
+      <span class="pill pill--offer">
+        <svg class="icon"><use href="#i-fire"/></svg>
+        <span data-i18n="offer.pill">پیشنهاد امروز</span>
+      </span>
+      <strong class="offer-strip__title" data-i18n="offer.title">٪۱۰ تخفیف روی همه سفارش‌ها</strong>
+      <span class="offer-strip__code">
+        <span class="offer-strip__label" data-i18n="offer.code">کد تخفیف</span>
+        <button type="button" class="code-chip copy-btn" data-copy="DIGITAL10" data-copy-toast="offer.copied">
+          <b id="offerCode">DIGITAL10</b>
+          <svg class="icon"><use href="#i-copy"/></svg>
+        </button>
+      </span>
+      <span class="offer-strip__timer">
+        <span data-i18n="offer.ends">پایان فرصت تا</span>
+        <b id="offerTimer" dir="ltr">00:00:00</b>
+      </span>
+    </div>
+  </div>
+
   <!-- ══════════════════ SERVICES ══════════════════ -->
   <section class="section" id="services">
     <div class="container">
@@ -374,6 +397,14 @@
           از پریمیوم و استارز تا گرام و بوست کانال — همه با قیمت رقابتی و تحویل خودکار.
         </p>
       </header>
+
+      <div class="section__tools">
+        <span class="currency__label" data-i18n="currency.label">واحد قیمت</span>
+        <div class="currency" role="group" aria-label="Currency">
+          <button type="button" class="currency__btn" data-currency="toman" data-i18n="currency.toman">تومان</button>
+          <button type="button" class="currency__btn" data-currency="usd" data-i18n="currency.usd">دلار</button>
+        </div>
+      </div>
 
       <div class="services" id="servicesGrid"><!-- rendered by app.js --></div>
 
@@ -395,48 +426,128 @@
             <p data-i18n="order.sub">سرویس و پلن را انتخاب کنید؛ مبلغ تقریبی را ببینید و در تلگرام ادامه دهید.</p>
           </header>
 
-          <div class="order__form">
-            <div class="field">
-              <label for="svcSelect" data-i18n="order.service">سرویس</label>
-              <div class="select-wrap">
-                <select id="svcSelect"></select>
-                <svg class="icon"><use href="#i-chevron"/></svg>
-              </div>
+          <div class="wiz">
+            <div class="wiz__track" id="wizTrack">
+              <button type="button" class="wiz__step is-active" data-wiz-step="1">
+                <i>۱</i><span data-i18n="order.step1">انتخاب سرویس</span>
+              </button>
+              <span class="wiz__line"><i id="wizLine"></i></span>
+              <button type="button" class="wiz__step" data-wiz-step="2">
+                <i>۲</i><span data-i18n="order.step2">اطلاعات تحویل</span>
+              </button>
             </div>
 
-            <div class="field">
-              <label for="planSelect" data-i18n="order.plan">پلن / حجم</label>
-              <div class="select-wrap">
-                <select id="planSelect"></select>
-                <svg class="icon"><use href="#i-chevron"/></svg>
+            <!-- ── step 1 ── -->
+            <div class="wiz__pane is-active" data-pane="1">
+              <div class="order__form">
+                <div class="field">
+                  <label for="svcSelect" data-i18n="order.service">سرویس</label>
+                  <div class="select-wrap">
+                    <select id="svcSelect"></select>
+                    <svg class="icon"><use href="#i-chevron"/></svg>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="planSelect" data-i18n="order.plan">پلن / حجم</label>
+                  <div class="select-wrap">
+                    <select id="planSelect"></select>
+                    <svg class="icon"><use href="#i-chevron"/></svg>
+                  </div>
+                </div>
+
+                <div class="field field--qty">
+                  <label for="qtyInput" data-i18n="order.qty">تعداد</label>
+                  <div class="qty">
+                    <button type="button" class="qty__btn" data-qty="-1" aria-label="minus">−</button>
+                    <input id="qtyInput" type="number" min="1" max="99" value="1" inputmode="numeric">
+                    <button type="button" class="qty__btn" data-qty="1" aria-label="plus">+</button>
+                  </div>
+                </div>
+
+                <div class="field field--code">
+                  <label for="codeInput" data-i18n="order.code">کد تخفیف</label>
+                  <div class="code-field">
+                    <input id="codeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false"
+                           placeholder="DIGITAL10" aria-describedby="codeHint">
+                    <button type="button" class="btn btn--soft btn--sm" id="codeApply">
+                      <span data-i18n="order.codeApply">اعمال</span>
+                    </button>
+                  </div>
+                  <small class="field__hint" id="codeHint" data-i18n="order.codeHint">کد تخفیف را از کانال بگیرید.</small>
+                </div>
               </div>
+
+              <div class="order__result" role="group" aria-live="polite" aria-atomic="true">
+                <div class="order__row order__row--sub" id="rowSubtotal" hidden>
+                  <span data-i18n="order.subtotal">جمع</span>
+                  <b id="orderSubtotal">—</b>
+                </div>
+                <div class="order__row order__row--discount" id="rowVolume" hidden>
+                  <span data-i18n="order.volume">تخفیف حجمی</span>
+                  <b id="orderVolume">—</b>
+                </div>
+                <div class="order__row order__row--discount" id="rowCode" hidden>
+                  <span data-i18n="order.discount">کد تخفیف</span>
+                  <b id="orderCodeDiscount">—</b>
+                </div>
+                <div class="order__row">
+                  <span data-i18n="order.totalLabel">مبلغ نهایی (تقریبی)</span>
+                  <b id="orderTotal" class="order__total" aria-label="مبلغ نهایی">۰</b>
+                </div>
+                <div class="order__row order__row--muted">
+                  <span data-i18n="order.deliveryLabel">زمان تحویل</span>
+                  <b id="orderDelivery">—</b>
+                </div>
+                <div class="order__row order__row--save" id="rowSavings" hidden>
+                  <span data-i18n="order.savings">سود شما</span>
+                  <b id="orderSavings">—</b>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn--primary btn--block btn--glow" id="wizNext">
+                <span data-i18n="order.next">مرحله بعد</span>
+                <svg class="icon icon--arrow"><use href="#i-arrow"/></svg>
+              </button>
             </div>
 
-            <div class="field field--qty">
-              <label for="qtyInput" data-i18n="order.qty">تعداد</label>
-              <div class="qty">
-                <button type="button" class="qty__btn" data-qty="-1" aria-label="minus">−</button>
-                <input id="qtyInput" type="number" min="1" max="99" value="1" inputmode="numeric">
-                <button type="button" class="qty__btn" data-qty="1" aria-label="plus">+</button>
+            <!-- ── step 2 ── -->
+            <div class="wiz__pane" data-pane="2">
+              <div class="order__form">
+                <div class="field">
+                  <label for="targetInput" data-i18n="order.target">آیدی تلگرام مقصد (اختیاری)</label>
+                  <input id="targetInput" type="text" dir="ltr" autocomplete="off" spellcheck="false"
+                         placeholder="@username">
+                </div>
+
+                <div class="field">
+                  <label for="paySelect" data-i18n="order.payment">روش پرداخت</label>
+                  <div class="select-wrap">
+                    <select id="paySelect"></select>
+                    <svg class="icon"><use href="#i-chevron"/></svg>
+                  </div>
+                </div>
+
+                <div class="field field--full">
+                  <label for="noteInput" data-i18n="order.note">توضیح (اختیاری)</label>
+                  <input id="noteInput" type="text" maxlength="120" autocomplete="off">
+                </div>
+              </div>
+
+              <div class="order__recap" id="orderRecap"></div>
+
+              <div class="wiz__actions">
+                <button type="button" class="btn btn--glass" id="wizBack">
+                  <svg class="icon icon--arrow icon--flip"><use href="#i-arrow"/></svg>
+                  <span data-i18n="order.back">بازگشت</span>
+                </button>
+                <a class="btn btn--primary btn--glow" id="orderCta" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">
+                  <svg class="icon"><use href="#i-telegram"/></svg>
+                  <span data-i18n="order.cta">ادامه سفارش در تلگرام</span>
+                </a>
               </div>
             </div>
           </div>
-
-          <div class="order__result">
-            <div class="order__row">
-              <span data-i18n="order.estimate">مبلغ تقریبی</span>
-              <b id="orderTotal" class="order__total">۰</b>
-            </div>
-            <div class="order__row order__row--muted">
-              <span data-i18n="order.deliveryLabel">زمان تحویل</span>
-              <b id="orderDelivery">—</b>
-            </div>
-          </div>
-
-          <a class="btn btn--primary btn--block btn--glow" id="orderCta" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">
-            <svg class="icon"><use href="#i-telegram"/></svg>
-            <span data-i18n="order.cta">ادامه سفارش در تلگرام</span>
-          </a>
           <p class="order__hint">
             <svg class="icon"><use href="#i-lock"/></svg>
             <span data-i18n="order.hint">اطلاعات حساب شما هرگز ذخیره نمی‌شود؛ فقط نام کاربری تلگرام کافی است.</span>
@@ -476,6 +587,14 @@
 
       <ol class="steps" id="stepsList"><!-- rendered --></ol>
 
+      <div class="guide" data-reveal>
+        <header class="guide__head">
+          <h3 data-i18n="guide.title">قبل از خرید</h3>
+          <p data-i18n="guide.sub">فقط چهار چیز لازم داری — همین!</p>
+        </header>
+        <ul class="guide__list" id="guideList"><!-- rendered --></ul>
+      </div>
+
       <div class="how__cta" data-reveal>
         <a class="btn btn--telegram btn--lg" href="https://t.me/digitalxshagent" target="_blank" rel="noopener" data-telegram-link>
           <svg class="icon"><use href="#i-telegram"/></svg>
@@ -498,6 +617,18 @@
         <p class="section__sub" data-i18n="why.sub">سال‌ها تجربه، هزاران مشتری راضی و قیمتی که رقیب ندارد.</p>
       </header>
       <div class="features" id="featuresGrid"><!-- rendered --></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ COMPARISON ══════════════════ -->
+  <section class="section" id="compare">
+    <div class="container container--narrow">
+      <header class="section__head" data-reveal>
+        <span class="kicker" data-i18n="compare.kicker">مقایسه</span>
+        <h2 class="section__title" data-i18n="compare.title">چرا دیجیتال ایکسش؟</h2>
+        <p class="section__sub" data-i18n="compare.sub">همان سرویس، با قیمت و تحویل بهتر.</p>
+      </header>
+      <div class="cmp" id="compareTable" data-reveal><!-- rendered --></div>
     </div>
   </section>
 
@@ -555,6 +686,10 @@
           <button type="button" class="btn btn--glass btn--lg copy-btn" data-copy="@digitalxshagent">
             <svg class="icon"><use href="#i-copy"/></svg>
             <span data-i18n="cta.copy">کپی آیدی ربات</span>
+          </button>
+          <button type="button" class="btn btn--glass btn--lg" data-modal="qr">
+            <svg class="icon"><use href="#i-star"/></svg>
+            <span data-i18n="qr.title">اسکن کن، سفارش بده</span>
           </button>
         </div>
         <div class="cta-band__meta">
@@ -674,10 +809,42 @@
   <div class="modal__body" data-i18n-html="legal.termsBody"></div>
 </dialog>
 
+<dialog class="modal modal--qr" id="modal-qr">
+  <div class="modal__head">
+    <h3 data-i18n="qr.title">اسکن کن، سفارش بده</h3>
+    <button type="button" class="icon-btn" data-close-modal aria-label="close"><svg class="icon"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="modal__body modal__body--qr">
+    <div class="qr-frame">
+      <img class="qr-img" src="/assets/img/qr-bot.svg" width="232" height="232" alt="QR @digitalxshagent" loading="lazy" decoding="async">
+    </div>
+    <p class="qr-sub" data-i18n="qr.sub">دوربین موبایل را روی کد بگیر تا ربات مستقیم باز شود.</p>
+    <div class="qr__actions">
+      <a class="btn btn--telegram" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">
+        <svg class="icon"><use href="#i-telegram"/></svg><span data-i18n="qr.open">باز کردن ربات</span>
+      </a>
+      <button type="button" class="btn btn--glass" id="shareBtn">
+        <svg class="icon"><use href="#i-copy"/></svg><span data-i18n="qr.share">اشتراک‌گذاری</span>
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Social proof toast -->
+<div class="proof" id="socialProof" hidden>
+  <span class="proof__icon"><svg class="icon"><use href="#i-bolt"/></svg></span>
+  <div class="proof__body">
+    <b id="proofText">—</b>
+    <small id="proofMeta">—</small>
+  </div>
+  <button type="button" class="proof__close" id="proofClose" aria-label="close"><svg class="icon"><use href="#i-close"/></svg></button>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="/assets/js/config.js?v=1.0.0" defer></script>
-<script src="/assets/js/i18n.js?v=1.0.0" defer></script>
-<script src="/assets/js/app.js?v=1.0.0" defer></script>
+<script src="/assets/js/config.js?v=1.1.0" defer></script>
+<script src="/assets/js/i18n.js?v=1.1.0" defer></script>
+<script src="/assets/js/i18n-extra.js?v=1.1.0" defer></script>
+<script src="/assets/js/app.js?v=1.1.0" defer></script>
 </body>
 </html>

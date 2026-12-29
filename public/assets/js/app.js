@@ -1,6 +1,8 @@
 /* ==========================================================================
-   DigitalXSh — front-end app
-   Vanilla JS, no dependencies, ~no layout thrash.
+   DigitalXSh — front-end app  (v1.1.0)
+   Vanilla JS, no dependencies.
+   Sections: prices/currency · discounts · order wizard · offers · social proof
+             services · compare · guide · reviews · faq · chrome · visuals
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,173 +13,209 @@
   const $ = (sel, ctx) => (ctx || document).querySelector(sel);
   const $$ = (sel, ctx) => Array.from((ctx || document).querySelectorAll(sel));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+  };
 
   const state = {
     lang: 'fa',
     theme: 'dark',
+    currency: 'toman',
     serviceId: CFG.services[0].id,
     planId: null,
     qty: 1,
+    step: 1,
+    code: null,
+    payment: 'card',
+    target: '',
+    note: '',
     slide: 0,
     perView: 3
   };
 
   /* ---------------------------------------------------------------- */
-  /*  number helpers                                                   */
+  /*  numbers & money                                                  */
   /* ---------------------------------------------------------------- */
   const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
-
-  function toFaDigits(str) {
-    return String(str).replace(/\d/g, (d) => FA_DIGITS[+d]);
-  }
+  const toFa = (str) => String(str).replace(/\d/g, (d) => FA_DIGITS[+d]);
 
   function fmtNum(n) {
-    const group = new Intl.NumberFormat('en-US').format(Math.round(n));
-    if (state.lang === 'fa') return toFaDigits(group).replace(/,/g, '٬');
-    return group;
+    const grouped = new Intl.NumberFormat('en-US').format(Math.round(n));
+    return state.lang === 'fa' ? toFa(grouped).replace(/,/g, '٬') : grouped;
   }
 
-  function activeLocale() {
-    return (I18N[state.lang] || I18N.fa).meta;
-  }
-
-  /** Localised price string. Persian => Toman, EN/AR => approx USD + Toman in title. */
-  function priceParts(toman) {
-    const lang = state.lang;
-    if (lang === 'fa') {
-      return { main: fmtNum(toman), unit: 'تومان' };
+  function money(toman) {
+    if (state.currency === 'usd') {
+      const usd = toman / CFG.usdRate;
+      const value = usd >= 100 ? Math.round(usd).toString() : usd.toFixed(2);
+      return '$' + (state.lang === 'fa' ? toFa(value) : value);
     }
-    const usd = toman / CFG.usdRate;
-    const usdStr = usd >= 100 ? '$' + Math.round(usd) : '$' + usd.toFixed(usd >= 10 ? 1 : 2);
-    return { main: usdStr, unit: '' };
+    const unit = state.lang === 'fa' ? 'تومان' : (state.lang === 'ar' ? 'تومان' : 'Toman');
+    return fmtNum(toman) + ' ' + unit;
   }
 
+  /** Price markup for cards: [{main, unit}] style spans. */
   function priceHTML(toman) {
-    const p = priceParts(toman);
-    return p.unit
-      ? `<span class="price__num">${p.main}</span> <span class="price__unit">${p.unit}</span>`
-      : `<span class="price__num">${p.main}</span> <span class="price__unit">≈</span>`;
+    if (state.currency === 'usd') {
+      const usd = toman / CFG.usdRate;
+      const value = usd >= 100 ? Math.round(usd).toString() : usd.toFixed(2);
+      return `<span class="price__num">$${state.lang === 'fa' ? toFa(value) : value}</span>`;
+    }
+    const unit = state.lang === 'fa' || state.lang === 'ar' ? 'تومان' : 'Toman';
+    return `<span class="price__num">${fmtNum(toman)}</span> <span class="price__unit">${unit}</span>`;
   }
 
-  function deepGet(obj, path) {
-    return path.split('.').reduce((acc, key) => (acc && typeof acc === 'object' ? acc[key] : undefined), obj);
-  }
+  const locale = () => I18N[state.lang] || I18N.fa;
+  const deepGet = (obj, path) => path.split('.').reduce((a, k) => (a && typeof a === 'object' ? a[k] : undefined), obj);
 
-  /** Translate a key. Falls back to a deep lookup so keys like
-   *  `svc.premium.title` or `plan.stars.s500` work too. */
   function t(key) {
-    const cur = I18N[state.lang] || I18N.fa;
-    const fallback = I18N.fa;
-    let value = cur.strings[key];
+    const cur = locale();
+    let value = cur.strings ? cur.strings[key] : undefined;
     if (value == null) value = deepGet(cur, key);
-    if (value == null) value = fallback.strings[key];
-    if (value == null) value = deepGet(fallback, key);
+    if (value == null) value = I18N.fa.strings[key];
+    if (value == null) value = deepGet(I18N.fa, key);
     return typeof value === 'string' ? value : '';
   }
-  function locale() {
-    return I18N[state.lang] || I18N.fa;
-  }
-  function planLabel(serviceId, planId) {
-    const plans = locale().plans[serviceId] || {};
-    return plans[planId] || planId;
-  }
-  function svcMeta(serviceId) {
-    return locale().svc[serviceId] || {};
-  }
-  function deliveryLabel(serviceId) {
-    return (locale().delivery || {})[serviceId] || '—';
-  }
-  function currentService() {
-    return CFG.services.find((s) => s.id === state.serviceId) || CFG.services[0];
-  }
-  function currentPlan() {
+
+  const currentService = () => CFG.services.find((s) => s.id === state.serviceId) || CFG.services[0];
+  const currentPlan = () => {
     const svc = currentService();
     return svc.plans.find((p) => p.id === state.planId) || svc.plans[0];
+  };
+  const planLabel = (svcId, planId) => ((locale().plans || {})[svcId] || {})[planId] || planId;
+  const svcMeta = (svcId) => (locale().svc || {})[svcId] || {};
+  const deliveryLabel = (svcId) => (locale().delivery || {})[svcId] || '—';
+  const botUrl = () => 'https://t.me/' + CFG.brand.bot;
+  const scrollToEl = (el, opts) => { if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView(opts); };
+  const isQuote = (svc) => Boolean(svc && svc.priceInBot);
+
+  /* ---------------------------------------------------------------- */
+  /*  discounts                                                        */
+  /* ---------------------------------------------------------------- */
+  function volumePercent(qty) {
+    const tiers = (CFG.discounts && CFG.discounts.volume) || [];
+    return tiers.reduce((pct, tier) => (qty >= tier.min ? Math.max(pct, tier.percent) : pct), 0);
   }
-  function botUrl() {
-    return 'https://t.me/' + CFG.brand.bot;
-  }
-  function orderMessage() {
+
+  function computeTotals() {
     const svc = currentService();
     const plan = currentPlan();
-    const total = priceParts(plan.toman * state.qty);
-    const totalStr = plan.toman ? (total.unit ? total.main + ' ' + total.unit : total.main) : '—';
+    if (isQuote(svc) || !plan.toman) {
+      return { quote: true, base: 0, volumePct: 0, volumeAmount: 0, codePct: 0, codeAmount: 0, total: 0, saved: 0 };
+    }
+    const base = plan.toman * state.qty;
+    const volumePct = volumePercent(state.qty);
+    const volumeAmount = Math.round((base * volumePct) / 100);
+    const codePct = state.code ? state.code.percent : 0;
+    const codeAmount = Math.round(((base - volumeAmount) * codePct) / 100);
+    const total = base - volumeAmount - codeAmount;
+    return { quote: false, base, volumePct, volumeAmount, codePct, codeAmount, total, saved: volumeAmount + codeAmount };
+  }
+
+  function findCode(raw) {
+    const codes = (CFG.discounts && CFG.discounts.codes) || [];
+    const code = String(raw || '').trim().toUpperCase();
+    return codes.find((c) => c.code.toUpperCase() === code) || null;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  order message → Telegram deep link                               */
+  /* ---------------------------------------------------------------- */
+  function paymentOptions() {
+    return [
+      { id: 'card', label: t('order.paymentCard') },
+      { id: 'gateway', label: t('order.paymentGateway') },
+      { id: 'usdt', label: t('order.paymentUsdt') },
+      { id: 'stars', label: t('order.paymentStars') }
+    ];
+  }
+  const paymentLabel = (id) => (paymentOptions().find((p) => p.id === id) || paymentOptions()[0]).label;
+
+  function buildMessage() {
+    const svc = currentService();
+    const plan = currentPlan();
+    const totals = computeTotals();
+    const totalStr = totals.quote ? t('order.inBot') : money(totals.total);
+    const extra = [];
+    if (state.target) extra.push(t('order.target').replace(/\s*\(.*\)$/, '') + ': ' + state.target);
+    extra.push(t('order.payment') + ': ' + paymentLabel(state.payment));
+    if (state.code) extra.push(t('order.codeApplied') + ': ' + state.code.code);
+    if (state.note) extra.push(t('order.note').replace(/\s*\(.*\)$/, '') + ': ' + state.note);
+
     return (locale().orderMessage || '')
       .replace('{service}', svcMeta(svc.id).title || svc.id)
       .replace('{plan}', planLabel(svc.id, plan.id))
       .replace('{qty}', fmtNum(state.qty))
-      .replace('{total}', totalStr);
+      .replace('{total}', totalStr)
+      .replace('{extra}', extra.join('\n'));
   }
+
   function orderUrl() {
-    return botUrl() + '?text=' + encodeURIComponent(orderMessage());
+    return botUrl() + '?text=' + encodeURIComponent(buildMessage());
   }
 
   /* ---------------------------------------------------------------- */
   /*  meta / SEO                                                       */
   /* ---------------------------------------------------------------- */
-  const META = {
-    fa: {
-      title: 'دیجیتال ایکسش | خرید تلگرام پریمیوم، استارز و گرام با بهترین قیمت',
-      desc: 'دیجیتال ایکسش (DigitalXSh) — خرید تلگرام پریمیوم، استارز، گرام و بوست کانال با ارزان‌ترین قیمت و تحویل آنی. گران نخرید، ارزان بخرید. سفارش از ربات @digitalxshagent',
-      url: 'https://digitalxsh.com/fa',
-      ogLocale: 'fa_IR'
-    },
-    en: {
-      title: 'DigitalXSh | Telegram Premium, Stars & Gram at the best price',
-      desc: 'DigitalXSh — buy Telegram Premium, Stars, Gram and channel boosts at the lowest price with instant delivery. Don’t overpay, buy for less. Order via @digitalxshagent',
-      url: 'https://digitalxsh.com/en',
-      ogLocale: 'en_US'
-    },
-    ar: {
-      title: 'ديجيتال إكس ش | تيليجرام بريميوم والنجوم والجرام بأفضل سعر',
-      desc: 'ديجيتال إكس ش — اشترِ تيليجرام بريميوم والنجوم والجرام وبوست القناة بأرخص سعر مع تسليم فوري. الطلب عبر @digitalxshagent',
-      url: 'https://digitalxsh.com/ar',
-      ogLocale: 'ar_SA'
-    }
-  };
+  const OG_LOCALE = { fa: 'fa_IR', en: 'en_US', ar: 'ar_SA' };
+  let seoCache = null;
+
+  function loadSeo() {
+    if (seoCache) return Promise.resolve(seoCache);
+    return fetch('/assets/data/seo.json')
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data) => { seoCache = data || {}; return seoCache; })
+      .catch(() => { seoCache = {}; return seoCache; });
+  }
 
   function applyMeta() {
-    const m = META[state.lang] || META.fa;
-    document.title = m.title;
     const setMeta = (selector, attr, value) => {
       const el = $(selector);
-      if (el) el.setAttribute(attr, value);
+      if (el && value) el.setAttribute(attr, value);
     };
-    setMeta('meta[name="description"]', 'content', m.desc);
-    setMeta('meta[property="og:title"]', 'content', m.title);
-    setMeta('meta[property="og:description"]', 'content', m.desc);
-    setMeta('meta[property="og:locale"]', 'content', m.ogLocale);
-    setMeta('meta[name="twitter:title"]', 'content', m.title);
-    setMeta('meta[name="twitter:description"]', 'content', m.desc);
-    setMeta('meta[property="og:url"]', 'content', m.url);
-    setMeta('link[rel="canonical"]', 'href', m.url);
+    setMeta('meta[property="og:locale"]', 'content', OG_LOCALE[state.lang] || 'fa_IR');
+
+    loadSeo().then((seo) => {
+      const langSeo = seo[state.lang] || seo.fa || {};
+      const service = document.body.dataset.servicePage || '';
+      const svcMeta = service ? (langSeo.services || {})[service] : null;
+      const title = (svcMeta && svcMeta.title) || (langSeo.site && langSeo.site.title);
+      const desc = (svcMeta && svcMeta.desc) || (langSeo.site && langSeo.site.desc);
+      if (title) document.title = title;
+      setMeta('meta[name="description"]', 'content', desc);
+      setMeta('meta[property="og:title"]', 'content', title);
+      setMeta('meta[property="og:description"]', 'content', desc);
+      setMeta('meta[name="twitter:title"]', 'content', title);
+      setMeta('meta[name="twitter:description"]', 'content', desc);
+
+      const url = 'https://digitalxsh.com/' + state.lang + (service ? '/' + service : '');
+      setMeta('meta[property="og:url"]', 'content', url);
+      setMeta('link[rel="canonical"]', 'href', url);
+    });
   }
 
   /* ---------------------------------------------------------------- */
-  /*  translation application                                          */
+  /*  strings application                                              */
   /* ---------------------------------------------------------------- */
   function applyStrings() {
     $$('[data-i18n]').forEach((el) => {
-      const key = el.dataset.i18n;
-      const val = t(key);
+      const val = t(el.dataset.i18n);
       if (val) el.innerHTML = val;
     });
     $$('[data-i18n-html]').forEach((el) => {
       const val = t(el.dataset.i18nHtml);
       if (val) el.innerHTML = val;
     });
-    $$('[data-i18n-aria]').forEach((el) => {
-      const val = t(el.dataset.i18nAria);
-      if (val) el.setAttribute('aria-label', val);
-    });
-    // Telegram links keep the bot username from config
     $$('[data-telegram-link]').forEach((a) => {
       a.href = botUrl();
     });
+    $$('.currency__btn').forEach((b) => b.classList.toggle('is-active', b.dataset.currency === state.currency));
+    fillPaymentSelect();
   }
 
   /* ---------------------------------------------------------------- */
-  /*  services                                                         */
+  /*  services grid                                                    */
   /* ---------------------------------------------------------------- */
   function renderServices() {
     const grid = $('#servicesGrid');
@@ -185,19 +223,28 @@
     grid.innerHTML = CFG.services
       .map((svc, i) => {
         const meta = svcMeta(svc.id);
-        const features = (meta.f || []).map((f) => `<li><svg class="icon"><use href="#i-check"/></svg><span>${f}</span></li>`).join('');
-        const rows = svc.plans
-          .map(
-            (p) => `
+        const features = (meta.f || [])
+          .map((f) => `<li><svg class="icon"><use href="#i-check"/></svg><span>${f}</span></li>`)
+          .join('');
+        const rows = isQuote(svc)
+          ? `<div class="plan-row plan-row--quote">
+               <span class="plan-row__name">${t('services.quote')}</span>
+               <span class="quote-chip"><svg class="icon"><use href="#i-telegram"/></svg>${t('services.priceInBot')}</span>
+             </div>`
+          : svc.plans
+              .map(
+                (p) => `
             <div class="plan-row${p.best ? ' plan-row--best' : ''}">
               <span class="plan-row__name">${planLabel(svc.id, p.id)}</span>
               <span class="plan-row__price">${priceHTML(p.toman)}</span>
             </div>`
-          )
-          .join('');
+              )
+              .join('');
 
         return `
-        <article class="svc-card svc-card--${svc.accent}" data-reveal data-reveal-delay="${i * 60}">
+        <article class="svc-card svc-card--${svc.accent}${svc.priceInBot ? ' svc-card--quote' : ''}${
+          state.serviceId === svc.id ? ' is-highlight' : ''
+        }" data-reveal data-reveal-delay="${i * 60}" data-svc="${svc.id}">
           <div class="svc-card__top">
             <span class="svc-card__icon"><svg class="icon"><use href="#i-${svc.icon}"/></svg></span>
             ${svc.popular ? `<span class="badge badge--hot"><svg class="icon"><use href="#i-fire"/></svg>${t('services.popular')}</span>` : ''}
@@ -223,26 +270,40 @@
     $$('[data-service-buy]', grid).forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const id = btn.dataset.serviceBuy;
+        state.serviceId = id;
+        state.planId = null;
+        state.step = 1;
+        fillServiceSelect();
+        fillPlanSelect();
         trackLead(id);
-        e.currentTarget.href = botUrl() + '?text=' + encodeURIComponent(buildMessage(id));
+        e.currentTarget.href = orderUrl();
       });
     });
+
+    $$('.svc-card', grid).forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        selectService(card.dataset.svc);
+        scrollToEl($('#order'), { behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      });
+    });
+
     observeReveals(grid);
   }
 
-  function buildMessage(serviceId) {
-    const svc = CFG.services.find((s) => s.id === serviceId) || CFG.services[0];
-    const plan = svc.plans.find((p) => p.best) || svc.plans[0];
-    const total = priceParts(plan.toman);
-    return (locale().orderMessage || '')
-      .replace('{service}', svcMeta(svc.id).title || svc.id)
-      .replace('{plan}', planLabel(svc.id, plan.id))
-      .replace('{qty}', fmtNum(1))
-      .replace('{total}', total.unit ? total.main + ' ' + total.unit : total.main);
+  function selectService(id) {
+    state.serviceId = id;
+    state.planId = null;
+    state.step = 1;
+    renderServices();
+    fillServiceSelect();
+    fillPlanSelect();
+    updateTotalsUI();
+    goStep(1, true);
   }
 
   /* ---------------------------------------------------------------- */
-  /*  order builder                                                    */
+  /*  selects                                                          */
   /* ---------------------------------------------------------------- */
   function fillServiceSelect() {
     const sel = $('#svcSelect');
@@ -262,63 +323,209 @@
     }
     sel.innerHTML = svc.plans
       .map((p) => {
-        const price = priceParts(p.toman);
-        const priceStr = price.unit ? price.main + ' ' + price.unit : price.main;
-        return `<option value="${p.id}">${planLabel(svc.id, p.id)} — ${priceStr}</option>`;
+        const label = planLabel(svc.id, p.id);
+        const price = isQuote(svc) || !p.toman ? t('services.priceInBot') : money(p.toman);
+        return `<option value="${p.id}">${label} — ${price}</option>`;
       })
       .join('');
     sel.value = state.planId;
+    sel.disabled = svc.plans.length < 2 && isQuote(svc);
   }
 
-  function updateOrderTotal() {
-    const plan = currentPlan();
+  function fillPaymentSelect() {
+    const sel = $('#paySelect');
+    if (!sel) return;
+    const prev = state.payment;
+    sel.innerHTML = paymentOptions()
+      .map((p) => `<option value="${p.id}">${p.label}</option>`)
+      .join('');
+    sel.value = prev;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  totals UI + wizard                                               */
+  /* ---------------------------------------------------------------- */
+  function moneyOrQuote(totals) {
+    return totals.quote ? t('services.priceInBot') : money(totals.total);
+  }
+
+  function updateTotalsUI() {
+    const totals = computeTotals();
     const totalEl = $('#orderTotal');
     const deliveryEl = $('#orderDelivery');
     const cta = $('#orderCta');
-    const total = plan.toman * state.qty;
-    const p = priceParts(total);
-    if (totalEl) totalEl.innerHTML = p.unit ? `${p.main} <small>${p.unit}</small>` : p.main;
+
+    if (totalEl) {
+      totalEl.innerHTML = totals.quote ? t('services.priceInBot') : money(totals.total);
+      totalEl.classList.toggle('is-quote', totals.quote);
+    }
     if (deliveryEl) deliveryEl.textContent = deliveryLabel(currentService().id);
+
+    const setRow = (rowId, valueId, amount, label) => {
+      const row = $('#' + rowId);
+      const val = $('#' + valueId);
+      if (!row || !val) return;
+      row.hidden = !amount;
+      if (amount) val.textContent = (label ? '− ' : '') + money(amount);
+    };
+    const hasDiscount = Boolean(totals.volumeAmount || totals.codeAmount);
+    setRow('rowSubtotal', 'orderSubtotal', hasDiscount ? totals.base : 0);
+    setRow('rowVolume', 'orderVolume', totals.volumeAmount, true);
+    setRow('rowCode', 'orderCodeDiscount', totals.codeAmount, true);
+
+    const savingsRow = $('#rowSavings');
+    const savingsVal = $('#orderSavings');
+    if (savingsRow && savingsVal) {
+      savingsRow.hidden = !totals.saved;
+      if (totals.saved) savingsVal.textContent = money(totals.saved);
+    }
+
     if (cta) cta.href = orderUrl();
+    renderRecap();
   }
 
-  function bindOrderForm() {
+  function renderRecap() {
+    const box = $('#orderRecap');
+    if (!box) return;
+    const svc = currentService();
+    const plan = currentPlan();
+    const totals = computeTotals();
+    const rows = [
+      [t('order.service'), svcMeta(svc.id).title || svc.id],
+      [t('order.plan'), planLabel(svc.id, plan.id)],
+      [t('order.qty'), fmtNum(state.qty)],
+      [t('order.deliveryLabel'), deliveryLabel(svc.id)]
+    ];
+    if (state.code) rows.push([t('order.codeApplied'), state.code.code]);
+    if (state.target) rows.push([t('order.target'), state.target]);
+    rows.push([t('order.payment'), paymentLabel(state.payment)]);
+
+    box.innerHTML = `
+      <div class="recap__title">${t('order.recap')}</div>
+      <dl class="recap__list">
+        ${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
+      </dl>
+      <div class="recap__total">
+        <span>${t('order.totalLabel')}</span>
+        <b>${moneyOrQuote(totals)}</b>
+      </div>
+      ${totals.quote ? `<p class="recap__note">${t('order.inBot')}</p>` : ''}`;
+  }
+
+  function goStep(step, silent) {
+    state.step = step;
+    $$('.wiz__pane').forEach((p) => p.classList.toggle('is-active', Number(p.dataset.pane) === step));
+    $$('.wiz__step').forEach((s) => {
+      const n = Number(s.dataset.wizStep);
+      s.classList.toggle('is-active', n === step);
+      s.classList.toggle('is-done', n < step);
+    });
+    const line = $('#wizLine');
+    if (line) line.style.width = step >= 2 ? '100%' : '0%';
+    if (!silent) {
+      if (window.innerWidth < 1024) {
+        scrollToEl($('#order'), { behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+    }
+    updateTotalsUI();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  order form bindings                                              */
+  /* ---------------------------------------------------------------- */
+  function bindOrder() {
     const svcSel = $('#svcSelect');
     const planSel = $('#planSelect');
-    const qtyInput = $('#qtyInput');
+    const qty = $('#qtyInput');
+    const codeInput = $('#codeInput');
+    const applyBtn = $('#codeApply');
+    const target = $('#targetInput');
+    const paySel = $('#paySelect');
+    const note = $('#noteInput');
 
     if (svcSel) {
       svcSel.addEventListener('change', () => {
         state.serviceId = svcSel.value;
         state.planId = null;
+        renderServices();
         fillPlanSelect();
-        updateOrderTotal();
+        updateTotalsUI();
       });
     }
     if (planSel) {
       planSel.addEventListener('change', () => {
         state.planId = planSel.value;
-        updateOrderTotal();
+        updateTotalsUI();
       });
     }
     $$('[data-qty]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const delta = Number(btn.dataset.qty);
-        state.qty = Math.min(99, Math.max(1, state.qty + delta));
-        if (qtyInput) qtyInput.value = state.qty;
-        updateOrderTotal();
+        state.qty = Math.min(99, Math.max(1, state.qty + Number(btn.dataset.qty)));
+        if (qty) qty.value = state.qty;
+        updateTotalsUI();
       });
     });
-    if (qtyInput) {
-      qtyInput.addEventListener('input', () => {
-        const v = Math.min(99, Math.max(1, Number(qtyInput.value) || 1));
-        state.qty = v;
-        updateOrderTotal();
+    if (qty) {
+      qty.addEventListener('input', () => {
+        state.qty = Math.min(99, Math.max(1, Number(qty.value) || 1));
+        updateTotalsUI();
       });
-      qtyInput.addEventListener('blur', () => {
-        qtyInput.value = state.qty;
+      qty.addEventListener('blur', () => { qty.value = state.qty; });
+    }
+
+    const applyCode = () => {
+      const found = findCode(codeInput ? codeInput.value : '');
+      if (found) {
+        state.code = { code: found.code.toUpperCase(), percent: found.percent };
+        toast(t('order.codeOk'));
+        if (codeInput) {
+          codeInput.classList.remove('is-error');
+          codeInput.value = state.code.code;
+        }
+      } else {
+        state.code = null;
+        toast(t('order.codeBad'));
+        if (codeInput) {
+          codeInput.classList.add('is-error');
+          setTimeout(() => codeInput.classList.remove('is-error'), 900);
+        }
+      }
+      updateTotalsUI();
+    };
+    if (applyBtn) applyBtn.addEventListener('click', applyCode);
+    if (codeInput) {
+      codeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); applyCode(); }
       });
     }
+
+    const syncCta = () => {
+      const c = $('#orderCta');
+      if (c) c.href = orderUrl();
+    };
+    if (target) {
+      target.addEventListener('input', () => {
+        state.target = target.value.trim();
+        renderRecap();
+        syncCta();
+      });
+    }
+    if (note) {
+      note.addEventListener('input', () => {
+        state.note = note.value.trim();
+        syncCta();
+      });
+    }
+    if (paySel) paySel.addEventListener('change', () => { state.payment = paySel.value; renderRecap(); });
+
+    const next = $('#wizNext');
+    const back = $('#wizBack');
+    if (next) next.addEventListener('click', () => goStep(2));
+    if (back) back.addEventListener('click', () => goStep(1));
+    $$('[data-wiz-step]').forEach((btn) => {
+      btn.addEventListener('click', () => goStep(Number(btn.dataset.wizStep)));
+    });
+
     const cta = $('#orderCta');
     if (cta) {
       cta.addEventListener('click', () => {
@@ -326,21 +533,139 @@
         cta.href = orderUrl();
       });
     }
+    $$('[data-currency]').forEach((btn) => {
+      btn.addEventListener('click', () => setCurrency(btn.dataset.currency));
+    });
   }
 
-  /* Sends a lightweight, non-personal signal to the server log (best effort). */
-  let leadSent = 0;
-  function trackLead(serviceId, planId) {
-    if (leadSent >= 3) return;
-    leadSent += 1;
-    try {
-      fetch('/api/lead', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        keepalive: true,
-        body: JSON.stringify({ lang: state.lang, service: serviceId || state.serviceId, plan: planId || state.planId, qty: state.qty })
-      }).catch(() => {});
-    } catch (_) { /* ignore */ }
+  function setCurrency(currency) {
+    if (currency !== 'toman' && currency !== 'usd') return;
+    state.currency = currency;
+    store.set('dxs-currency', currency);
+    $$('[data-currency]').forEach((b) => b.classList.toggle('is-active', b.dataset.currency === currency));
+    renderServices();
+    fillPlanSelect();
+    updateTotalsUI();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  offers / countdown                                               */
+  /* ---------------------------------------------------------------- */
+  function initOffer() {
+    const strip = $('#offerStrip');
+    if (!strip) return;
+    const offer = CFG.offer || {};
+    if (!offer.enabled) { strip.hidden = true; return; }
+    strip.hidden = false;
+
+    const codeBtn = $('.code-chip', strip);
+    const codeOut = $('#offerCode');
+    if (offer.code) {
+      if (codeOut) codeOut.textContent = offer.code;
+      if (codeBtn) {
+        codeBtn.dataset.copy = offer.code;
+        codeBtn.dataset.copyToast = 'offer.copied';
+      }
+    }
+
+    const timer = $('#offerTimer');
+    const tick = () => {
+      const now = new Date();
+      const end = new Date(now);
+      end.setHours(24, 0, 0, 0);
+      let diff = Math.max(0, Math.floor((end - now) / 1000));
+      const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+      diff %= 3600;
+      const m = String(Math.floor(diff / 60)).padStart(2, '0');
+      const s = String(diff % 60).padStart(2, '0');
+      const txt = `${h}:${m}:${s}`;
+      if (timer) timer.textContent = state.lang === 'fa' ? toFa(txt) : txt;
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  social proof                                                     */
+  /* ---------------------------------------------------------------- */
+  function initProof() {
+    const box = $('#socialProof');
+    const txt = $('#proofText');
+    const meta = $('#proofMeta');
+    const close = $('#proofClose');
+    if (!box || !txt || !meta) return;
+    if (!CFG.socialProof || !CFG.socialProof.enabled || reduceMotion) return;
+    if (store.get('dxs-proof-off') === '1') return;
+
+    let index = Math.floor(Math.random() * 3);
+    let hideTimer = null;
+    let timer = null;
+
+    const show = () => {
+      const items = locale().proof || [];
+      if (!items.length) return;
+      const item = items[index % items.length];
+      index += 1;
+      const mins = Math.floor(Math.random() * 9) + 1;
+      const ago = mins <= 1 ? t('proof.justNow') : `${fmtNum(mins)} ${t('proof.ago')}`;
+      txt.textContent = item.item;
+      meta.textContent = `${item.name} · ${item.city} · ${ago}`;
+      box.hidden = false;
+      box.classList.add('is-visible');
+      hideTimer = setTimeout(() => box.classList.remove('is-visible'), 5200);
+    };
+
+    if (close) {
+      close.addEventListener('click', () => {
+        box.classList.remove('is-visible');
+        store.set('dxs-proof-off', '1');
+        clearTimeout(hideTimer);
+        clearInterval(timer);
+      });
+    }
+
+    timer = setInterval(show, CFG.socialProof.intervalMs || 16000);
+    setTimeout(show, 7000);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  compare + guide                                                  */
+  /* ---------------------------------------------------------------- */
+  function renderCompare() {
+    const box = $('#compareTable');
+    if (!box) return;
+    const rows = locale().compare || [];
+    box.innerHTML = `
+      <div class="cmp__row cmp__row--head">
+        <span class="cmp__label"></span>
+        <span class="cmp__us" data-label="${t('compare.us')}"><svg class="icon"><use href="#i-crown"/></svg>${t('compare.us')}</span>
+        <span class="cmp__them" data-label="${t('compare.others')}">${t('compare.others')}</span>
+      </div>
+      ${rows
+        .map(
+          (r) => `
+        <div class="cmp__row">
+          <span class="cmp__label">${r.label}</span>
+          <span class="cmp__us" data-label="${t('compare.us')}"><svg class="icon"><use href="#i-check"/></svg><span>${r.us}</span></span>
+          <span class="cmp__them" data-label="${t('compare.others')}"><svg class="icon"><use href="#i-close"/></svg><span>${r.them}</span></span>
+        </div>`
+        )
+        .join('')}`;
+  }
+
+  function renderGuide() {
+    const list = $('#guideList');
+    if (!list) return;
+    list.innerHTML = (locale().guide || [])
+      .map(
+        (g, i) => `
+      <li class="guide__item">
+        <span class="guide__num">${fmtNum(i + 1)}</span>
+        <div><b>${g.title}</b><p>${g.desc}</p></div>
+        <svg class="icon guide__check"><use href="#i-check"/></svg>
+      </li>`
+      )
+      .join('');
   }
 
   /* ---------------------------------------------------------------- */
@@ -443,7 +768,6 @@
     const track = $('#reviewsTrack');
     if (!track) return;
     const step = 100 / state.perView;
-    // LTR: the track shifts left (negative). RTL: items flow right-to-left, so it shifts right.
     const direction = locale().meta.dir === 'rtl' ? 1 : -1;
     track.style.transform = `translate3d(${direction * state.slide * step}%,0,0)`;
     $$('.slider__dot').forEach((d, i) => d.classList.toggle('is-active', i === state.slide));
@@ -460,25 +784,21 @@
     if (prev) prev.addEventListener('click', () => goSlide(state.slide - 1));
     if (next) next.addEventListener('click', () => goSlide(state.slide + 1));
 
-    // swipe
     let startX = null;
     let startY = null;
     if (viewport) {
-      viewport.addEventListener('pointerdown', (e) => {
-        startX = e.clientX;
-        startY = e.clientY;
-      });
+      viewport.addEventListener('pointerdown', (e) => { startX = e.clientX; startY = e.clientY; });
       viewport.addEventListener('pointerup', (e) => {
         if (startX === null) return;
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
         startX = null;
         if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy)) return;
-        const forward = state.lang === 'en' ? dx < 0 : dx > 0;
+        const forward = locale().meta.dir === 'rtl' ? dx > 0 : dx < 0;
         goSlide(state.slide + (forward ? 1 : -1));
       });
-      viewport.addEventListener('mouseenter', () => { autoplay.pause(); });
-      viewport.addEventListener('mouseleave', () => { autoplay.resume(); });
+      viewport.addEventListener('mouseenter', () => autoplay.pause());
+      viewport.addEventListener('mouseleave', () => autoplay.resume());
     }
 
     const autoplay = {
@@ -505,9 +825,10 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /*  reveal on scroll + counters                                      */
+  /*  reveal / counters / visuals                                      */
   /* ---------------------------------------------------------------- */
   let revealObserver = null;
+
   function initReveal() {
     if (!('IntersectionObserver' in window) || reduceMotion) {
       $$('[data-reveal]').forEach((el) => el.classList.add('is-in'));
@@ -540,61 +861,145 @@
   function initCounters() {
     const nums = $$('[data-count]');
     if (!nums.length) return;
-    const setFinal = (el) => {
-      const target = Number(el.dataset.count);
-      el.textContent = fmtNum(target) + (el.dataset.suffix && state.lang === 'fa' ? el.dataset.suffix.replace('+', '+') : el.dataset.suffix || '');
+    const suffixOf = (el) => {
+      const raw = el.dataset.suffix || '';
+      return state.lang === 'fa' ? toFa(raw) : raw;
     };
 
     if (reduceMotion || !('IntersectionObserver' in window)) {
-      nums.forEach(setFinal);
+      nums.forEach((el) => { el.textContent = fmtNum(Number(el.dataset.count)) + suffixOf(el); });
       return;
     }
 
     const animate = (el) => {
       const target = Number(el.dataset.count);
-      const rawSuffix = el.dataset.suffix || '';
-      const suffix = state.lang === 'fa' ? toFaDigits(rawSuffix) : rawSuffix;
+      const suffix = suffixOf(el);
       const dur = 1500;
       const t0 = performance.now();
-      const tick = (now) => {
+      const step = (now) => {
         const p = Math.min(1, (now - t0) / dur);
         const eased = 1 - Math.pow(1 - p, 3);
         el.textContent = fmtNum(target * eased) + suffix;
-        if (p < 1) requestAnimationFrame(tick);
+        if (p < 1) requestAnimationFrame(step);
         else el.textContent = fmtNum(target) + suffix;
       };
-      requestAnimationFrame(tick);
+      requestAnimationFrame(step);
     };
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            animate(e.target);
-            io.unobserve(e.target);
-          }
-        });
-      },
-      { threshold: 0.5 }
-    );
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) { animate(e.target); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.5 });
     nums.forEach((n) => io.observe(n));
 
-    // keep counters correct after a language switch
     window.__resetCounters = () =>
-      nums.forEach((n) => {
-        const raw = n.dataset.suffix || '';
-        n.textContent = fmtNum(Number(n.dataset.count)) + (state.lang === 'fa' ? toFaDigits(raw) : raw);
+      nums.forEach((n) => { n.textContent = fmtNum(Number(n.dataset.count)) + suffixOf(n); });
+  }
+
+  function initStars() {
+    const canvas = $('#starsCanvas');
+    if (!canvas || reduceMotion) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let w = 0, h = 0, dpr = 1, stars = [], raf = null, visible = true;
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = rect.width; h = rect.height;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.min(110, Math.round((w * h) / 17000));
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        r: Math.random() * 1.5 + 0.35, a: Math.random() * 0.5 + 0.12,
+        vx: (Math.random() - 0.5) * 0.08, vy: (Math.random() - 0.5) * 0.08,
+        tw: Math.random() * Math.PI * 2
+      }));
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of stars) {
+        s.x += s.vx; s.y += s.vy; s.tw += 0.015;
+        if (s.x < -4) s.x = w + 4;
+        if (s.x > w + 4) s.x = -4;
+        if (s.y < -4) s.y = h + 4;
+        if (s.y > h + 4) s.y = -4;
+        const alpha = s.a * (0.6 + 0.4 * Math.sin(s.tw));
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(180, 220, 255, ${alpha.toFixed(3)})`;
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+
+    resize();
+    draw();
+    window.addEventListener('resize', () => {
+      clearTimeout(canvas.__t);
+      canvas.__t = setTimeout(resize, 200);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { visible = false; cancelAnimationFrame(raf); }
+      else if (!visible) { visible = true; draw(); }
+    });
+  }
+
+  function initTilt() {
+    if (reduceMotion || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const mock = $('#mock');
+    if (!mock) return;
+    let rect = null;
+    mock.addEventListener('pointerenter', () => { rect = mock.getBoundingClientRect(); });
+    mock.addEventListener('pointermove', (e) => {
+      if (!rect) rect = mock.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width - 0.5;
+      const py = (e.clientY - rect.top) / rect.height - 0.5;
+      mock.style.transform = `perspective(1100px) rotateX(${(-py * 10).toFixed(2)}deg) rotateY(${(px * 12).toFixed(2)}deg) translateZ(0)`;
+      mock.style.setProperty('--glare-x', `${((px + 0.5) * 100).toFixed(1)}%`);
+      mock.style.setProperty('--glare-y', `${((py + 0.5) * 100).toFixed(1)}%`);
+    });
+    mock.addEventListener('pointerleave', () => { mock.style.transform = ''; rect = null; });
+  }
+
+  function initMarquee() {
+    const track = $('.marquee__track');
+    const group = $('[data-marquee-group]');
+    if (!track || !group) return;
+    const clone = group.cloneNode(true);
+    clone.setAttribute('data-marquee-group', '');
+    track.appendChild(clone);
+  }
+
+  function initCursorGlow() {
+    if (reduceMotion || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const glow = document.createElement('div');
+    glow.className = 'cursor-glow';
+    glow.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(glow);
+    let raf = null, tx = 0, ty = 0;
+    window.addEventListener('pointermove', (e) => {
+      tx = e.clientX; ty = e.clientY;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        glow.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+        raf = null;
       });
+    }, { passive: true });
   }
 
   /* ---------------------------------------------------------------- */
-  /*  theme + language                                                 */
+  /*  chrome                                                           */
   /* ---------------------------------------------------------------- */
   function applyTheme(theme) {
     state.theme = theme;
     root.dataset.theme = theme;
-    try { localStorage.setItem('dxs-theme', theme); } catch (_) {}
-    const meta = $('meta[name="theme-color"]:not([media])') || $('meta[name="theme-color"]');
+    store.set('dxs-theme', theme);
+    const meta = $('meta[name="theme-color"]:not([media])');
     if (meta) meta.setAttribute('content', theme === 'dark' ? '#05060c' : '#f4f7ff');
   }
 
@@ -605,12 +1010,15 @@
     root.lang = meta.htmlLang;
     root.dir = meta.dir;
     root.dataset.lang = lang;
-    try { localStorage.setItem('dxs-lang', lang); } catch (_) {}
+    store.set('dxs-lang', lang);
+
+    if (CFG.currency === 'auto' && !store.get('dxs-currency')) {
+      state.currency = lang === 'fa' ? 'toman' : 'usd';
+    }
 
     $$('[data-lang-btn]').forEach((b) => b.classList.toggle('is-active', b.dataset.langBtn === lang));
     $$('.lang').forEach((group) => {
-      const idx = ['fa', 'en', 'ar'].indexOf(lang);
-      group.style.setProperty('--lang-index', String(idx));
+      group.style.setProperty('--lang-index', String(['fa', 'en', 'ar'].indexOf(lang)));
     });
 
     applyMeta();
@@ -618,15 +1026,19 @@
     renderServices();
     fillServiceSelect();
     fillPlanSelect();
-    updateOrderTotal();
     renderSteps();
     renderFeatures();
+    renderCompare();
+    renderGuide();
     renderReviews();
     renderFaq();
+    goStep(state.step, true);
+    updateTotalsUI();
     if (window.__resetCounters) window.__resetCounters();
 
     if (!opts || opts.pushUrl !== false) {
-      const path = lang === 'fa' ? '/fa' : '/' + lang;
+      const service = document.body.dataset.servicePage || '';
+      const path = '/' + lang + (service ? '/' + service : '');
       try { history.replaceState({ lang }, '', path); } catch (_) {}
     }
   }
@@ -640,23 +1052,16 @@
     });
   }
 
-  /* ---------------------------------------------------------------- */
-  /*  UI chrome                                                        */
-  /* ---------------------------------------------------------------- */
   function bindTheme() {
     const toggle = $('#themeToggle');
-    if (toggle) {
-      toggle.addEventListener('click', () => {
-        applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
-      });
-    }
+    if (!toggle) return;
+    toggle.addEventListener('click', () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
   }
 
   function bindHeader() {
     const header = $('#header');
     const progress = $('#scrollProgress');
     const toTop = $('#toTop');
-
     const onScroll = () => {
       const y = window.scrollY || 0;
       if (header) header.classList.toggle('is-stuck', y > 24);
@@ -668,12 +1073,7 @@
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
-
-    if (toTop) {
-      toTop.addEventListener('click', () => {
-        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-      });
-    }
+    if (toTop) toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }));
   }
 
   function bindDrawer() {
@@ -681,7 +1081,6 @@
     const menu = $('#mobileMenu');
     const scrim = $('#drawerScrim');
     if (!burger || !menu) return;
-
     const close = () => {
       menu.hidden = true;
       if (scrim) scrim.hidden = true;
@@ -701,40 +1100,59 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   }
 
+  let toastTimer = null;
   function toast(msg) {
     const el = $('#toast');
-    if (!el) return;
+    if (!el || !msg) return;
     el.textContent = msg;
     el.classList.add('is-visible');
-    clearTimeout(el.__timer);
-    el.__timer = setTimeout(() => el.classList.remove('is-visible'), 2400);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2400);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        resolve();
+      } catch (err) { reject(err); }
+    });
   }
 
   function bindCopy() {
     $$('.copy-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         const text = btn.dataset.copy || '@' + CFG.brand.bot;
-        try {
-          if (navigator.clipboard && window.isSecureContext) {
-            await navigator.clipboard.writeText(text);
-          } else {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-          }
-          toast(t('ui.toastCopied'));
-          btn.classList.add('is-success');
-          setTimeout(() => btn.classList.remove('is-success'), 1200);
-        } catch (_) {
-          toast(t('ui.toastCopyFail'));
-        }
+        const msgKey = btn.dataset.copyToast || 'ui.toastCopied';
+        copyText(text)
+          .then(() => {
+            toast(t(msgKey));
+            btn.classList.add('is-success');
+            setTimeout(() => btn.classList.remove('is-success'), 1200);
+          })
+          .catch(() => toast(t('ui.toastCopyFail')));
       });
     });
+  }
+
+  function bindShare() {
+    const btn = $('#shareBtn');
+    const pageUrl = location.origin + '/';
+    const share = () => {
+      const payload = { title: document.title, text: t('cta.title'), url: pageUrl };
+      if (navigator.share) return navigator.share(payload).catch(() => {});
+      return copyText(pageUrl).then(() => toast(t('qr.copied')));
+    };
+    if (btn) btn.addEventListener('click', share);
+    $$('[data-share]').forEach((el) => el.addEventListener('click', share));
   }
 
   function bindModals() {
@@ -764,178 +1182,104 @@
     if (!links.length || !('IntersectionObserver' in window)) return;
     const map = new Map();
     links.forEach((a) => {
-      const id = a.getAttribute('href').slice(1);
-      const sec = document.getElementById(id);
+      const sec = document.getElementById(a.getAttribute('href').slice(1));
       if (sec) map.set(sec, a);
     });
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          const link = map.get(e.target);
-          if (!link) return;
-          if (e.isIntersecting) {
-            links.forEach((l) => l.classList.remove('is-active'));
-            link.classList.add('is-active');
-          }
-        });
-      },
-      { rootMargin: '-45% 0px -50% 0px' }
-    );
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        const link = map.get(e.target);
+        if (!link || !e.isIntersecting) return;
+        links.forEach((l) => l.classList.remove('is-active'));
+        link.classList.add('is-active');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
     map.forEach((_, sec) => io.observe(sec));
   }
 
   /* ---------------------------------------------------------------- */
-  /*  visuals: stars canvas, tilt, counters                            */
+  /*  lead tracking (best effort, non-personal)                        */
   /* ---------------------------------------------------------------- */
-  function initStars() {
-    const canvas = $('#starsCanvas');
-    if (!canvas || reduceMotion) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    let w = 0;
-    let h = 0;
-    let dpr = 1;
-    let stars = [];
-    let raf = null;
-    let visible = true;
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      w = rect.width;
-      h = rect.height;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(120, Math.round((w * h) / 16000));
-      stars = Array.from({ length: count }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: Math.random() * 1.5 + 0.35,
-        a: Math.random() * 0.5 + 0.12,
-        vx: (Math.random() - 0.5) * 0.08,
-        vy: (Math.random() - 0.5) * 0.08,
-        tw: Math.random() * Math.PI * 2
-      }));
-    };
-
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h);
-      for (const s of stars) {
-        s.x += s.vx;
-        s.y += s.vy;
-        s.tw += 0.015;
-        if (s.x < -4) s.x = w + 4;
-        if (s.x > w + 4) s.x = -4;
-        if (s.y < -4) s.y = h + 4;
-        if (s.y > h + 4) s.y = -4;
-        const alpha = s.a * (0.6 + 0.4 * Math.sin(s.tw));
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(180, 220, 255, ${alpha.toFixed(3)})`;
-        ctx.fill();
-      }
-      raf = requestAnimationFrame(draw);
-    };
-
-    resize();
-    draw();
-    window.addEventListener('resize', () => {
-      clearTimeout(canvas.__t);
-      canvas.__t = setTimeout(resize, 200);
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        visible = false;
-        cancelAnimationFrame(raf);
-      } else if (!visible) {
-        visible = true;
-        draw();
-      }
-    });
+  let leadSent = 0;
+  function trackLead(serviceId, planId) {
+    if (leadSent >= 3) return;
+    leadSent += 1;
+    try {
+      fetch('/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          lang: state.lang,
+          service: serviceId || state.serviceId,
+          plan: planId || state.planId,
+          qty: state.qty,
+          note: [state.code ? 'code:' + state.code.code : '', state.payment ? 'pay:' + state.payment : '']
+            .filter(Boolean).join(' ')
+        })
+      }).catch(() => {});
+    } catch (_) { /* ignore */ }
   }
 
-  function initTilt() {
-    if (reduceMotion || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    const mock = $('#mock');
-    if (!mock) return;
-    let rect = null;
-    mock.addEventListener('pointerenter', () => {
-      rect = mock.getBoundingClientRect();
-    });
-    mock.addEventListener('pointermove', (e) => {
-      if (!rect) rect = mock.getBoundingClientRect();
-      const px = (e.clientX - rect.left) / rect.width - 0.5;
-      const py = (e.clientY - rect.top) / rect.height - 0.5;
-      const rx = (-py * 10).toFixed(2);
-      const ry = (px * 12).toFixed(2);
-      mock.style.transform = `perspective(1100px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(0)`;
-      mock.style.setProperty('--glare-x', `${((px + 0.5) * 100).toFixed(1)}%`);
-      mock.style.setProperty('--glare-y', `${((py + 0.5) * 100).toFixed(1)}%`);
-    });
-    mock.addEventListener('pointerleave', () => {
-      mock.style.transform = '';
-      rect = null;
-    });
-  }
-
-  function initMarquee() {
-    const track = $('.marquee__track');
-    const group = $('[data-marquee-group]');
-    if (!track || !group) return;
-    const clone = group.cloneNode(true);
-    clone.setAttribute('data-marquee-group', '');
-    track.appendChild(clone);
-  }
-
-  function initCursorGlow() {
-    if (reduceMotion || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    const glow = document.createElement('div');
-    glow.className = 'cursor-glow';
-    glow.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(glow);
-    let raf = null;
-    let tx = 0;
-    let ty = 0;
-    window.addEventListener('pointermove', (e) => {
-      tx = e.clientX;
-      ty = e.clientY;
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        glow.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
-        raf = null;
-      });
-    }, { passive: true });
+  /* ---------------------------------------------------------------- */
+  /*  service landing page (/fa/premium …)                             */
+  /* ---------------------------------------------------------------- */
+  function initServicePage() {
+    const svcId = document.body.dataset.servicePage;
+    if (!svcId) return;
+    const svc = CFG.services.find((s) => s.id === svcId);
+    if (!svc) return;
+    state.serviceId = svc.id;
+    state.planId = (svc.plans.find((p) => p.best) || svc.plans[0]).id;
+    renderServices();
+    fillServiceSelect();
+    fillPlanSelect();
+    updateTotalsUI();
+    const card = $(`.svc-card[data-svc="${svc.id}"]`);
+    if (card) {
+      setTimeout(() => {
+        scrollToEl(card, { behavior: 'auto', block: 'center' });
+        card.classList.add('is-pulse');
+        setTimeout(() => card.classList.remove('is-pulse'), 2400);
+      }, 400);
+    }
   }
 
   /* ---------------------------------------------------------------- */
   /*  boot                                                             */
   /* ---------------------------------------------------------------- */
   function init() {
-    state.lang = /^(fa|en|ar)$/.test(root.dataset.lang || '') ? root.dataset.lang : 'fa';
+    state.lang = /^(fa|en|ar)$/.test(root.dataset.lang || '') ? root.dataset.lang : (document.body.dataset.lang || 'fa');
     state.theme = root.dataset.theme === 'light' ? 'light' : 'dark';
+
+    const savedCurrency = store.get('dxs-currency');
+    if (savedCurrency === 'toman' || savedCurrency === 'usd') state.currency = savedCurrency;
+    else state.currency = CFG.currency === 'toman' || CFG.currency === 'usd' ? CFG.currency : (state.lang === 'fa' ? 'toman' : 'usd');
 
     const year = $('#year');
     if (year) year.textContent = new Date().getFullYear();
 
     initReveal();
     setLang(state.lang, { pushUrl: false });
+
     bindLang();
     bindTheme();
     bindHeader();
     bindDrawer();
     bindCopy();
+    bindShare();
     bindModals();
-    bindOrderForm();
+    bindOrder();
     bindSlider();
     bindActiveNav();
     initCounters();
     initStars();
     initMarquee();
+    initOffer();
+    initProof();
     initTilt();
     initCursorGlow();
+    initServicePage();
 
-    // subtle parallax on the hero orbs
     if (!reduceMotion) {
       const orbs = $$('.orb');
       window.addEventListener('pointermove', (e) => {
@@ -948,7 +1292,6 @@
       }, { passive: true });
     }
 
-    // PWA
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -956,9 +1299,6 @@
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

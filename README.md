@@ -14,8 +14,29 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
+[![Version](https://img.shields.io/badge/version-1.1.0-5b8bff)](#تغییرات-نسخه-110)
 
 </div>
+
+---
+
+## جدول قیمت‌ها (نسخه ۱.۱.۰)
+
+> قیمت‌ها در `public/assets/js/config.js` هستند؛ برای تغییر فقط همان فایل را ویرایش کنید.
+
+| سرویس | پلن | قیمت (تومان) |
+|---|---|---|
+| ⭐ استارز تلگرام | ۵۰ استار | ۲۲۰٬۰۰۰ |
+| ⭐ استارز تلگرام | ۱۰۰ استار | ۴۵۰٬۰۰۰ |
+| ⭐ استارز تلگرام | **۲۰۰ استار** ✅ پرفروش | **۹۰۰٬۰۰۰** |
+| 💎 تلگرام پریمیوم | ۱ ماهه | ۱٬۶۰۰٬۰۰۰ |
+| 💎 تلگرام پریمیوم | ۳ ماهه | ۳٬۸۰۰٬۰۰۰ |
+| 💎 تلگرام پریمیوم | **۶ ماهه** ✅ بهترین ارزش | **۴٬۹۵۰٬۰۰۰** |
+| 💎 تلگرام پریمیوم | ۱۲ ماهه | ۹٬۰۰۰٬۰۰۰ |
+| 🎁 گرام · 🚀 بوست · 📱 نمبر مجازی · 👥 ممبر | متغیر | قیمت در ربات |
+
+**تخفیف‌ها:** حجمی خودکار (۳+ = ۵٪، ۵+ = ۱۰٪) · کدها: `DIGITAL10` (۱۰٪) · `STARS5` (۵٪) · `PREMIUM15` (۱۵٪) — همه در `config.js` قابل تغییر.
+سوییچ **تومان/دلار** با نرخ `usdRate` (پیش‌فرض ۲۰۵٬۰۰۰).
 
 ---
 
@@ -105,9 +126,16 @@ curl -s  https://YOUR_DOMAIN/healthz
 **محتوا و تجربه**
 - سه زبان کامل: `fa` (RTL)، `en` (LTR)، `ar` (RTL) + مسیرهای `/fa`, `/en`, `/ar` و `hreflang`
 - کارت ۶ سرویس (پریمیوم، استارز، گرام، بوست، نمبر مجازی، ممبر و بازدید) با جدول قیمت
-- **سفارش‌ساز سریع**: انتخاب سرویس + پلن + تعداد → مبلغ تقریبی → پیام آماده در ربات تلگرام
-  (`t.me/digitalxshagent?text=…`) با متن زبان فعلی
-- راهنمای ۳/۴ مرحله‌ای خرید، چرا ما، نظرات مشتریان، سوالات متداول، باکس CTA، فوتر کامل
+- **سفارش‌ساز دو مرحله‌ای**: انتخاب سرویس/پلن/تعداد و کد تخفیف → آیدی مقصد، روش پرداخت و توضیح →
+  خلاصه سفارش و پیام آماده در ربات (`t.me/digitalxshagent?text=…`) با متن زبان فعلی
+- **تخفیف حجمی و کد تخفیف** با محاسبه لحظه‌ای و نمایش «سود شما»
+- **سوییچ تومان/دلار** + نرخ دلار قابل تنظیم
+- **پیشنهاد امروز** با شمارش معکوس تا نیمه‌شب و کپی یک‌کلیکی کد
+- **QR اختصاصی ربات** در مودال + دکمه اشتراک‌گذاری بومی، **اعلان خرید (social proof)**
+- **جدول مقایسه با رقبا** (۶ شاخص) و **چک‌لیست راهنمای خرید** (۴ گام)
+- **صفحه اختصاصی هر سرویس** (`/fa/premium`, `/en/stars`, `/ar/gifts` …) با متای اختصاصی و JSON-LD
+- **پنل مدیریت لیدها** در `/admin?token=…` با آمار و خروجی CSV
+- راهنمای خرید، چرا ما، نظرات مشتریان، سوالات متداول، باکس CTA، فوتر کامل
 - مودال حریم خصوصی و قوانین، کپی آیدی ربات، دکمه شناور تلگرام، نوار پیشرفت اسکرول
 
 **فنی**
@@ -116,8 +144,10 @@ curl -s  https://YOUR_DOMAIN/healthz
 - سرور `0.0.0.0`/`::` دوگانه، keep-alive، graceful shutdown، تایم‌اوت‌های تنظیم‌شده
 - API کوچک: `/healthz` و `/api/health` (uptime، نسخه، حافظه)، `POST /api/lead` با ریت‌لیمیت
   که لیدها را در `data/leads.jsonl` ثبت می‌کند
-- PWA (manifest + service worker با کش آفلاین)، `robots.txt`، `sitemap.xml`،
-  Open Graph/Twitter Card، داده ساختاریافته Schema.org (Organization, WebSite, Service)
+- **`sitemap.xml` داینامیک** (از `config.js` + `seo.json`) و ریدایرکت ۳۰۱ از `/premium` به `/fa/premium`
+- **بکاپ خودکار روزانه** (`backup.sh` + systemd timer، ۷ نسخه در `/var/backups/digitalxsh`)
+- PWA (manifest + service worker با کش آفلاین + صفحه `/offline.html`)، `robots.txt`،
+  Open Graph/Twitter Card، داده ساختاریافته Schema.org (Organization, WebSite, Service, Product)
 - فونت‌های **Vazirmatn** و **Manrope** به‌صورت self-host (بدون CDN، سازگار با ایران)
 
 ---
@@ -148,14 +178,18 @@ curl -s  https://YOUR_DOMAIN/healthz
 ├── public/
 │   ├── index.html            # پوسته سایت + آیکون‌های SVG inline + متا/SEO
 │   ├── assets/css/main.css   # تمام استایل‌ها (تم، انیمیشن، ریسپانسیو)
-│   ├── assets/js/config.js   # ⚙️ قیمت‌ها، آیدی ربات، سرویس‌ها
+│   ├── assets/js/config.js   # ⚙️ قیمت‌ها، آیدی ربات، سرویس‌ها، تخفیف‌ها
 │   ├── assets/js/i18n.js     # 📝 متن‌های fa / en / ar
-│   ├── assets/js/app.js      # منطق سایت (i18n، سفارش‌ساز، اسلایدر، انیمیشن)
+│   ├── assets/js/i18n-extra.js # ✨ متن‌ها و محتوای جدید نسخه ۱.۱ (روی i18n سوار می‌شود)
+│   ├── assets/js/app.js      # منطق سایت (i18n، سفارش‌ساز، تخفیف، مقایسه، انیمیشن)
+│   ├── assets/data/seo.json  # 🔎 تایتل/دیسکریپشن هر سرویس در هر زبان
 │   ├── assets/fonts/         # Vazirmatn + Manrope (self-host woff2)
-│   ├── assets/img/           # لوگو، فاوآیکون، تصویر OG
+│   ├── assets/img/           # لوگو، فاوآیکون، تصویر OG، QR ربات
+│   ├── offline.html          # صفحه آفلاین PWA
 │   ├── manifest.webmanifest · sw.js · robots.txt · sitemap.xml
 ├── install.sh                # نصب تک‌دستوری (Node + systemd + nginx + فایروال + تست)
-├── update.sh · uninstall.sh
+├── update.sh · uninstall.sh · backup.sh
+├── CHANGELOG.md
 ├── deploy/                   # نمونه nginx.conf و systemd unit برای نصب دستی
 ├── Dockerfile · docker-compose.yml · .env.example
 └── data/                     # (خودکار) لیدها — در گیت ذخیره نمی‌شود
@@ -177,6 +211,9 @@ docker compose up -d --build
 |---|---|
 | `GET /healthz` · `GET /api/health` | وضعیت، نسخه، uptime، حافظه، نود |
 | `POST /api/lead` | ثبت لید سفارش (JSON: `lang, service, plan, qty, phone, note`) — ریت‌لیمیت ۸ در ۱۰ دقیقه |
+| `GET /sitemap.xml` | سایت‌مپ داینامیک با `hreflang` |
+| `GET /fa/premium` · `/en/stars` · `/ar/gifts` … | صفحه اختصاصی هر سرویس (متا + JSON-LD) |
+| `GET /admin?token=…` | پنل لیدها (آمار + جدول) · `/admin/leads.csv?token=…` خروجی CSV |
 
 نمونه:
 
@@ -195,6 +232,15 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
 - سرویس با کاربر غیر root (`digitalxsh`) و `ProtectSystem=full`, `PrivateTmp`, `NoNewPrivileges`
 - اعتبارسنجی و پاک‌سازی ورودی‌های API + محدودیت حجم بدنه
 - مسیرهای فایل با jail داخل `public/` (جلوگیری از path traversal)
+- پنل `/admin` فقط با `ADMIN_TOKEN` (مقایسه زمان‌ثابت) و هدر `X-Robots-Tag: noindex` — توکن در
+  `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
+
+---
+
+## تغییرات نسخه ۱.۱.۰
+
+۲۰ آپدیت این نسخه (قیمت‌های جدید، سفارش‌ساز دو مرحله‌ای، کد تخفیف، سوییچ دلار، صفحه‌های سرویس،
+پنل لیدها، بکاپ روزانه و …) در [CHANGELOG.md](CHANGELOG.md) فهرست شده است.
 
 ---
 

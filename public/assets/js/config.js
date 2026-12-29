@@ -1,18 +1,19 @@
 /* ==========================================================================
-   DigitalXSh — site configuration
+   DigitalXSh — site configuration  (v1.1.0)
    --------------------------------------------------------------------------
    ⚙️  همه‌چیز از همین فایل کنترل می‌شود — بدون نیاز به build یا ری‌استارت.
    ⚙️  Everything is driven by this single file — no build step, no restart.
 
    1) آیدی ربات / کانال را اینجا عوض کنید.
-   2) قیمت‌ها به «تومان» است (عدد خالص). برای نسخه انگلیسی/عربی به‌صورت
-      خودکار بر اساس usdRate به دلار تقریبی تبدیل می‌شود.
-   3) برای افزودن سرویس جدید، یک آبجکت به آرایه services اضافه کنید و متن‌های
-      آن را در assets/js/i18n.js تحت کلید svc.<id> و plan.<id>.<planId> بنویسید.
+   2) قیمت‌ها به «تومان» است (عدد خالص). برای نمایش دلاری از usdRate استفاده
+      می‌شود؛ کاربر می‌تواند با دکمه «تومان / دلار» واحد را عوض کند.
+   3) سرویس‌های متغیر (گرام، بوست، نمبر، ممبر) را با priceInBot: true بگذارید
+      تا به‌جای عدد، «قیمت در ربات» نمایش داده شود.
+   4) تخفیف حجمی و کدهای تخفیف در بخش discounts قابل تنظیم است.
    ========================================================================== */
 
 window.DXS = {
-  version: '1.0.0',
+  version: '1.1.0',
 
   brand: {
     name: 'DigitalXSh',
@@ -22,8 +23,37 @@ window.DXS = {
     support: 'digitalxshagent'   // پشتیبانی
   },
 
-  /* نرخ تقریبی دلار برای نمایش قیمت در نسخه انگلیسی/عربی */
-  usdRate: 118000,
+  /* نرخ تبدیل برای نمایش دلاری (تقریبی) */
+  usdRate: 205000,
+
+  /* نمایش قیمت: 'auto' = فارسی تومان، انگلیسی/عربی دلار */
+  currency: 'auto',
+
+  /* ── تخفیف حجمی ─────────────────────────────────────────────── */
+  discounts: {
+    volume: [
+      { min: 3, percent: 5 },
+      { min: 5, percent: 10 }
+    ],
+    codes: [
+      { code: 'DIGITAL10', percent: 10 },
+      { code: 'STARS5',    percent: 5 },
+      { code: 'PREMIUM15', percent: 15 }
+    ]
+  },
+
+  /* ── پیشنهاد امروز (شمارش معکوس تا نیمه‌شب) ────────────────── */
+  offer: {
+    enabled: true,
+    code: 'DIGITAL10',
+    percent: 10
+  },
+
+  /* ── اعلان‌های خرید (Social proof) ─────────────────────────── */
+  socialProof: {
+    enabled: true,
+    intervalMs: 16000
+  },
 
   services: [
     {
@@ -31,11 +61,11 @@ window.DXS = {
       icon: 'crown',
       accent: 'premium',
       popular: true,
-      hit: 'hero.premiumBadge',
       plans: [
-        { id: '3m',  toman: 690000 },
-        { id: '6m',  toman: 1150000, best: true },
-        { id: '12m', toman: 1990000 }
+        { id: '1m',  toman: 1600000 },
+        { id: '3m',  toman: 3800000 },
+        { id: '6m',  toman: 4950000, best: true },
+        { id: '12m', toman: 9000000 }
       ]
     },
     {
@@ -44,51 +74,38 @@ window.DXS = {
       accent: 'stars',
       popular: true,
       plans: [
-        { id: 's50',   toman: 129000 },
-        { id: 's100',  toman: 249000 },
-        { id: 's250',  toman: 599000 },
-        { id: 's500',  toman: 1150000, best: true },
-        { id: 's1000', toman: 2250000 }
+        { id: 's50',  toman: 220000 },
+        { id: 's100', toman: 450000 },
+        { id: 's200', toman: 900000, best: true }
       ]
     },
     {
       id: 'gifts',
       icon: 'gift',
       accent: 'gift',
-      plans: [
-        { id: 'gStarter', toman: 99000 },
-        { id: 'gPro',     toman: 249000, best: true },
-        { id: 'gNft',     toman: 690000 }
-      ]
+      priceInBot: true,
+      plans: [{ id: 'quote', toman: 0 }]
     },
     {
       id: 'boost',
       icon: 'boost',
       accent: 'boost',
-      plans: [
-        { id: 'b1',  toman: 189000 },
-        { id: 'b5',  toman: 880000, best: true },
-        { id: 'b10', toman: 1650000 }
-      ]
+      priceInBot: true,
+      plans: [{ id: 'quote', toman: 0 }]
     },
     {
       id: 'number',
       icon: 'phone',
       accent: 'number',
-      plans: [
-        { id: 'nFa', toman: 390000 },
-        { id: 'nIntl', toman: 590000, best: true }
-      ]
+      priceInBot: true,
+      plans: [{ id: 'quote', toman: 0 }]
     },
     {
       id: 'members',
       icon: 'users',
       accent: 'members',
-      plans: [
-        { id: 'm1k',  toman: 180000 },
-        { id: 'm5k',  toman: 790000, best: true },
-        { id: 'm10k', toman: 1390000 }
-      ]
+      priceInBot: true,
+      plans: [{ id: 'quote', toman: 0 }]
     }
   ]
 };

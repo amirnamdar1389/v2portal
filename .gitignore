@@ -7,7 +7,8 @@ out/
 coverage/
 
 # runtime data (leads, logs) — never commit
-data/
+/data/
+leads.jsonl
 *.log
 logs/
 

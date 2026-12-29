@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -409,6 +409,19 @@ const server = http.createServer(async (req, res) => {
       return await handleApi(req, res, pathname);
     }
 
+    // ---- dynamic sitemap ----
+    if (pathname === '/sitemap.xml') return await sendSitemap(req, res);
+
+    // ---- tiny admin panel for leads (token protected) ----
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+      const url = new URL(req.url, 'http://localhost');
+      return await handleAdmin(req, res, pathname, url);
+    }
+
+    // ---- per-service SEO landing pages: /fa/premium, /en/stars … ----
+    const svcPage = pathname.match(/^\/(fa|en|ar)\/([a-z][a-z0-9-]*)$/);
+    if (svcPage && (await serveServicePage(req, res, svcPage[1], svcPage[2]))) return;
+
     // ---- language-prefixed home (client handles translations) ----
     const langMatch = pathname.match(/^\/(fa|en|ar)$/);
     if (langMatch && LANGS.has(langMatch[1])) {
@@ -423,6 +436,13 @@ const server = http.createServer(async (req, res) => {
 
     // ---- static ----
     if (await serveStatic(req, res, pathname)) return;
+
+    // ---- /premium → /fa/premium (canonical service page) ----
+    const svcOnly = pathname.match(/^\/([a-z][a-z0-9-]*)$/);
+    if (svcOnly && (req.method === 'GET' || req.method === 'HEAD') && (await isService(svcOnly[1]))) {
+      res.writeHead(301, { Location: `/fa/${svcOnly[1]}`, 'Cache-Control': 'public, max-age=3600' });
+      return res.end();
+    }
 
     // ---- 404 ----
     if (req.method === 'GET' || req.method === 'HEAD') {
@@ -484,3 +504,358 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('unhandledRejection', (e) => log('unhandledRejection', e));
 process.on('uncaughtException', (e) => log('uncaughtException', e && e.stack ? e.stack : e));
+
+/* ==================================================================== */
+/*  v1.1 — SEO service pages, dynamic sitemap, admin panel              */
+/* ==================================================================== */
+
+const CONFIG_FILE = path.join(PUBLIC_DIR, 'assets/js/config.js');
+const SEO_FILE = path.join(PUBLIC_DIR, 'assets/data/seo.json');
+const INDEX_FILE = path.join(PUBLIC_DIR, 'index.html');
+
+const cacheBox = {
+  config: { mtime: 0, data: null },
+  seo: { mtime: 0, data: null },
+  index: { mtime: 0, html: null }
+};
+
+const esc = (value) =>
+  String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+async function statSafe(file) {
+  try {
+    return await fsp.stat(file);
+  } catch {
+    return null;
+  }
+}
+
+/** Reads public/assets/js/config.js in a sandbox and returns window.DXS. */
+async function siteConfig() {
+  const st = await statSafe(CONFIG_FILE);
+  if (!st) return { services: [] };
+  if (cacheBox.config.data && cacheBox.config.mtime === st.mtimeMs) return cacheBox.config.data;
+  try {
+    const src = await fsp.readFile(CONFIG_FILE, 'utf8');
+    const sandbox = {};
+    new Function('window', 'document', src)(sandbox, {});
+    cacheBox.config = { mtime: st.mtimeMs, data: sandbox.DXS || { services: [] } };
+  } catch (err) {
+    log('config.js could not be evaluated:', err.message);
+    cacheBox.config = { mtime: st.mtimeMs, data: { services: [] } };
+  }
+  return cacheBox.config.data;
+}
+
+async function seoData() {
+  const st = await statSafe(SEO_FILE);
+  if (!st) return {};
+  if (cacheBox.seo.data && cacheBox.seo.mtime === st.mtimeMs) return cacheBox.seo.data;
+  try {
+    const raw = await fsp.readFile(SEO_FILE, 'utf8');
+    cacheBox.seo = { mtime: st.mtimeMs, data: JSON.parse(raw) };
+  } catch (err) {
+    log('seo.json invalid:', err.message);
+    cacheBox.seo = { mtime: st.mtimeMs, data: {} };
+  }
+  return cacheBox.seo.data;
+}
+
+async function indexHtml() {
+  const st = await statSafe(INDEX_FILE);
+  if (!st) return '';
+  if (cacheBox.index.html && cacheBox.index.mtime === st.mtimeMs) return cacheBox.index.html;
+  const html = await fsp.readFile(INDEX_FILE, 'utf8');
+  cacheBox.index = { mtime: st.mtimeMs, html };
+  return html;
+}
+
+async function isService(id) {
+  const cfg = await siteConfig();
+  return (cfg.services || []).some((s) => s.id === id);
+}
+
+const siteOrigin = () => (process.env.SITE_ORIGIN || 'https://digitalxsh.com').replace(/\/+$/, '');
+
+async function serveServicePage(req, res, lang, service) {
+  const cfg = await siteConfig();
+  const svc = (cfg.services || []).find((s) => s.id === service);
+  if (!svc) return false;
+
+  const seo = await seoData();
+  const langSeo = seo[lang] || seo.fa || {};
+  const meta = (langSeo.services || {})[service] || {};
+  const base = siteOrigin();
+  const url = `${base}/${lang}/${service}`;
+  const title = meta.title || (langSeo.site && langSeo.site.title) || 'DigitalXSh';
+  const desc = meta.desc || (langSeo.site && langSeo.site.desc) || '';
+  const dir = lang === 'en' ? 'ltr' : 'rtl';
+
+  let html = await indexHtml();
+  if (!html) return false;
+
+  const alternates = ['fa', 'en', 'ar']
+    .map((l) => `<link rel="alternate" hreflang="${l}" href="${base}/${l}/${service}">`)
+    .join('\n');
+  const altBlock = `${alternates}\n<link rel="alternate" hreflang="x-default" href="${base}/fa/${service}">`;
+
+  const prices = (svc.plans || []).map((p) => Number(p.toman) || 0).filter((n) => n > 0);
+  const low = prices.length ? Math.min.apply(null, prices) : 0;
+  const high = prices.length ? Math.max.apply(null, prices) : 0;
+
+  const productLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: title,
+    description: desc,
+    brand: { '@type': 'Brand', name: 'DigitalXSh' },
+    url,
+    offers: low
+      ? {
+          '@type': 'AggregateOffer',
+          priceCurrency: 'IRR', // prices are stored in Toman → ×10 for ISO IRR
+          lowPrice: low * 10,
+          highPrice: high * 10,
+          offerCount: prices.length,
+          availability: 'https://schema.org/InStock',
+          url
+        }
+      : {
+          '@type': 'Offer',
+          availability: 'https://schema.org/InStock',
+          url,
+          priceCurrency: 'IRR',
+          priceSpecification: {
+            '@type': 'PriceSpecification',
+            priceCurrency: 'IRR',
+            description: 'Live price inside the Telegram bot'
+          }
+        }
+  };
+
+  html = html
+    .replace(/<html[^>]*>/, `<html lang="${lang}" dir="${dir}" data-theme="dark" data-lang="${lang}">`)
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${esc(desc)}$2`)
+    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${esc(url)}$2`)
+    .replace(/<link rel="alternate" hreflang="fa"[\s\S]*?hreflang="x-default"[^>]*>/, altBlock)
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${esc(title)}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${esc(desc)}$2`)
+    .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${esc(url)}$2`)
+    .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${esc(title)}$2`)
+    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${esc(desc)}$2`)
+    .replace('<body>', `<body data-service-page="${esc(service)}">`)
+    .replace(
+      '</head>',
+      `<script type="application/ld+json">${JSON.stringify(productLd)}</script>\n</head>`
+    );
+
+  const body = Buffer.from(html);
+  const encoding = pickEncoding(req);
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'public, max-age=300',
+    Vary: 'Accept-Encoding',
+    'Content-Language': lang
+  };
+  let payload = body;
+  if (encoding) {
+    payload = compress(body, encoding, `svc:${lang}:${service}:${cacheBox.index.mtime}:${encoding}`);
+    headers['Content-Encoding'] = encoding;
+  }
+  headers['Content-Length'] = payload.length;
+  res.writeHead(200, headers);
+  if (req.method === 'HEAD') return res.end(), true;
+  res.end(payload);
+  return true;
+}
+
+async function sendSitemap(req, res) {
+  const cfg = await siteConfig();
+  const seo = await seoData();
+  const base = siteOrigin();
+  const langs = ['fa', 'en', 'ar'];
+  const today = new Date().toISOString().slice(0, 10);
+  const urls = [];
+
+  const alternates = (pathFor) =>
+    langs.map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${base}/${l}${pathFor}"/>`).join('\n');
+
+  urls.push(
+    `  <url>\n    <loc>${base}/fa</loc>\n${alternates('')}\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`
+  );
+  for (const lang of ['en', 'ar']) {
+    urls.push(
+      `  <url>\n    <loc>${base}/${lang}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`
+    );
+  }
+  for (const svc of cfg.services || []) {
+    if (!(seo.fa && seo.fa.services && seo.fa.services[svc.id])) continue;
+    for (const lang of langs) {
+      urls.push(
+        `  <url>\n    <loc>${base}/${lang}/${svc.id}</loc>\n${alternates('/' + svc.id)}\n    <lastmod>${today}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>`
+      );
+    }
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join(
+    '\n'
+  )}\n</urlset>\n`;
+
+  const buf = Buffer.from(xml);
+  res.writeHead(200, {
+    'Content-Type': 'application/xml; charset=utf-8',
+    'Content-Length': buf.length,
+    'Cache-Control': 'public, max-age=1800'
+  });
+  res.end(req.method === 'HEAD' ? undefined : buf);
+}
+
+/* ------------------------- admin panel ------------------------- */
+
+const ADMIN_HTML_HEAD = `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>پنل مدیریت لیدها | DigitalXSh</title>
+<style>
+  :root{color-scheme:dark;--bg:#05060c;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--text:#eaf1ff;--muted:#8e9dbb;--brand:#4dc3ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.8 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:28px}
+  h1{font-size:1.35rem;margin:0 0 4px}
+  a{color:var(--brand)}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:22px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .card b{display:block;font-size:1.5rem;background:linear-gradient(120deg,#4dc3ff,#b478ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .card span{font-size:.75rem;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:.8rem}
+  th,td{padding:9px 11px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:rgba(255,255,255,.05);font-size:.72rem;color:var(--muted);white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  .ltr{direction:ltr;text-align:left;font-family:ui-monospace,monospace;font-size:.74rem}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;background:rgba(77,195,255,.14);color:var(--brand);font-size:.7rem}
+  .empty{padding:36px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:16px}
+  form{max-width:340px;margin:80px auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+  input{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);margin:10px 0}
+  button{width:100%;padding:11px;border:0;border-radius:11px;background:linear-gradient(120deg,#4dc3ff,#5b8bff);color:#04121f;font-weight:800;cursor:pointer}
+  .err{color:#ff8f8f;font-size:.8rem}
+</style>`;
+
+function adminLoginPage(message) {
+  return `${ADMIN_HTML_HEAD}
+<body><form method="get" action="/admin">
+  <h1>پنل مدیریت</h1>
+  <p class="sub">توکن دسترسی را وارد کنید (ADMIN_TOKEN).</p>
+  ${message ? `<p class="err">${esc(message)}</p>` : ''}
+  <input name="token" type="password" placeholder="admin token" autofocus>
+  <button type="submit">ورود</button>
+</form></body></html>`;
+}
+
+async function readLeads(limit) {
+  try {
+    const raw = await fsp.readFile(path.join(DATA_DIR, 'leads.jsonl'), 'utf8');
+    const lines = raw.split('\n').filter(Boolean);
+    const out = [];
+    for (let i = lines.length - 1; i >= 0 && out.length < limit; i -= 1) {
+      try {
+        out.push(JSON.parse(lines[i]));
+      } catch { /* skip broken line */ }
+    }
+    return { total: lines.length, rows: out };
+  } catch {
+    return { total: 0, rows: [] };
+  }
+}
+
+async function handleAdmin(req, res, pathname, url) {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Cache-Control', 'no-store');
+  const expected = String(process.env.ADMIN_TOKEN || '');
+  if (!expected) {
+    return sendHtml(res, 404, adminLoginPage('پنل مدیریت غیرفعال است — متغیر ADMIN_TOKEN تنظیم نشده.'));
+  }
+  const given = String(url.searchParams.get('token') || '');
+  const same = given.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  if (!same) {
+    res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(adminLoginPage(given ? 'توکن نادرست است.' : ''));
+  }
+
+  const { total, rows } = await readLeads(500);
+
+  if (pathname === '/admin/leads.csv') {
+    const header = 'ts,lang,service,plan,qty,phone,note,ip,ua,ref\n';
+    const csv = rows
+      .map((r) => [r.ts, r.lang, r.service, r.plan, r.qty, r.phone, r.note, r.ip, r.ua, r.ref]
+        .map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`)
+        .join(','))
+      .join('\n');
+    const buf = Buffer.from('\ufeff' + header + csv);
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="digitalxsh-leads-${Date.now()}.csv"`,
+      'Content-Length': buf.length
+    });
+    return res.end(buf);
+  }
+
+  const byService = {};
+  const byLang = {};
+  const today = new Date().toISOString().slice(0, 10);
+  let todayCount = 0;
+  for (const r of rows) {
+    byService[r.service || '—'] = (byService[r.service || '—'] || 0) + 1;
+    byLang[r.lang || '—'] = (byLang[r.lang || '—'] || 0) + 1;
+    if (String(r.ts || '').slice(0, 10) === today) todayCount += 1;
+  }
+  const tokens = String(url.searchParams.get('token'));
+  const rowsHtml = rows.length
+    ? rows.map((r) => `<tr>
+        <td class="ltr">${esc(String(r.ts || '').replace('T', ' ').slice(0, 16))}</td>
+        <td><span class="pill">${esc(r.lang)}</span></td>
+        <td>${esc(r.service)}</td>
+        <td>${esc(r.plan)}</td>
+        <td>${esc(r.qty)}</td>
+        <td>${esc(r.phone || '—')}</td>
+        <td>${esc(r.note || '—')}</td>
+        <td class="ltr">${esc(r.ip)}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="8" class="empty">هنوز لیدی ثبت نشده است.</td></tr>`;
+
+  const html = `${ADMIN_HTML_HEAD}
+<body>
+  <h1>پنل مدیریت لیدها</h1>
+  <p class="sub">DigitalXSh · نسخه ${VERSION} · <a href="/admin/leads.csv?token=${encodeURIComponent(tokens)}">دانلود CSV</a> · <a href="/">مشاهده سایت</a> · <a href="/admin?token=">خروج</a></p>
+  <div class="cards">
+    <div class="card"><b>${total}</b><span>کل لیدها</span></div>
+    <div class="card"><b>${todayCount}</b><span>امروز (آخرین ۵۰۰)</span></div>
+    <div class="card"><b>${Object.keys(byService).length}</b><span>سرویس درخواستی</span></div>
+    <div class="card"><b>${Object.keys(byLang).length}</b><span>زبان کاربران</span></div>
+  </div>
+  <div class="cards">
+    ${Object.keys(byService).map((k) => `<div class="card"><b>${esc(byService[k])}</b><span>${esc(k)}</span></div>`).join('')}
+    ${Object.keys(byLang).map((k) => `<div class="card"><b>${esc(byLang[k])}</b><span>lang: ${esc(k)}</span></div>`).join('')}
+  </div>
+  <table>
+    <thead><tr><th>زمان (UTC)</th><th>زبان</th><th>سرویس</th><th>پلن</th><th>تعداد</th><th>تلفن</th><th>توضیح</th><th>IP</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body></html>`;
+
+  return sendHtml(res, 200, html);
+}
+
+function sendHtml(res, status, html) {
+  const buf = Buffer.from(html);
+  res.writeHead(status, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': buf.length,
+    'Cache-Control': 'no-store'
+  });
+  res.end(buf);
+}
