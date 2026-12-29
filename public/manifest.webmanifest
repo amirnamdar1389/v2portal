@@ -1,0 +1,34 @@
+{
+  "name": "DigitalXSh | دیجیتال ایکسش — تلگرام پریمیوم، استارز و گرام",
+  "short_name": "DigitalXSh",
+  "description": "خرید تلگرام پریمیوم، استارز و گرام با ارزان‌ترین قیمت و تحویل آنی — گران نخرید، ارزان بخرید.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/?utm_source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#05060c",
+  "theme_color": "#05060c",
+  "categories": ["shopping", "productivity", "social"],
+  "icons": [
+    { "src": "/assets/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/img/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    {
+      "name": "سفارش سریع",
+      "short_name": "سفارش",
+      "url": "/#order",
+      "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "خدمات",
+      "short_name": "خدمات",
+      "url": "/#services",
+      "icons": [{ "src": "/assets/img/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+# dependencies & builds
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+
+# runtime data (leads, logs) — never commit
+data/
+*.log
+logs/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# temp
+tmp/
+*.tmp

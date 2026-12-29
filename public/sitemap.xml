@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://digitalxsh.com/fa</loc>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://digitalxsh.com/fa"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://digitalxsh.com/en"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://digitalxsh.com/ar"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://digitalxsh.com/en</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://digitalxsh.com/ar</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+</urlset>
