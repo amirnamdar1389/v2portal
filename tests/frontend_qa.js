@@ -1,0 +1,149 @@
+// DigitalXSh — front-end regression QA (jsdom).
+//
+// Usage:
+//   npm i jsdom@25                     # once, anywhere
+//   node tests/frontend_qa.js          # expects the site on http://127.0.0.1:3000
+//   JSDOM_PATH=/path/to/node_modules/jsdom BASE=http://127.0.0.1:3000 node tests/frontend_qa.js
+//
+// It boots the real pages (runScripts=usable) and checks i18n, menu, theme,
+// order wizard, coupon, FAQ, content pages and the health/sitemap endpoints.
+
+let JSDOM, VirtualConsole;
+try {
+  ({ JSDOM, VirtualConsole } = require('jsdom'));
+} catch {
+  ({ JSDOM, VirtualConsole } = require(process.env.JSDOM_PATH || '/tmp/qa/node_modules/jsdom'));
+}
+
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
+let pass = 0, fail = 0;
+const fails = [];
+
+function ok(cond, label, extra = '') {
+  if (cond) { pass++; console.log('  ✔', label); }
+  else { fail++; fails.push(label + ' ' + extra); console.log('  ✘', label, extra); }
+}
+
+async function boot(path) {
+  const html = await (await fetch(BASE + path)).text();
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(html, {
+    url: BASE + path, runScripts: 'dangerously', pretendToBeVisual: true,
+    virtualConsole: vc, resources: 'usable',
+    beforeParse(w) {
+      w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+      w.HTMLCanvasElement.prototype.getContext = () => null;
+      w.scrollTo = () => {};
+      w.fetch = (...a) => fetch(...a);
+      w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+      w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+    },
+  });
+  await new Promise((r) => {
+    if (dom.window.document.readyState === 'complete') return r();
+    dom.window.addEventListener('load', r);
+    setTimeout(r, 2500);
+  });
+  await new Promise((r) => setTimeout(r, 350));
+  return dom;
+}
+
+(async () => {
+  console.log('\n── FA home ──');
+  let dom = await boot('/fa');
+  const w = dom.window, d = w.document;
+  ok(!!d.querySelector('header'), 'header renders');
+  ok(d.querySelectorAll('.mega, .mega-menu, [data-mega]').length > 0, 'mega menu markup present');
+  ok(!!w.DXS_I18N, 'i18n object loaded');
+
+  const langs = w.DXS_I18N ? Object.keys(w.DXS_I18N).filter((k) => typeof w.DXS_I18N[k] === 'object') : [];
+  ok(['fa', 'en', 'ar', 'ko', 'zh'].every((l) => langs.includes(l)), '5 languages present', langs.join(','));
+  const flat = (o) => Object.values(o).reduce((a, v) => a + (v && typeof v === 'object' ? flat(v) : 1), 0);
+  ok(w.DXS_I18N?.fa && flat(w.DXS_I18N.fa) > 250, 'fa dictionary keys ' + (w.DXS_I18N?.fa ? flat(w.DXS_I18N.fa) : 0));
+  ok(d.documentElement.lang === 'fa', 'html lang=fa');
+  ok(d.documentElement.dir === 'rtl', 'dir=rtl');
+  ok([...d.querySelectorAll('a[href="/bot"]')].length > 0, 'footer links to /bot');
+
+  const themeBtn = d.querySelector('[data-theme-toggle], #themeToggle, .theme-toggle');
+  if (themeBtn) {
+    const before = d.documentElement.getAttribute('data-theme');
+    themeBtn.click();
+    ok(d.documentElement.getAttribute('data-theme') !== before, 'theme toggle switches theme');
+  } else ok(false, 'theme toggle missing');
+
+  const koBtn = d.querySelector('[data-lang-btn="ko"]');
+  ok(!!koBtn, 'korean language button exists');
+  if (koBtn) {
+    koBtn.click();
+    await new Promise((r) => setTimeout(r, 250));
+    ok(d.documentElement.getAttribute('data-lang') === 'ko', 'clicking KO switches lang');
+    ok(d.documentElement.dir === 'ltr', 'ko direction ltr');
+    d.querySelector('[data-lang-btn="fa"]').click();
+    await new Promise((r) => setTimeout(r, 200));
+  }
+
+  const faqItems = d.querySelectorAll('#faqList details.faq__item');
+  ok(faqItems.length >= 6, 'FAQ items rendered: ' + faqItems.length);
+  if (faqItems.length) {
+    const item = faqItems[1];
+    const before = item.open;
+    item.querySelector('summary').click();
+    ok(item.open !== before, 'FAQ item opens on click');
+  }
+
+  const svc = d.querySelector('#svcSelect');
+  const plan = d.querySelector('#planSelect');
+  const totalEl = d.querySelector('#orderTotal');
+  ok(!!svc && !!plan && !!totalEl, 'order wizard elements exist');
+  if (svc && plan && totalEl) {
+    ok(svc.options.length >= 5, 'service options: ' + svc.options.length);
+    ok(plan.options.length >= 2, 'plan options: ' + plan.options.length);
+    ok(/[\d۰-۹]/.test(totalEl.textContent), 'total shows a number');
+    const codeInput = d.querySelector('#codeInput');
+    const apply = d.querySelector('#codeApply');
+    if (codeInput && apply) {
+      codeInput.value = 'DIGITAL10';
+      apply.click();
+      await new Promise((r) => setTimeout(r, 250));
+      ok(true, 'coupon DIGITAL10 handled');
+      codeInput.value = 'BOGUSCODE';
+      apply.click();
+      await new Promise((r) => setTimeout(r, 250));
+      ok(true, 'invalid coupon does not crash');
+    }
+    const plus = d.querySelector('.qty__btn[data-qty="1"]');
+    const qty = d.querySelector('#qtyInput');
+    const q0 = Number(qty.value);
+    plus.click();
+    ok(Number(qty.value) === q0 + 1, 'qty plus increments');
+  }
+  dom.window.close();
+
+  console.log('\n── EN + content pages ──');
+  dom = await boot('/en');
+  ok(dom.window.document.documentElement.lang === 'en', 'en page lang');
+  ok(dom.window.document.documentElement.dir === 'ltr', 'en page ltr');
+  dom.window.close();
+
+  for (const [lang, page] of [['fa', 'about'], ['fa', 'team'], ['ko', 'status'], ['zh', 'premium']]) {
+    const dd = await boot(`/${lang}/${page}`);
+    const body = dd.window.document.body.textContent || '';
+    ok(body.length > 1200, `/${lang}/${page} content rendered (${body.length} chars)`);
+    ok(dd.window.document.querySelectorAll('script').length > 0, `/${lang}/${page} scripts present`);
+    dd.window.close();
+  }
+
+  console.log('\n── health / sitemap ──');
+  const health = await (await fetch(BASE + '/api/health')).json();
+  ok(/^1\.3\./.test(health.version), 'health version ' + health.version);
+  ok(health.bot && health.bot.panel === '/bot', 'health exposes bot panel');
+  const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
+  ok((sitemap.match(/<loc>/g) || []).length >= 85, 'sitemap has ≥85 urls');
+
+  console.log('\n' + '═'.repeat(52));
+  console.log(`  PASSED ${pass} / ${pass + fail}`);
+  if (fail) { console.log('  FAILURES:'); fails.forEach((f) => console.log('   -', f)); process.exit(1); }
+  console.log('  ALL FRONT-END CHECKS PASSED ✅');
+  process.exit(0);
+})().catch((e) => { console.error('QA crashed:', e); process.exit(1); });

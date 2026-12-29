@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """DigitalXSh bot — entrypoint.
 
-Behaviour:
-  • always serves the web panel (default 127.0.0.1:3010) used by /bot
-  • if /etc/digitalxsh-bot/config.json exists → starts Telegram long polling
-  • otherwise stays in wizard mode (panel only) until configured
+One process does two things:
+
+  1. serves the web panel (default 127.0.0.1:3010) used by the Node proxy at /bot
+  2. runs Telegram long polling **as soon as a config exists**
+
+The second point is why the service no longer needs `systemctl restart` after the
+setup wizard: the supervisor below re-reads the config file every couple of seconds
+and starts (or restarts) polling in-place. That fixes the "bot installs but stays
+completely silent" failure, which happened when the panel process could not restart
+its own unit (polkit denies it for a non-root service user).
 """
 from __future__ import annotations
 
@@ -28,47 +34,98 @@ logging.basicConfig(
 )
 log = logging.getLogger("dxs.run")
 
+WATCH_INTERVAL = float(os.environ.get("BOT_WATCH_INTERVAL", "2"))
+
+
+def fingerprint(cfg: dict | None) -> tuple:
+    """Changes when the wizard stores a new token/admin list."""
+    if not cfg:
+        return ()
+    return (
+        cfg.get("bot_token", ""),
+        tuple(cfg.get("admins", [])),
+        cfg.get("bot_username", ""),
+        cfg.get("created_at", 0),
+    )
+
 
 def main() -> int:
     host = os.environ.get("BOT_HOST", "127.0.0.1")
     port = int(os.environ.get("BOT_PORT", "3010"))
-    # the state directory must exist and be writable (systemd StateDirectory normally
-    # creates it, this keeps manual/foreground runs working too)
+
     data_dir = os.path.dirname(DB_PATH) or "."
     try:
         os.makedirs(data_dir, exist_ok=True)
     except OSError as exc:
         log.warning("cannot create %s: %s", data_dir, exc)
-    httpd = serve(host, port)
-    threading.Thread(target=httpd.serve_forever, daemon=True, name="panel").start()
-    log.info("panel listening on http://%s:%s/bot", host, port)
+
+    try:
+        httpd = serve(host, port)
+        threading.Thread(target=httpd.serve_forever, daemon=True, name="panel").start()
+        log.info("panel listening on http://%s:%s/bot", host, port)
+    except OSError as exc:
+        log.error("panel cannot bind %s:%s (%s) — is another instance running?", host, port, exc)
+        return 1
 
     cfg = load_config()
-    log.info("config: %s | db: %s | panel http://%s:%s/bot",
-             find_config_path() or config_target(), DB_PATH, host, port)
-    if not cfg:
-        log.warning("bot is not configured yet — open the web panel at /bot to finish setup")
-        try:
-            while True:
-                time.sleep(30)
-        except KeyboardInterrupt:
-            pass
-        return 0
+    log.info("config: %s | db: %s", find_config_path() or config_target(), DB_PATH)
 
-    store = Store(DB_PATH)
-    if not store.admins():
-        store.set_setting("admins", ",".join(str(a) for a in cfg.get("admins", [])))
-    if cfg.get("bot_username"):
-        store.set_setting("bot_username", cfg["bot_username"])
-
-    api = Api(cfg["bot_token"])
-    app = BotApp(api, store, cfg)
-    log.info("starting Telegram polling (admins: %s)", ", ".join(map(str, cfg.get("admins", []))))
+    store: Store | None = None
     try:
-        app.run_forever()
-    except TelegramError as exc:
-        log.error("fatal telegram error: %s", exc)
-        return 1
+        store = Store(DB_PATH)
+    except Exception:  # noqa: BLE001
+        log.exception("cannot open the database at %s — polling disabled until it is fixed", DB_PATH)
+
+    app: BotApp | None = None
+    applied: tuple = ()
+    backoff = 2
+
+    try:
+        while True:
+            cfg = load_config()
+            if not cfg:
+                app = None
+                applied = ()
+                log.debug("no config yet — open /bot to finish the setup wizard")
+                time.sleep(WATCH_INTERVAL)
+                continue
+
+            stamp = fingerprint(cfg)
+            if app is None or stamp != applied:
+                if store is None:
+                    try:
+                        store = Store(DB_PATH)
+                    except Exception:  # noqa: BLE001
+                        log.exception("cannot open the database")
+                        time.sleep(5)
+                        continue
+                admins = cfg.get("admins") or []
+                if admins and not store.admins():
+                    store.set_setting("admins", ",".join(str(a) for a in admins))
+                if cfg.get("bot_username"):
+                    store.set_setting("bot_username", cfg["bot_username"])
+                api = Api(cfg["bot_token"])
+                app = BotApp(api, store, cfg)
+                applied = stamp
+                log.info("starting polling for @%s (admins: %s)",
+                         cfg.get("bot_username") or "?", ", ".join(map(str, admins)) or "—")
+                ready = app.bootstrap()
+                offset = int(store.setting("update_offset", "0") or 0)
+                if not ready:
+                    log.error("Telegram rejected the token — fix it in /bot; retrying in %ss", backoff)
+                    app = None
+                    applied = ()
+                    time.sleep(backoff)
+                    backoff = min(backoff * 2, 30)
+                    continue
+                backoff = 2
+
+            offset = app.poll_once(offset)
+            if not store.setting("bot_ready", "0") == "1":
+                time.sleep(backoff)
+                backoff = min(backoff * 2, 30)
+            else:
+                backoff = 2
     except KeyboardInterrupt:
         log.info("bye")
     return 0

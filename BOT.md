@@ -118,19 +118,36 @@
 ## ۴) عیب‌یابی
 
 ```bash
-systemctl status digitalxsh-bot          # وضعیت سرویس
-systemctl restart digitalxsh-bot         # ری‌استارت
-journalctl -u digitalxsh-bot -n 60       # لاگ
-curl -s http://127.0.0.1:3010/bot/health # سلامت پنل ربات
-python3 /opt/digitalxsh/tests/test_bot.py # تست آفلاین منطق ربات (37 سنجه)
+# ۱) آیا ربات واقعاً polling می‌کند؟ (سریع‌ترین راه)
+curl -s http://127.0.0.1:3010/bot/health | python3 -m json.tool
+#   "ready": true  و  "heartbeat_age" کمتر از ۹۰  →  ربات سالم است
+#   "ready": false → مقدار "last_error" را بخوانید
+
+systemctl status digitalxsh-bot           # وضعیت سرویس
+systemctl restart digitalxsh-bot          # ری‌استارت
+journalctl -u digitalxsh-bot -n 60        # لاگ
+python3 /opt/digitalxsh/tests/test_bot.py    # تست آفلاین منطق ربات (۳۷ سنجه)
+python3 /opt/digitalxsh/tests/test_runtime.py # تست «ربات بعد از ستاپ زنده می‌شود» (۱۶ سنجه)
 ```
 
 | نشانه | علت / راه‌حل |
 |---|---|
 | `/bot` صفحه «سرویس ربات در حال اجرا نیست» | `systemctl restart digitalxsh-bot`؛ اگر سرویس نیست `bash /opt/digitalxsh/update.sh` |
-| «تلگرام توکن را نپذیرفت» | توکن اشتباه/باطل است؛ در BotFather توکن جدید بگیرید |
-| ربات جواب نمی‌دهد ولی سرویس فعال است | توکن در ربات دیگری polling دارد؛ توکن را از پنل دوباره تنظیم کنید |
+| **ربات نصب می‌شود ولی به `/start` جواب نمی‌دهد** | در ۱.۳.۲ حل شد: پنل نمی‌توانست سرویس را ری‌استارت کند (polkit) و ربات در حالت ویزارد می‌ماند. حالا سوپروایزر هر ۲ ثانیه کانفیگ را می‌خواند و polling را **بدون ری‌استارت** شروع می‌کند. دکمه **🧪 تست ربات** در `/bot` می‌گوید کدام مرحله خطا دارد |
+| ربات ساکت است و لاگ `409 Conflict` دارد | وب‌هوک قبلی یا دو نسخه هم‌زمان با یک توکن؛ ۱.۳.۲ خودکار `deleteWebhook` می‌زند. اگر ادامه داشت: `systemctl restart digitalxsh-bot` و مطمئن شوید نسخه دستی (`python3 bot/run.py`) هم اجرا نکرده‌اید |
+| لاگ: `api.telegram.org` در دسترس نیست | فایروال/فیلترینگ سرور؛ خروج ۴۴۳ به `api.telegram.org` باید باز باشد (doctor این را هم تست می‌کند) |
+| **«خطا در ذخیره تنظیمات» هنگام ثبت فرم** | در ۱.۳.۰ تنظیمات در `/etc` نوشته می‌شد که برای سرویس hardened فقط‌خواندنی است → ۱.۳.۱ به `/var/lib/digitalxsh/bot` منتقل شد؛ مهاجرت خودکار است |
+| صفحه سفید/قطع اتصال بعد از ثبت فرم | ۱.۳.۲ همه خطاها را در journald ثبت و صفحه خطای خوانا نشان می‌دهد → `journalctl -u digitalxsh-bot -n 60` |
+| «python3 نصب نیست» | آپدیت/داکتر خودش نصب می‌کند؛ دستی: `apt install -y python3` |
+| «تلگرام توکن را نپذیرفت» | توکن اشتباه/باطل؛ در BotFather توکن جدید بگیرید |
 | خطای ۵۲۱ کلادفلر | `bash /opt/digitalxsh/doctor.sh --domain <دامنه> --yes` (آپدیت هم خودکار اجرا می‌کند) |
+
+> 🔎 **تست یک‌خطی سلامت ربات:** `curl -s http://127.0.0.1:3010/bot/health` → اگر `"ready": true` بود و
+> `"heartbeat_age"` کمتر از ۹۰ ثانیه، ربات زنده است. در پنل هم دکمه **🧪 تست ربات** را بزنید تا
+> `getMe`، وب‌هوک، `getUpdates`، وضعیت polling و ارسال پیام تست یکی‌یکی گزارش شوند.
+
+> 🛠 **ترمیم خودکار:** `bash /opt/digitalxsh/doctor.sh --yes` سرویس ربات را هم تعمیر می‌کند: اگر unit نبود
+> می‌سازد، تنظیمات را مهاجرت می‌دهد، دسترسی‌ها را درست می‌کند، ربات را ری‌استارت می‌کند و `/bot/health` را تست می‌کند.
 
 ---
 
@@ -158,8 +175,11 @@ bash /opt/digitalxsh/doctor.sh --domain digitalxsh.ir --yes    # اجرای دس
 
 ```bash
 python3 -m py_compile bot/*.py    # بررسی سینتکس
-python3 tests/test_bot.py         # ۳۷ سنجه آفلاین
+python3 tests/test_bot.py         # ۳۷ سنجه منطق ربات (آفلاین)
+python3 tests/test_panel.py       # ۳۰ سنجه پنل /bot (ویزارد → داشبورد)
+python3 tests/test_runtime.py     # ۱۶ سنجه: شروع polling بعد از ستاپ + رفع ۴۰۹
 python3 bot/run.py                # اجرای دستی (پنل روی 127.0.0.1:3010)
+node tests/frontend_qa.js         # ۳۴ سنجه فرانت‌اند (نیازمند jsdom + سایت روی :3000)
 ```
 
 ساختار:
@@ -171,7 +191,10 @@ bot/ui.py      متون دوزبانه + کیبوردهای شیشه‌ای
 bot/app.py     روتر، جریان خرید، پنل مدیر، پرداخت‌ها
 bot/panel.py   پنل وب /bot (setup + dashboard، stdlib http.server)
 bot/run.py     نقطه ورود: پنل + polling
-tests/test_bot.py   تست آفلاین با FakeApi
+tests/test_bot.py       تست آفلاین منطق ربات (FakeApi)
+tests/test_panel.py     تست پنل وب (ویزارد، ورود، داشبورد)
+tests/test_runtime.py   تست شروع polling بعد از ستاپ + رفع ۴۰۹
+tests/frontend_qa.js    تست jsdom فرانت‌اند
 ```
 
 ---

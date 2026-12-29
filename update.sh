@@ -221,8 +221,19 @@ if [[ "$HEALTHY" != "1" ]] || ! systemctl is-active --quiet "$SERVICE_NAME"; the
 fi
 
 ok "به‌روزرسانی کامل شد — نسخه ${NEW_VERSION:-?} در حال اجراست"
+
 if systemctl is-active --quiet "$BOT_SERVICE"; then
   ok "سرویس ربات فعال است → /bot (اولین ورود: توکن ربات + آیدی مدیر)"
+  BOT_JSON="$(curl -s -m 5 "http://127.0.0.1:${BOT_PORT}/bot/health" 2>/dev/null || true)"
+  if [[ "$BOT_JSON" == *'"configured": true'* ]]; then
+    if [[ "$BOT_JSON" == *'"ready": true'* ]]; then
+      ok "polling ربات فعال است — ربات جواب می‌دهد"
+    else
+      warn "ربات ساخته شده ولی polling فعال نیست → اجرای doctor.sh آن را تعمیر می‌کند"
+    fi
+  else
+    ok "ربات آماده راه‌اندازی است — آدرس /bot را باز کنید"
+  fi
 else
   warn "سرویس ربات غیرفعال است: journalctl -u ${BOT_SERVICE} -n 30"
 fi

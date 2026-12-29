@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);

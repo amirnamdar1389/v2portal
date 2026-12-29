@@ -181,6 +181,15 @@ BOTEOF
     PROBLEMS+=("ربات بالا نیامد — journalctl -u ${BOT_SERVICE} -n 40")
   fi
 
+  if ! curl -s -o /dev/null -m 8 https://api.telegram.org/ 2>/dev/null; then
+    if curl -s -o /dev/null -m 8 https://api.telegram.org/bot0:0/getMe 2>/dev/null; then :; else
+      PROBLEMS+=("سرور به api.telegram.org دسترسی ندارد (فایروال/فیلترینگ) — ربات هرگز جواب نمی‌دهد")
+      bad "اتصال سرور به api.telegram.org برقرار نشد"
+    fi
+  else
+    ok "دسترسی سرور به api.telegram.org برقرار است"
+  fi
+
   BOT_PORT_NOW="$(systemctl show -p Environment --value "$BOT_SERVICE" 2>/dev/null | tr ' ' '\n' | sed -n 's/^BOT_PORT=//p' | head -1)"
   BOT_PORT_NOW="${BOT_PORT_NOW:-3010}"
   BOT_JSON="$(curl -s -m 5 "http://127.0.0.1:${BOT_PORT_NOW}/bot/health" 2>/dev/null || true)"
@@ -193,9 +202,25 @@ BOTEOF
       systemctl restart "$BOT_SERVICE" >/dev/null 2>&1 || true
       FIXED+=("اصلاح دسترسی پوشه تنظیمات ربات")
     fi
-    [[ "$BOT_JSON" == *'"configured": true'* ]] \
-      && ok "ربات ساخته شده است (توکن ذخیره شده)" \
-      || warn "ربات هنوز ساخته نشده — آدرس /bot را باز کنید و توکن + آیدی مدیر را وارد کنید"
+    if [[ "$BOT_JSON" == *'"configured": true'* ]]; then
+      ok "ربات ساخته شده است (توکن ذخیره شده)"
+      if [[ "$BOT_JSON" == *'"ready": true'* ]]; then
+        AGE="$(sed -n 's/.*"heartbeat_age":[ ]*\([0-9]*\).*/\1/p' <<<"$BOT_JSON")"
+        ok "polling فعال است${AGE:+ (آخرین فعالیت ${AGE}s پیش)}"
+      else
+        bad "polling فعال نیست — ربات نصب است ولی جواب نمی‌دهد"
+        FIXED+=("ری‌استارت ربات برای شروع polling")
+        systemctl restart "$BOT_SERVICE" >/dev/null 2>&1 || true
+        sleep 2
+        BOT_JSON="$(curl -s -m 5 "http://127.0.0.1:${BOT_PORT_NOW}/bot/health" 2>/dev/null || true)"
+        [[ "$BOT_JSON" == *'"ready": true'* ]] && ok "polling پس از ری‌استارت فعال شد" \
+          || PROBLEMS+=("polling بالا نیامد — journalctl -u ${BOT_SERVICE} -n 40 را ببینید")
+      fi
+      ERR="$(sed -n 's/.*"last_error":[ ]*"\([^"]*\)".*/\1/p' <<<"$BOT_JSON")"
+      [[ -n "$ERR" ]] && warn "آخرین خطای ربات: $ERR"
+    else
+      warn "ربات هنوز ساخته نشده — آدرس /bot را باز کنید و توکن + آیدی مدیر را وارد کنید"
+    fi
   else
     PROBLEMS+=("پنل ربات (/bot/health) پاسخ نمی‌دهد — پورت ${BOT_PORT_NOW}")
   fi
