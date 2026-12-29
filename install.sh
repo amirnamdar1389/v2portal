@@ -266,6 +266,53 @@ ok "بکاپ روزانه ۰۳:۳۰ در /var/backups/digitalxsh"
 systemctl daemon-reload
 systemctl enable --now ${SERVICE_NAME}-backup.timer >/dev/null 2>&1 || true
 systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || true
+
+# --- ربات تلگرام (پایتون) + پنل راه‌اندازی /bot ---
+if command -v python3 >/dev/null 2>&1; then
+  install -d -m 700 -o digitalxsh -g digitalxsh /etc/digitalxsh-bot || true
+  install -d -m 750 -o digitalxsh -g digitalxsh "${DATA_DIR}" || true
+
+  if [[ -f "${APP_DIR}/bot/run.py" ]]; then
+    cat > /etc/systemd/system/${SERVICE_NAME}-bot.service <<BOTEOF
+[Unit]
+Description=DigitalXSh Telegram bot + web setup panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=digitalxsh
+Group=digitalxsh
+WorkingDirectory=${APP_DIR}
+Environment=PYTHONUNBUFFERED=1
+Environment=BOT_HOST=127.0.0.1
+Environment=BOT_PORT=3010
+Environment=BOT_CONFIG=/etc/digitalxsh-bot/config.json
+Environment=BOT_DB=${DATA_DIR}/bot.db
+Environment=BOT_SERVICE=${SERVICE_NAME}-bot
+ExecStart=/usr/bin/python3 ${APP_DIR}/bot/run.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+BOTEOF
+    python3 -m py_compile "${APP_DIR}/bot/run.py" 2>/dev/null || warn "کامپایل پایتون ربات هشدار داد"
+    systemctl daemon-reload
+    systemctl enable "${SERVICE_NAME}-bot" >/dev/null 2>&1 || true
+    systemctl restart "${SERVICE_NAME}-bot" >/dev/null 2>&1 || true
+    sleep 1
+    if systemctl is-active --quiet "${SERVICE_NAME}-bot"; then
+      ok "سرویس ربات فعال شد (پورت 3010) — پنل: /bot"
+    else
+      warn "سرویس ربات بالا نیامد — journalctl -u ${SERVICE_NAME}-bot -n 30"
+    fi
+  fi
+fi
 systemctl restart "$SERVICE_NAME"
 sleep 1.5
 if systemctl is-active --quiet "$SERVICE_NAME"; then
@@ -463,6 +510,7 @@ cat <<EOF
   ${C_B}مسیر نصب${C_RESET}       : ${APP_DIR}
   ${C_B}داده‌ها (لیدها)${C_RESET} : ${DATA_DIR}/leads.jsonl
   ${C_B}پنل مدیریت${C_RESET}     : ${PUBLIC_URL}/admin?token=${ADMIN_TOKEN:-<token>}
+  ${C_B}🤖 پنل ربات${C_RESET}     : ${PUBLIC_URL}/bot   (اولین ورود = توکن ربات + آیدی مدیر)
   ${C_B}بکاپ خودکار${C_RESET}   : /var/backups/digitalxsh  (روزانه ۰۳:۳۰، ۷ نسخه)
   ${C_B}صفحات سرویس${C_RESET}   : ${PUBLIC_URL}/fa/premium · /en/stars · /ar/gifts …
 
@@ -471,6 +519,8 @@ cat <<EOF
     لاگ زنده : journalctl -u ${SERVICE_NAME} -f
     ری‌استارت: systemctl restart ${SERVICE_NAME}
     بکاپ فوری: bash ${APP_DIR}/backup.sh
+    وضعیت ربات: systemctl status ${SERVICE_NAME}-bot
+    لاگ ربات: journalctl -u ${SERVICE_NAME}-bot -f
     توکن ادمین: sed -n 's/^ADMIN_TOKEN=//p' /etc/digitalxsh.env
     اگر خطای Cloudflare 521 دیدید: bash ${APP_DIR}/doctor.sh --domain <دامنه> --yes
     آپدیت    : ${UPDATE_CMD}
