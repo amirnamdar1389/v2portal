@@ -1,0 +1,43 @@
+# =============================================================================
+#  DigitalXSh — systemd unit (نمونه)
+#  cp deploy/digitalxsh.service /etc/systemd/system/
+#  systemctl daemon-reload && systemctl enable --now digitalxsh
+# =============================================================================
+[Unit]
+Description=DigitalXSh — Telegram Premium / Stars / Gram storefront
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=digitalxsh
+Group=digitalxsh
+WorkingDirectory=/opt/digitalxsh
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOST=::
+Environment=TRUST_PROXY=true
+ExecStart=/usr/bin/node /opt/digitalxsh/server.js
+
+# همیشه روشن بماند → هیچ‌وقت خطای 521 کلادفلر
+Restart=always
+RestartSec=2
+SuccessExitStatus=143
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# امنیت
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/var/lib/digitalxsh
+LimitNOFILE=65535
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=digitalxsh
+
+[Install]
+WantedBy=multi-user.target

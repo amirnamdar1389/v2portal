@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4dd6ff"/><stop offset=".52" stop-color="#5b8bff"/><stop offset="1" stop-color="#b478ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="16" width="64" height="64" rx="19" fill="url(#g)" opacity=".16"/>
+  <rect x="4" y="16" width="64" height="64" rx="19" fill="none" stroke="url(#g)" stroke-width="2.5"/>
+  <path d="M24 32h15.6c8.6 0 14.7 6 14.7 16s-6.1 16-14.7 16H24V32Zm9.2 7.8v16.4h6c4.3 0 7-3 7-8.2s-2.7-8.2-7-8.2h-6Z" fill="url(#g)"/>
+  <text x="86" y="52" font-family="Manrope, 'Segoe UI', Arial, sans-serif" font-size="34" font-weight="800" fill="#eaf1ff" letter-spacing="0.5">DigitalXSh</text>
+  <text x="88" y="74" font-family="'Segoe UI', Arial, sans-serif" font-size="13" font-weight="600" fill="#8e9dbb" letter-spacing="4">PREMIUM · STARS · GRAM</text>
+</svg>
