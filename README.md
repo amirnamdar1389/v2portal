@@ -14,10 +14,30 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.2.0-5b8bff)](#تغییرات-نسخه-120)
+[![Version](https://img.shields.io/badge/version-1.3.0-5b8bff)](#تغییرات-نسخه-130)
+[![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
 </div>
+
+---
+
+## 🤖 ربات تلگرام (نسخه ۱.۳.۰)
+
+ربات فروش و پشتیبانی با **۵۰ قابلیت**، نوشته‌شده با **پایتون** و بدون وابستگی بیرونی:
+
+```bash
+# نصب/آپدیت + راه‌اندازی خودکار سرویس ربات
+bash <(curl -fsSL https://raw.githubusercontent.com/amirnamdar1389/v2portal/main/update.sh)
+```
+
+سپس `https://<دامنه>/bot` را باز کنید و در اولین ورود **توکن ربات** و **آیدی مدیر** را وارد کنید.
+پنل ربات بعد از آن با رمز محافظت می‌شود. راهنمای کامل: [`BOT.md`](BOT.md)
+
+- پرداخت‌ها: **Stars (XTR)** · **کارت به کارت** · **Gram (TON)** · **USDT (TRC20)** · کیف پول
+- پنل مدیریت **درون ربات** با `/admin`: آمار، سفارش‌ها، دسته، محصول، کوپن، Broadcast، تیکت، تنظیمات
+- عضویت اجباری کانال، کد تخفیف، پاداش دعوت، دو زبانه فارسی/انگلیسی
+- سرویس `digitalxsh-bot` (پورت داخلی ۳۰۱۰، از بیرون بسته) — توکن هرگز در مرورگر قرار نمی‌گیرد
 
 ---
 
@@ -229,6 +249,15 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── assets/img/           # لوگو، فاوآیکون، تصویر OG، QR ربات
 │   ├── offline.html          # صفحه آفلاین PWA
 │   ├── manifest.webmanifest · sw.js · robots.txt · sitemap.xml
+├── bot/                       # 🤖 ربات تلگرام (پایتون، stdlib-only)
+│   ├── api.py                 # کلاینت Telegram (urllib) + اینوویس Stars
+│   ├── store.py               # SQLite: کاربران، محصولات، سفارش‌ها، کوپن، تیکت
+│   ├── ui.py                  # متون fa/en + کیبوردهای شیشه‌ای
+│   ├── app.py                 # روتر، جریان خرید، پرداخت‌ها، پنل ادمین
+│   ├── panel.py               # پنل وب /bot (setup + dashboard)
+│   └── run.py                 # نقطه ورود سرویس digitalxsh-bot
+├── tests/test_bot.py         # 🧪 ۳۷ سنجه آفلاین ربات
+├── BOT.md                    # 📘 راهنمای کامل ربات + ۵۰ قابلیت
 ├── install.sh                # نصب تک‌دستوری (Node + systemd + nginx + فایروال + تست)
 ├── update.sh · uninstall.sh · backup.sh · doctor.sh   # 🩺 عیب‌یابی 521
 ├── CHANGELOG.md
@@ -279,6 +308,14 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
 
 ---
 
+## تغییرات نسخه ۱.۳.۰
+
+- **ربات پایتون با ۵۰ قابلیت** + پنل وب `/bot` (راه‌اندازی اولیه با توکن و آیدی مدیر) → [`BOT.md`](BOT.md)
+- پرداخت **Stars / کارت / Gram / USDT / کیف پول**، کد تخفیف، کیف پول، پاداش دعوت
+- پنل مدیریت درون ربات: آمار، سفارش‌ها، دسته، محصول، کوپن، Broadcast، تیکت، تنظیمات، CSV
+- `update.sh` بازنویسی شد: اعتبارسنجی، اسنپ‌شات، **تست سلامت**، **rollback خودکار** و **اجرای خودکار `doctor.sh`** برای رفع ۵۲۱
+- `/api/health` فیلد `bot` را برمی‌گرداند؛ `/bot` در `robots.txt` مسدود است
+
 ## تغییرات نسخه ۱.۲.۰
 
 ۵ زبان (افزودن کره‌ای و چینی)، مگا منو، ۱۰ صفحه جدید (درباره ما، همکاران، وضعیت، پیگیری و …)،
@@ -291,6 +328,13 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
 پنل لیدها، بکاپ روزانه و …) در [CHANGELOG.md](CHANGELOG.md) فهرست شده است.
 
 ---
+
+## 🤖 Telegram bot
+
+The v1.3.0 bot is written in **Python** (stdlib only) and lives at `/opt/digitalxsh/bot`.
+It is served behind `/bot` by the Node server (internal port `127.0.0.1:3010`, never exposed).
+First visit to `/bot` asks for the **bot token** and **admin id**, then locks the panel behind a password.
+Full guide: [`BOT.md`](BOT.md) · `systemctl status digitalxsh-bot` · `journalctl -u digitalxsh-bot -f`
 
 ## English quick start
 

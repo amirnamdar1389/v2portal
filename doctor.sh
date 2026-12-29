@@ -109,6 +109,28 @@ else
   PROBLEMS+=("برنامه روی 127.0.0.1:$PORT پاسخ درست نمی‌دهد")
 fi
 
+# ------------------------------------------------- 3b. سرویس ربات تلگرام
+log "بررسی سرویس ربات «${SERVICE_NAME}-bot»"
+if systemctl list-unit-files 2>/dev/null | grep -q "^${SERVICE_NAME}-bot\.service"; then
+  if systemctl is-active --quiet "${SERVICE_NAME}-bot"; then
+    ok "سرویس ربات فعال است"
+  else
+    bad "سرویس ربات خاموش است → استارت"
+    systemctl restart "${SERVICE_NAME}-bot" >/dev/null 2>&1 || true
+    sleep 1
+    systemctl is-active --quiet "${SERVICE_NAME}-bot" \
+      && { ok "ربات بالا آمد"; FIXED+=("restart سرویس ربات"); } \
+      || PROBLEMS+=("ربات بالا نیامد — journalctl -u ${SERVICE_NAME}-bot -n 30")
+  fi
+  BOTPORT="$(systemctl show -p Environment --value "${SERVICE_NAME}-bot" 2>/dev/null | tr ' ' '\n' | sed -n 's/^BOT_PORT=//p' | head -1)"
+  BOTPORT="${BOTPORT:-3010}"
+  BOTCODE="$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://127.0.0.1:${BOTPORT}/bot/health" || echo 000)"
+  [[ "$BOTCODE" == "200" ]] && ok "پنل ربات روی 127.0.0.1:${BOTPORT} پاسخ می‌دهد" \
+    || PROBLEMS+=("پنل ربات (/bot) پاسخ نمی‌دهد — پورت ${BOTPORT}")
+else
+  warn "سرویس ربات نصب نیست (اگر می‌خواهید ربات داشته باشید، install.sh/update.sh را اجرا کنید)"
+fi
+
 # ---------------------------------------------------------------- 4. nginx
 log "بررسی nginx (پروکسی پورت ۸۰)"
 NGINX_OK="0"

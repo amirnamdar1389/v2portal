@@ -1,0 +1,448 @@
+"""DigitalXSh bot — SQLite storage layer (no ORM, stdlib only)."""
+from __future__ import annotations
+
+import json
+import os
+import random
+import sqlite3
+import string
+import time
+from typing import Any, Iterable
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+
+CREATE TABLE IF NOT EXISTS users (
+  user_id     INTEGER PRIMARY KEY,
+  username    TEXT,
+  first_name  TEXT,
+  lang        TEXT DEFAULT 'fa',
+  blocked     INTEGER DEFAULT 0,
+  referrer    INTEGER,
+  wallet      INTEGER DEFAULT 0,
+  spend       INTEGER DEFAULT 0,
+  orders_count INTEGER DEFAULT 0,
+  state       TEXT,
+  payload     TEXT,
+  created_at  TEXT,
+  last_seen   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug     TEXT UNIQUE,
+  emoji    TEXT DEFAULT '📁',
+  title_fa TEXT NOT NULL,
+  title_en TEXT,
+  sort     INTEGER DEFAULT 100,
+  active   INTEGER DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id INTEGER,
+  emoji       TEXT DEFAULT '🛍',
+  title_fa    TEXT NOT NULL,
+  title_en    TEXT,
+  desc_fa     TEXT,
+  desc_en     TEXT,
+  price_toman INTEGER DEFAULT 0,
+  price_stars INTEGER DEFAULT 0,
+  stock       INTEGER DEFAULT 999,
+  delivery_fa TEXT,
+  delivery_en TEXT,
+  active      INTEGER DEFAULT 1,
+  sort        INTEGER DEFAULT 100,
+  created_at  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  code        TEXT UNIQUE,
+  user_id     INTEGER NOT NULL,
+  product_id  INTEGER,
+  title       TEXT,
+  qty         INTEGER DEFAULT 1,
+  amount      INTEGER DEFAULT 0,
+  stars       INTEGER DEFAULT 0,
+  coupon      TEXT,
+  discount    INTEGER DEFAULT 0,
+  total       INTEGER DEFAULT 0,
+  method      TEXT DEFAULT 'card',
+  status      TEXT DEFAULT 'pending',
+  payment_ref TEXT,
+  receipt     TEXT,
+  note        TEXT,
+  admin_id    INTEGER,
+  created_at  TEXT,
+  updated_at  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS coupons (
+  code      TEXT PRIMARY KEY,
+  percent   INTEGER DEFAULT 10,
+  max_uses  INTEGER DEFAULT 0,
+  used      INTEGER DEFAULT 0,
+  active    INTEGER DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  status     TEXT DEFAULT 'open',
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id  INTEGER NOT NULL,
+  admin_id   INTEGER,
+  body       TEXT,
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS logs (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER,
+  action     TEXT,
+  meta       TEXT,
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS broadcasts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id   INTEGER,
+  body       TEXT,
+  sent       INTEGER DEFAULT 0,
+  failed     INTEGER DEFAULT 0,
+  created_at TEXT
+);
+"""
+
+DEFAULT_SETTINGS = {
+    "panel_bot_name": "DigitalXSh",
+    "support_id": "",
+    "channel_id": "",
+    "force_join": "0",
+    "card_number": "",
+    "card_holder": "",
+    "ton_address": "",
+    "ton_rate": "7.0",
+    "usdt_trc20": "",
+    "wallet_reward_percent": "5",
+    "welcome_text": "",
+    "rules_text": "",
+    "min_topup": "50000",
+}
+
+SEED_CATEGORIES = [
+    ("premium", "💎", "تلگرام پریمیوم", "Telegram Premium", 10),
+    ("stars", "⭐", "استارز تلگرام", "Telegram Stars", 20),
+    ("gram", "🎁", "گرام و هدیه", "Gram & Gifts", 30),
+    ("growth", "🚀", "بوست و ممبر", "Boost & Members", 40),
+]
+
+SEED_PRODUCTS = [
+    ("premium", "💎", "پریمیوم ۳ ماهه", "Premium 3 months", "فعال‌سازی روی اکانت خودتان، بدون نیاز به رمز و کد.",
+     "Activated on your account, no password needed.", 3800000, 950, 50, "۱ تا ۵ دقیقه", "1–5 minutes"),
+    ("premium", "👑", "پریمیوم ۶ ماهه", "Premium 6 months", "بهترین ارزش — ۶ ماه پریمیوم با تحویل فوری.",
+     "Best value — 6 months with instant delivery.", 4950000, 1250, 50, "۱ تا ۵ دقیقه", "1–5 minutes"),
+    ("premium", "🏆", "پریمیوم ۱۲ ماهه", "Premium 12 months", "یک سال کامل پریمیوم با بیشترین تخفیف.",
+     "A full year of Premium at the biggest discount.", 9000000, 2200, 30, "۱ تا ۵ دقیقه", "1–5 minutes"),
+    ("stars", "⭐", "۱۰۰ استارز", "100 Stars", "افزایش موجودی استارز برای هدیه و خرید.",
+     "Top up Stars for gifts and purchases.", 450000, 55, 200, "زیر ۱ دقیقه", "under 1 minute"),
+    ("stars", "🌟", "۲۰۰ استارز", "200 Stars", "اقتصادی‌ترین بسته استارز.", "The most economical Stars pack.",
+     900000, 105, 200, "زیر ۱ دقیقه", "under 1 minute"),
+    ("gram", "🎁", "هدیه گرام", "Gram gift", "هدیه رسمی گرام با قیمت توافقی — از پشتیبانی استعلام بگیرید.",
+     "Official Gram gift with negotiated price — ask support.", 0, 0, 999, "۵ تا ۳۰ دقیقه", "5–30 minutes"),
+    ("growth", "🚀", "۵ بوست کانال", "5 channel boosts", "بالا بردن سطح کانال با بوست قانونی.",
+     "Level up your channel with legitimate boosts.", 0, 0, 999, "تا ۴۸ ساعت", "up to 48h"),
+]
+
+
+def now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+class Store:
+    def __init__(self, path: str):
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        self.path = path
+        self.conn = sqlite3.connect(path, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(SCHEMA)
+        self._migrate()
+        self.seed()
+
+    # ------------------------------------------------------------------ basics
+    def _migrate(self) -> None:
+        cols = {r["name"] for r in self.q("PRAGMA table_info(products)")}
+        for name, decl in (("delivery_fa", "TEXT"), ("delivery_en", "TEXT"), ("emoji", "TEXT DEFAULT '🛍'")):
+            if name not in cols:
+                self.conn.execute(f"ALTER TABLE products ADD COLUMN {name} {decl}")
+        self.conn.commit()
+
+    def q(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
+        cur = self.conn.execute(sql, tuple(params))
+        rows = cur.fetchall()
+        return rows
+
+    def one(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Row | None:
+        rows = self.q(sql, params)
+        return rows[0] if rows else None
+
+    def x(self, sql: str, params: Iterable[Any] = ()) -> int:
+        cur = self.conn.execute(sql, tuple(params))
+        self.conn.commit()
+        return cur.lastrowid or cur.rowcount
+
+    # --------------------------------------------------------------- settings
+    def setting(self, key: str, default: str = "") -> str:
+        row = self.one("SELECT value FROM settings WHERE key=?", (key,))
+        if row is None:
+            return DEFAULT_SETTINGS.get(key, default)
+        return row["value"]
+
+    def set_setting(self, key: str, value: Any) -> None:
+        self.x("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+               (key, str(value)))
+
+    def all_settings(self) -> dict[str, str]:
+        data = dict(DEFAULT_SETTINGS)
+        for row in self.q("SELECT key,value FROM settings"):
+            data[row["key"]] = row["value"]
+        return data
+
+    # ----------------------------------------------------------------- resets
+    def seed(self) -> None:
+        if not self.q("SELECT 1 FROM categories LIMIT 1"):
+            for slug, emoji, fa, en, sort in SEED_CATEGORIES:
+                self.x("INSERT OR IGNORE INTO categories(slug,emoji,title_fa,title_en,sort) VALUES(?,?,?,?,?)",
+                       (slug, emoji, fa, en, sort))
+        if not self.q("SELECT 1 FROM products LIMIT 1"):
+            cats = {r["slug"]: r["id"] for r in self.q("SELECT id,slug FROM categories")}
+            for cat, emoji, fa, en, dfa, den, price, stars, stock, d1, d2 in SEED_PRODUCTS:
+                self.x(
+                    """INSERT INTO products(category_id,emoji,title_fa,title_en,desc_fa,desc_en,
+                       price_toman,price_stars,stock,delivery_fa,delivery_en,created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (cats.get(cat), emoji, fa, en, dfa, den, price, stars, stock, d1, d2, now()),
+                )
+
+    # ------------------------------------------------------------------ users
+    def touch_user(self, user: dict, referrer: int | None = None) -> sqlite3.Row:
+        uid = user["id"]
+        existing = self.one("SELECT * FROM users WHERE user_id=?", (uid,))
+        if existing:
+            self.x("UPDATE users SET username=?, first_name=?, last_seen=?, blocked=0 WHERE user_id=?",
+                   (user.get("username"), user.get("first_name"), now(), uid))
+        else:
+            self.x(
+                """INSERT INTO users(user_id,username,first_name,lang,referrer,created_at,last_seen)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (uid, user.get("username"), user.get("first_name"),
+                 user.get("language_code", "fa") if user.get("language_code") in ("fa", "en", "ar") else "fa",
+                 referrer, now(), now()),
+            )
+        return self.one("SELECT * FROM users WHERE user_id=?", (uid,))
+
+    def user(self, uid: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM users WHERE user_id=?", (uid,))
+
+    def set_state(self, uid: int, state: str | None, payload: dict | None = None) -> None:
+        self.x("UPDATE users SET state=?, payload=? WHERE user_id=?",
+               (state, json.dumps(payload or {}, ensure_ascii=False) if state else None, uid))
+
+    def payload(self, row: sqlite3.Row | None) -> dict:
+        if not row or not row["payload"]:
+            return {}
+        try:
+            return json.loads(row["payload"])
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def users_count(self) -> int:
+        return self.one("SELECT COUNT(*) c FROM users")["c"]
+
+    def all_user_ids(self) -> list[int]:
+        return [r["user_id"] for r in self.q("SELECT user_id FROM users WHERE blocked=0")]
+
+    def add_wallet(self, uid: int, amount: int) -> None:
+        self.x("UPDATE users SET wallet=wallet+? WHERE user_id=?", (amount, uid))
+
+    # ----------------------------------------------------------------- admins
+    def admins(self) -> list[int]:
+        raw = self.setting("admins", "")
+        return [int(x) for x in raw.split(",") if x.strip().isdigit()]
+
+    def is_admin(self, uid: int) -> bool:
+        return uid in self.admins()
+
+    def add_admin(self, uid: int) -> None:
+        current = self.admins()
+        if uid not in current:
+            current.append(uid)
+            self.set_setting("admins", ",".join(str(x) for x in current))
+
+    # ----------------------------------------------------------------- catalog
+    def categories(self, active_only: bool = True) -> list[sqlite3.Row]:
+        sql = "SELECT * FROM categories" + (" WHERE active=1" if active_only else "") + " ORDER BY sort,id"
+        return self.q(sql)
+
+    def category(self, cid: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM categories WHERE id=?", (cid,))
+
+    def add_category(self, title_fa: str, emoji: str = "📁", title_en: str = "", slug: str = "") -> int:
+        slug = slug or "c" + str(int(time.time()))[-6:]
+        return self.x("INSERT INTO categories(slug,emoji,title_fa,title_en) VALUES(?,?,?,?)",
+                      (slug, emoji, title_fa, title_en))
+
+    def products(self, category_id: int | None = None, active_only: bool = True) -> list[sqlite3.Row]:
+        sql = "SELECT * FROM products WHERE 1=1"
+        params: list[Any] = []
+        if active_only:
+            sql += " AND active=1"
+        if category_id:
+            sql += " AND category_id=?"
+            params.append(category_id)
+        sql += " ORDER BY sort,id"
+        return self.q(sql, params)
+
+    def product(self, pid: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM products WHERE id=?", (pid,))
+
+    def add_product(self, data: dict) -> int:
+        return self.x(
+            """INSERT INTO products(category_id,emoji,title_fa,title_en,desc_fa,desc_en,
+               price_toman,price_stars,stock,delivery_fa,delivery_en,created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (data.get("category_id"), data.get("emoji", "🛍"), data.get("title_fa"), data.get("title_en", ""),
+             data.get("desc_fa", ""), data.get("desc_en", ""), int(data.get("price_toman") or 0),
+             int(data.get("price_stars") or 0), int(data.get("stock") or 0),
+             data.get("delivery_fa", ""), data.get("delivery_en", ""), now()),
+        )
+
+    def update_product(self, pid: int, **fields: Any) -> None:
+        if not fields:
+            return
+        keys = ", ".join(f"{k}=?" for k in fields)
+        self.x(f"UPDATE products SET {keys} WHERE id=?", list(fields.values()) + [pid])
+
+    def dec_stock(self, pid: int, qty: int) -> None:
+        self.x("UPDATE products SET stock=MAX(0, stock-?) WHERE id=?", (qty, pid))
+
+    # ------------------------------------------------------------------ orders
+    def new_code(self) -> str:
+        alphabet = string.ascii_uppercase + string.digits
+        return "DX-" + "".join(random.choice(alphabet) for _ in range(6))
+
+    def create_order(self, **data: Any) -> int:
+        return self.x(
+            """INSERT INTO orders(code,user_id,product_id,title,qty,amount,stars,coupon,discount,total,
+               method,status,note,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (data["code"], data["user_id"], data["product_id"], data["title"], data["qty"], data["amount"],
+             data["stars"], data.get("coupon"), data.get("discount", 0), data["total"], data["method"],
+             data.get("status", "pending"), data.get("note", ""), now(), now()),
+        )
+
+    def order(self, oid: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM orders WHERE id=?", (oid,))
+
+    def order_by_code(self, code: str) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM orders WHERE code=?", (code.upper(),))
+
+    def orders(self, status: str | None = None, user_id: int | None = None, limit: int = 20) -> list[sqlite3.Row]:
+        sql = "SELECT * FROM orders WHERE 1=1"
+        params: list[Any] = []
+        if status:
+            sql += " AND status=?"
+            params.append(status)
+        if user_id:
+            sql += " AND user_id=?"
+            params.append(user_id)
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        return self.q(sql, params)
+
+    def set_order_status(self, oid: int, status: str, admin_id: int | None = None) -> sqlite3.Row | None:
+        self.x("UPDATE orders SET status=?, admin_id=?, updated_at=? WHERE id=?", (status, admin_id, now(), oid))
+        row = self.order(oid)
+        if row and status == "approved":
+            self.x("UPDATE users SET spend=spend+?, orders_count=orders_count+1 WHERE user_id=?",
+                   (row["total"], row["user_id"]))
+            if row["product_id"]:
+                self.dec_stock(row["product_id"], row["qty"])
+        return row
+
+    def set_payment_ref(self, oid: int, ref: str, receipt: str = "") -> None:
+        self.x("UPDATE orders SET payment_ref=?, receipt=?, updated_at=? WHERE id=?", (ref, receipt, now(), oid))
+
+    def stats(self) -> dict[str, Any]:
+        g = lambda sql: (self.one(sql) or {"c": 0})[0] if False else (self.one(sql)[0] if self.one(sql) else 0)
+        approved = self.q("SELECT COUNT(*) c, COALESCE(SUM(total),0) s FROM orders WHERE status='approved'")
+        today = self.q("SELECT COUNT(*) c, COALESCE(SUM(total),0) s FROM orders WHERE status='approved' AND substr(updated_at,1,10)=substr(?,1,10)", (now(),))
+        return {
+            "users": self.one("SELECT COUNT(*) c FROM users")["c"],
+            "orders_all": self.one("SELECT COUNT(*) c FROM orders")["c"],
+            "pending": self.one("SELECT COUNT(*) c FROM orders WHERE status='pending'")["c"],
+            "approved": approved[0]["c"],
+            "revenue": approved[0]["s"],
+            "today_orders": today[0]["c"],
+            "today_revenue": today[0]["s"],
+            "products": self.one("SELECT COUNT(*) c FROM products WHERE active=1")["c"],
+            "categories": self.one("SELECT COUNT(*) c FROM categories WHERE active=1")["c"],
+        }
+
+    # ------------------------------------------------------------------ coupons
+    def coupons(self) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM coupons ORDER BY used DESC")
+
+    def coupon(self, code: str) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM coupons WHERE code=?", (code.upper(),))
+
+    def add_coupon(self, code: str, percent: int, max_uses: int = 0) -> None:
+        self.x("INSERT OR REPLACE INTO coupons(code,percent,max_uses,active) VALUES(?,?,?,1)",
+               (code.upper(), percent, max_uses))
+
+    def use_coupon(self, code: str) -> None:
+        self.x("UPDATE coupons SET used=used+1 WHERE code=?", (code.upper(),))
+
+    # ----------------------------------------------------------------- tickets
+    def open_ticket(self, uid: int, body: str) -> int:
+        tid = self.x("INSERT INTO tickets(user_id,created_at) VALUES(?,?)", (uid, now()))
+        self.x("INSERT INTO ticket_messages(ticket_id,body,created_at) VALUES(?,?,?)", (tid, body, now()))
+        return tid
+
+    def ticket(self, tid: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM tickets WHERE id=?", (tid,))
+
+    def ticket_reply(self, tid: int, body: str, admin_id: int | None = None) -> None:
+        self.x("INSERT INTO ticket_messages(ticket_id,admin_id,body,created_at) VALUES(?,?,?,?)",
+               (tid, admin_id, body, now()))
+        self.x("UPDATE tickets SET status='answered' WHERE id=?", (tid,))
+
+    def open_tickets(self, limit: int = 10) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM tickets WHERE status!='closed' ORDER BY id DESC LIMIT ?", (limit,))
+
+    # -------------------------------------------------------------------- logs
+    def log(self, uid: int | None, action: str, meta: str = "") -> None:
+        self.x("INSERT INTO logs(user_id,action,meta,created_at) VALUES(?,?,?,?)", (uid, action, meta, now()))
+
+    def recent_logs(self, limit: int = 20) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM logs ORDER BY id DESC LIMIT ?", (limit,))
+
+    def add_broadcast(self, admin_id: int, body: str) -> int:
+        return self.x("INSERT INTO broadcasts(admin_id,body,created_at) VALUES(?,?,?)", (admin_id, body, now()))
+
+    def finish_broadcast(self, bid: int, sent: int, failed: int) -> None:
+        self.x("UPDATE broadcasts SET sent=?, failed=? WHERE id=?", (sent, failed, bid))
+
+    def export_orders_csv(self) -> str:
+        rows = self.q("SELECT * FROM orders ORDER BY id DESC")
+        head = "code,user_id,title,qty,total,method,status,created_at"
+        lines = [head]
+        for r in rows:
+            lines.append(",".join(str(r[k]).replace(",", " ") for k in
+                                  ("code", "user_id", "title", "qty", "total", "method", "status", "created_at")))
+        return "\n".join(lines)

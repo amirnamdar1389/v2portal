@@ -35,10 +35,11 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
+const BOT_PORT = Number(process.env.BOT_PORT || 3010);
 const HOST = process.env.HOST || '::';
 const ROOT = path.resolve(__dirname);
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -329,7 +330,8 @@ async function handleApi(req, res, pathname) {
       pid: process.pid,
       node: process.version,
       memoryMb: Math.round(mem.rss / 1048576),
-      ipv6: true
+      ipv6: true,
+      bot: { panel: '/bot', service: process.env.SERVICE_NAME || 'digitalxsh-bot' }
     }, req);
   }
 
@@ -410,6 +412,11 @@ const server = http.createServer(async (req, res) => {
     // ---- API ----
     if (pathname.startsWith('/api/') || pathname === '/healthz') {
       return await handleApi(req, res, pathname);
+    }
+
+    // ---- Telegram bot panel: proxy to the Python service (127.0.0.1:BOT_PORT) ----
+    if (pathname === '/bot' || pathname.startsWith('/bot/')) {
+      return proxyBot(req, res);
     }
 
     // ---- dynamic sitemap ----
@@ -1087,4 +1094,58 @@ function sendHtml(res, status, html) {
     'Cache-Control': 'no-store'
   });
   res.end(buf);
+}
+
+/* ==================================================================== */
+/*  v1.3.0 — Telegram bot panel proxy (/bot → python 127.0.0.1:3010)    */
+/* ==================================================================== */
+
+function botOfflinePage() {
+  return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>پنل ربات · DigitalXSh</title>
+<style>
+ body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;color:#eaf1ff;
+  background:radial-gradient(60% 45% at 80% -10%,rgba(91,139,255,.28),transparent 70%),#05060c;
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+ .card{max-width:540px;padding:32px 28px;border-radius:24px;border:1px solid rgba(255,255,255,.1);
+  background:linear-gradient(165deg,rgba(255,255,255,.07),rgba(255,255,255,.02));backdrop-filter:blur(18px)}
+ h1{font-size:1.2rem;margin:0 0 10px}
+ p{color:#9fb0cc;font-size:.85rem;line-height:2;margin:0 0 10px}
+ code{background:rgba(255,255,255,.08);padding:2px 7px;border-radius:7px;font-size:.8rem;direction:ltr;display:inline-block}
+ ol{color:#b9c6e0;font-size:.82rem;line-height:2.1;padding-inline-start:18px}
+ a.btn{display:inline-block;margin-top:8px;padding:11px 20px;border-radius:13px;font-weight:800;text-decoration:none;
+  background:linear-gradient(120deg,#4dd3ff,#5b8bff);color:#04121f}
+</style>
+<div class="card">
+  <h1>🤖 سرویس ربات در حال اجرا نیست</h1>
+  <p>پنل وب ربات (پورت <code>${BOT_PORT}</code>) پاسخ نمی‌دهد. یک بار نصب/آپدیت را اجرا کنید:</p>
+  <ol>
+    <li><code>systemctl status digitalxsh-bot</code></li>
+    <li><code>systemctl restart digitalxsh-bot</code></li>
+    <li><code>journalctl -u digitalxsh-bot -n 40</code></li>
+  </ol>
+  <p>اگر سرویس نصب نیست: <code>bash /opt/digitalxsh/install.sh --yes</code></p>
+  <a class="btn" href="/">بازگشت به سایت</a>
+</div></html>`;
+}
+
+function proxyBot(req, res) {
+  const headers = Object.assign({}, req.headers, { host: '127.0.0.1:' + BOT_PORT });
+  delete headers['accept-encoding'];
+  const upstream = http.request(
+    { host: '127.0.0.1', port: BOT_PORT, path: req.url, method: req.method, headers, timeout: 30000 },
+    (up) => {
+      res.writeHead(up.statusCode || 502, up.headers);
+      up.pipe(res);
+    }
+  );
+  upstream.on('timeout', () => upstream.destroy(new Error('bot panel timeout')));
+  upstream.on('error', () => {
+    if (res.headersSent) return res.end();
+    const body = Buffer.from(botOfflinePage());
+    res.writeHead(502, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  });
+  req.pipe(upstream);
 }
