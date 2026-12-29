@@ -18,6 +18,7 @@ Environment=NODE_ENV=production
 Environment=PORT=3000
 Environment=HOST=::
 Environment=TRUST_PROXY=true
+EnvironmentFile=-/etc/digitalxsh.env
 ExecStart=/usr/bin/node /opt/digitalxsh/server.js
 
 # همیشه روشن بماند → هیچ‌وقت خطای 521 کلادفلر

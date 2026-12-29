@@ -1,20 +1,26 @@
-/* DigitalXSh service worker — offline shell + smart caching */
-const VERSION = 'dxs-v1.0.0';
+/* DigitalXSh service worker — offline shell + smart caching (v1.1.0) */
+const VERSION = 'dxs-v1.1.0';
 const SHELL = [
   '/',
   '/index.html',
-  '/assets/css/main.css?v=1.0.0',
-  '/assets/js/config.js?v=1.0.0',
-  '/assets/js/i18n.js?v=1.0.0',
-  '/assets/js/app.js?v=1.0.0',
+  '/offline.html',
+  '/assets/css/main.css?v=1.1.0',
+  '/assets/js/config.js?v=1.1.0',
+  '/assets/js/i18n.js?v=1.1.0',
+  '/assets/js/i18n-extra.js?v=1.1.0',
+  '/assets/js/app.js?v=1.1.0',
+  '/assets/data/seo.json',
   '/assets/img/favicon.svg',
   '/assets/img/icon-192.png',
+  '/assets/img/qr-bot.svg',
   '/manifest.webmanifest'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())
+    caches.open(VERSION)
+      .then((cache) => cache.addAll(SHELL).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -32,18 +38,22 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin') || url.pathname === '/healthz') return;
 
-  // HTML: network first, fall back to cache (offline)
+  // HTML: network first, fall back to cache, then to the offline page
   if (request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
+          }
           return res;
         })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match('/index.html')))
+        .catch(() =>
+          caches.match(request).then((hit) => hit || caches.match('/index.html').then((shell) => shell || caches.match('/offline.html')))
+        )
     );
     return;
   }
@@ -52,13 +62,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(request).then((hit) => {
       if (hit) return hit;
-      return fetch(request).then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => hit);
+      return fetch(request)
+        .then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('/offline.html'));
     })
   );
 });
