@@ -99,6 +99,7 @@ systemctl restart "$SERVICE_NAME"
 sleep 1.5
 if systemctl is-active --quiet "$SERVICE_NAME"; then
   ok "به‌روزرسانی کامل شد — سرویس در حال اجراست"
+  ok "برای عیب‌یابی 521: bash ${APP_DIR}/doctor.sh --domain <دامنه> --yes"
   ok "پنل لیدها: https://<دامنه>/admin?token=$(sed -n 's/^ADMIN_TOKEN=//p' /etc/digitalxsh.env | head -1)"
   curl -fsS --max-time 3 "http://127.0.0.1:$(systemctl show -p Environment --value "$SERVICE_NAME" | tr ' ' '\n' | sed -n 's/^PORT=//p' | head -1)/healthz" >/dev/null 2>&1 \
     && ok "تست سلامت موفق" || warn "تست سلامت پاسخ نداد — journalctl -u $SERVICE_NAME -n 40"

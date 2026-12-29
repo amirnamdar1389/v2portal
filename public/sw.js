@@ -1,14 +1,18 @@
 /* DigitalXSh service worker — offline shell + smart caching (v1.1.0) */
-const VERSION = 'dxs-v1.1.0';
+const VERSION = 'dxs-v1.2.0';
 const SHELL = [
   '/',
   '/index.html',
   '/offline.html',
-  '/assets/css/main.css?v=1.1.0',
-  '/assets/js/config.js?v=1.1.0',
-  '/assets/js/i18n.js?v=1.1.0',
-  '/assets/js/i18n-extra.js?v=1.1.0',
-  '/assets/js/app.js?v=1.1.0',
+  '/assets/css/main.css?v=1.2.0',
+  '/assets/js/config.js?v=1.2.0',
+  '/assets/js/i18n.js?v=1.2.0',
+  '/assets/js/i18n-extra.js?v=1.2.0',
+  '/assets/js/i18n-langs.js?v=1.2.0',
+  '/assets/js/i18n-v12.js?v=1.2.0',
+  '/assets/data/pages.json',
+  '/assets/css/pages.css?v=1.2.0',
+  '/assets/js/app.js?v=1.2.0',
   '/assets/data/seo.json',
   '/assets/img/favicon.svg',
   '/assets/img/icon-192.png',

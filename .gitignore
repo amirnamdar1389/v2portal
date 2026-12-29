@@ -27,3 +27,6 @@ Thumbs.db
 # temp
 tmp/
 *.tmp
+
+# npm lockfiles (zero-dependency project)
+package-lock.json

@@ -1,6 +1,6 @@
 {
   "name": "digitalxsh",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "DigitalXSh — Telegram Premium / Stars / Gram storefront. Zero-dependency Node.js server.",
   "main": "server.js",
@@ -20,5 +20,8 @@
     "digitalxsh",
     "storefront"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "jsdom": "^25.0.1"
+  }
 }

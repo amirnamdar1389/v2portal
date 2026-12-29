@@ -18,6 +18,8 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
   };
 
+  const LANGS = ['fa', 'en', 'ar', 'ko', 'zh'];
+
   const state = {
     lang: 'fa',
     theme: 'dark',
@@ -51,7 +53,7 @@
       const value = usd >= 100 ? Math.round(usd).toString() : usd.toFixed(2);
       return '$' + (state.lang === 'fa' ? toFa(value) : value);
     }
-    const unit = state.lang === 'fa' ? 'تومان' : (state.lang === 'ar' ? 'تومان' : 'Toman');
+    const unit = state.lang === 'fa' || state.lang === 'ar' ? 'تومان' : 'Toman';
     return fmtNum(toman) + ' ' + unit;
   }
 
@@ -158,7 +160,7 @@
   /* ---------------------------------------------------------------- */
   /*  meta / SEO                                                       */
   /* ---------------------------------------------------------------- */
-  const OG_LOCALE = { fa: 'fa_IR', en: 'en_US', ar: 'ar_SA' };
+  const OG_LOCALE = { fa: 'fa_IR', en: 'en_US', ar: 'ar_SA', ko: 'ko_KR', zh: 'zh_CN' };
   let seoCache = null;
 
   function loadSeo() {
@@ -1018,7 +1020,7 @@
 
     $$('[data-lang-btn]').forEach((b) => b.classList.toggle('is-active', b.dataset.langBtn === lang));
     $$('.lang').forEach((group) => {
-      group.style.setProperty('--lang-index', String(['fa', 'en', 'ar'].indexOf(lang)));
+      group.style.setProperty('--lang-index', String(LANGS.indexOf(lang)));
     });
 
     applyMeta();
@@ -1034,11 +1036,13 @@
     renderFaq();
     goStep(state.step, true);
     updateTotalsUI();
+    syncPageLinks();
     if (window.__resetCounters) window.__resetCounters();
 
     if (!opts || opts.pushUrl !== false) {
       const service = document.body.dataset.servicePage || '';
-      const path = '/' + lang + (service ? '/' + service : '');
+      const page = LANGS.indexOf(lang) > -1 && lang !== 'fa' && !service ? '/' + lang : '/' + lang + (service ? '/' + service : '');
+      const path = page;
       try { history.replaceState({ lang }, '', path); } catch (_) {}
     }
   }
@@ -1077,27 +1081,50 @@
   }
 
   function bindDrawer() {
-    const burger = $('#burger');
-    const menu = $('#mobileMenu');
-    const scrim = $('#drawerScrim');
-    if (!burger || !menu) return;
+    /* mega menu (replaces the old mobile drawer) */
+    const panel = $('#megaMenu');
+    const triggers = ['#burger', '#megaBtn'].map((sel) => $(sel)).filter(Boolean);
+    if (!panel || !triggers.length) return;
+
+    let lastFocus = null;
     const close = () => {
-      menu.hidden = true;
-      if (scrim) scrim.hidden = true;
-      burger.setAttribute('aria-expanded', 'false');
+      if (panel.hidden) return;
+      panel.classList.remove('is-open');
+      panel.hidden = true;
+      triggers.forEach((t) => t.setAttribute('aria-expanded', 'false'));
       document.body.classList.remove('is-locked');
+      if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
     };
     const open = () => {
-      menu.hidden = false;
-      if (scrim) scrim.hidden = false;
-      burger.setAttribute('aria-expanded', 'true');
+      lastFocus = document.activeElement;
+      panel.hidden = false;
+      requestAnimationFrame(() => panel.classList.add('is-open'));
+      triggers.forEach((t) => t.setAttribute('aria-expanded', 'true'));
       document.body.classList.add('is-locked');
+      const first = $('[data-close-mega]', panel);
+      if (first && typeof first.focus === 'function') first.focus();
     };
-    burger.addEventListener('click', () => (menu.hidden ? open() : close()));
-    if (scrim) scrim.addEventListener('click', close);
-    $$('a', menu).forEach((a) => a.addEventListener('click', close));
-    window.addEventListener('resize', () => { if (window.innerWidth > 940) close(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    const toggle = () => (panel.hidden ? open() : close());
+
+    triggers.forEach((t) => t.addEventListener('click', toggle));
+    $$('[data-close-mega]').forEach((el) => el.addEventListener('click', close));
+    panel.addEventListener('click', (e) => {
+      if (e.target === panel) close();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') close();
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 1280 && !panel.hidden && !$('.mega', panel)) close();
+    });
+  }
+
+  /** page links (/fa/about → /ko/about …) follow the active language */
+  function syncPageLinks() {
+    $$('[data-page]').forEach((a) => {
+      const slug = a.dataset.page;
+      a.setAttribute('href', '/' + state.lang + '/' + slug);
+    });
   }
 
   let toastTimer = null;
@@ -1248,7 +1275,7 @@
   /*  boot                                                             */
   /* ---------------------------------------------------------------- */
   function init() {
-    state.lang = /^(fa|en|ar)$/.test(root.dataset.lang || '') ? root.dataset.lang : (document.body.dataset.lang || 'fa');
+    state.lang = LANGS.indexOf(root.dataset.lang || '') > -1 ? root.dataset.lang : (LANGS.indexOf(document.body.dataset.lang || '') > -1 ? document.body.dataset.lang : 'fa');
     state.theme = root.dataset.theme === 'light' ? 'light' : 'dark';
 
     const savedCurrency = store.get('dxs-currency');
