@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -46,8 +47,9 @@ class BotApp:
     def apply_emoji(self) -> None:
         """(Re)load the emoji set from settings; safe to call at runtime."""
         enabled = self.db.setting("emoji_premium", "1") == "1"
+        strip = self.db.setting("emoji_strip_plain", "1") == "1"
         overrides = emoji_lib.parse_overrides(self.db.setting("emoji_overrides", "{}"))
-        self.emoji = emoji_lib.configure(enabled, overrides)
+        self.emoji = emoji_lib.configure(enabled, overrides, strip)
         if getattr(self, "api", None) is not None:
             self.api.emoji = self.emoji
 
@@ -269,6 +271,13 @@ class BotApp:
         if self.throttled(uid):
             return
 
+        # v1.5.0 — maintenance mode keeps admins working and tells users clearly
+        if self.db.setting("maintenance", "0") == "1" and not self.db.is_admin(uid):
+            note = self.db.setting("maintenance_text") or "چند دقیقه بعد دوباره سر بزنید 🙏"
+            return self.api.send_message(
+                uid, ui.T(lang, "maintenance_user", text=esc(note)),
+                ui.kb([ui.btn(ui.T(lang, "menu_support"), "support")]))
+
         if text.startswith("/start"):
             if row["blocked"]:
                 return self.api.send_message(uid, ui.T(lang, "banned"))
@@ -305,6 +314,28 @@ class BotApp:
             return self.show_top(uid, lang)
         if text.startswith("/emoji"):
             return self.emoji_admin_cmd(uid, lang, text)
+        if text == "/me":
+            return self.show_me(uid, lang)
+        if text == "/fav":
+            return self.show_favorites(uid, lang)
+        if text == "/website":
+            return self.issue_web_code(uid, lang)
+        if text.startswith("/search"):
+            term = text[7:].strip()
+            if term:
+                return self.search(uid, lang, term)
+            self.db.set_state(uid, "search", {})
+            return self.api.send_message(uid, ui.T(lang, "search_prompt"), ui.kb(ui.back_row(lang)))
+        if text.startswith("/send"):
+            return self.admin_send_cmd(uid, lang, text)
+        if text == "/backup":
+            return self.admin_backup(uid, lang)
+        if text == "/maintenance":
+            if not self.db.is_admin(uid):
+                return
+            new = "0" if self.db.setting("maintenance", "0") == "1" else "1"
+            self.db.set_setting("maintenance", new)
+            return self.api.send_message(uid, ui.T(lang, "maintenance_on" if new == "1" else "maintenance_off"))
         if self.db.is_admin(uid):
             ids = emoji_lib.extract_custom_emoji(msg)
             if ids and self.capture_emoji(uid, lang, ids[0]):
@@ -315,6 +346,8 @@ class BotApp:
         payload = self.db.payload(row)
         if msg.get("photo") and state == "pay:receipt":
             return self.save_receipt(uid, lang, msg, payload)
+        if msg.get("photo") and state == "topup:receipt":
+            return self.save_topup_receipt(uid, lang, msg, payload)
 
         if state:
             handled = self.handle_state(uid, lang, state, payload, text, msg)
@@ -341,6 +374,12 @@ class BotApp:
             return True
         if state == "track":
             return self.track_answer(uid, lang, text)
+        if state == "gift":
+            return self.gift_answer(uid, lang, text, payload)
+        if state == "search":
+            return self.search_answer(uid, lang, text)
+        if state == "wallet":
+            return self.wallet_answer(uid, lang, text)
         if state == "alert":
             if not self.alert_answer(uid, lang, text):
                 self.api.send_message(uid, ui.T(lang, "alert_title", hint=self.alerts_hint(uid, lang)),
@@ -495,9 +534,49 @@ class BotApp:
             rows.append([ui.btn(ui.T(lang, "pay_wallet") + f" ({self.money(user['wallet'], lang)})", f"po:{order['id']}:wallet")])
         rows.append([ui.btn(ui.T(lang, "coupon_btn"), f"cpn:{order['id']}")])
         rows.append(ui.back_row(lang, "shop"))
-        self.api.send_message(uid, ui.T(lang, "choose_payment", total=esc(self.money(order["total"], lang))), ui.kb(*rows))
+        text = ui.T(lang, "choose_payment", total=esc(self.money(order["total"], lang)))
+        if order["discount"]:
+            text += "\n" + ui.T(lang, "loyalty_applied", percent=round(order["discount"] * 100 / max(order["amount"], 1)),
+                                 amount=esc(self.money(order["discount"], lang)))
+        if order["gift"]:
+            text += "\n" + ui.T(lang, "gift_line", recipient=esc(order["recipient"] or "—"))
+        self.api.send_message(uid, text, ui.kb(*rows))
 
-    def create_order(self, uid: int, lang: str, pid: int, qty: int) -> None:
+    def start_gift_choice(self, uid: int, lang: str, pid: int, qty: int) -> None:
+        """v1.5.0 — «برای خودم / برای دوستم» step before the payment screen."""
+        p = self.db.product(pid)
+        if not p:
+            return self.show_categories(uid, lang)
+        if self.db.setting("gift_enabled", "1") != "1":
+            return self.create_order(uid, lang, pid, qty)
+        title = p["title_fa"] if lang == "fa" else (p["title_en"] or p["title_fa"])
+        unit, _live = self.resolve_price(p)
+        total = unit * qty
+        text = ui.T(lang, "gift_choice", title=esc(title), qty=qty,
+                    total=esc(self.money(total, lang) if total else ui.T(lang, "price_negotiable")))
+        rows = [
+            [ui.btn(ui.T(lang, "gift_self"), f"gf:self:{pid}:{qty}", style="primary")],
+            [ui.btn(ui.T(lang, "gift_friend"), f"gf:friend:{pid}:{qty}", style="success")],
+            [ui.btn(ui.T(lang, "menu_back"), f"p:{pid}")],
+        ]
+        self.api.send_message(uid, text, ui.kb(*rows))
+
+    def loyalty_percent(self, uid: int) -> int:
+        """Bronze/Silver/Gold perk: automatic discount from lifetime spend."""
+        if self.db.setting("loyalty_enabled", "1") != "1":
+            return 0
+        row = self.db.user(uid)
+        spend = int(row["spend"] or 0) if row else 0
+        if spend >= 20_000_000:
+            return 7
+        if spend >= 5_000_000:
+            return 4
+        if spend >= 1_000_000:
+            return 2
+        return 0
+
+    def create_order(self, uid: int, lang: str, pid: int, qty: int,
+                     gift: int = 0, recipient: str = "") -> None:
         p = self.db.product(pid)
         if not p or p["stock"] <= 0:
             return self.api.send_message(uid, ui.T(lang, "cat_empty"), ui.kb(ui.back_row(lang, "shop")))
@@ -505,12 +584,23 @@ class BotApp:
         unit, _live = self.resolve_price(p)
         amount = unit * qty
         stars = (p["price_stars"] or 0) * qty
+        user = self.db.user(uid)
+        loyalty = self.loyalty_percent(uid)
+        discount = int(amount * loyalty / 100) if loyalty else 0
+        note = f"loyalty {loyalty}%" if loyalty else ""
         oid = self.db.create_order(
             code=self.db.new_code(), user_id=uid, product_id=pid, title=title, qty=qty,
-            amount=amount, stars=stars, total=amount, method="pending", status="pending",
-            note="", coupon=None, discount=0,
+            amount=amount, stars=stars, total=amount - discount, method="pending", status="pending",
+            note=note, coupon=None, discount=discount, gift=gift, recipient=recipient,
+            buyer_username=(user["username"] if user else "") or "", source="bot",
         )
         order = self.db.order(oid)
+        self.report_order(order, "new")
+        if gift:
+            self.api.send_message(
+                uid, ui.T(lang, "gift_saved", recipient=esc(recipient)),
+                ui.kb([ui.btn(ui.T(lang, "menu_home"), "m")]),
+            )
         self.ask_payment(uid, lang, order)
 
     def pay(self, uid: int, lang: str, oid: int, method: str) -> None:
@@ -592,23 +682,39 @@ class BotApp:
         if not rows:
             return self.api.send_message(uid, ui.T(lang, "orders_empty"), ui.kb(ui.back_row(lang)))
         lines = [ui.T(lang, "orders_title")]
+        buttons = []
         for o in rows:
             st = {"pending": "status_pending", "review": "status_pending", "approved": "status_approved",
                   "rejected": "status_rejected"}.get(o["status"], "status_pending")
-            lines.append(f"\n<code>{o['code']}</code> · {esc(o['title'])} × {o['qty']}\n"
-                         f"💸 {esc(self.money(o['total'], lang))} — {ui.T(lang, st)}")
-        self.api.send_message(uid, "\n".join(lines), ui.kb(ui.back_row(lang)))
+            line = (f"\n<code>{o['code']}</code> · {esc(o['title'])} × {o['qty']}\n"
+                    f"💸 {esc(self.money(o['total'], lang))} — {ui.T(lang, st)}")
+            if o["gift"]:
+                line += f"\n🎁 {esc(o['recipient'] or '—')}"
+            events = self.db.events(o["id"])
+            if len(events) > 1:
+                line += "\n" + ui.T(lang, "timeline_title") + " " + " → ".join(
+                    esc(ui.status_label(e["status"], lang)) for e in events[-4:])
+            lines.append(line)
+            buttons.append([ui.btn(ui.T(lang, "reorder_btn") + f" {o['code']}", f"reorder:{o['id']}")])
+        buttons.append(ui.back_row(lang))
+        self.api.send_message(uid, "\n".join(lines), ui.kb(*buttons))
 
     def show_profile(self, uid: int, lang: str) -> None:
         u = self.db.user(uid)
         if not u:
             return self.show_home(uid, lang)
         ref = f"https://t.me/{self.bot_username}?start=ref_{uid}" if self.bot_username else "—"
+        rows = [
+            [ui.btn(ui.T(lang, "wallet_topup"), "topup", style="primary"),
+             ui.btn(ui.T(lang, "me_website_btn"), "web:code")],
+            [ui.btn(ui.T(lang, "loyalty_title").split("</b>")[0].replace("<b>", ""), "loyalty")],
+            ui.back_row(lang),
+        ]
         self.api.send_message(
             uid,
             ui.T(lang, "profile", uid=uid, name=esc(u["first_name"] or "—"), orders=u["orders_count"],
                  spend=esc(self.money(u["spend"], lang)), wallet=esc(self.money(u["wallet"], lang)), ref=ref),
-            ui.kb(ui.back_row(lang)),
+            ui.kb(*rows),
         )
 
     def show_invite(self, uid: int, lang: str) -> None:
@@ -794,13 +900,21 @@ class BotApp:
             self.api.send_message(uid, ui.T(lang, "track_missing"), ui.kb(ui.back_row(lang)))
             return True
         self.db.set_state(uid, None)
+        text = ui.T(lang, "track_found", code=esc(order["code"]),
+                    title=esc(order["title"]), total=esc(self.money(order["total"], lang)),
+                    status=esc(ui.status_label(order["status"], lang)),
+                    when=esc(order["created_at"] or "—"))
+        if order["gift"]:
+            text += "\n🎁 " + esc(order["recipient"] or "—")
+        events = self.db.events(order["id"])
+        if events:
+            text += "\n\n" + ui.T(lang, "timeline_title") + "\n" + "\n".join(
+                f"• {esc(ui.status_label(e['status'], lang))} — {esc(str(e['created_at'])[:16])}"
+                for e in events[-5:])
         self.api.send_message(
-            uid,
-            ui.T(lang, "track_found", code=esc(order["code"]),
-                 title=esc(order["title"]), total=esc(self.money(order["total"], lang)),
-                 status=esc(ui.status_label(order["status"], lang)),
-                 when=esc(order["created_at"] or "—")),
-            ui.kb([ui.btn(ui.T(lang, "menu_support"), "support")], ui.back_row(lang)),
+            uid, text,
+            ui.kb([ui.btn(ui.T(lang, "reorder_btn"), f"reorder:{order['id']}")],
+                  [ui.btn(ui.T(lang, "menu_support"), "support")], ui.back_row(lang)),
         )
         return True
 
@@ -973,16 +1087,344 @@ class BotApp:
                 log.warning("alert loop: %s", exc)
             time.sleep(30)
 
+    # ═══════════════════════════════════════════ v1.5.0 user features
+    def tier_of(self, uid: int) -> tuple[str, int]:
+        row = self.db.user(uid)
+        spend = int(row["spend"] or 0) if row else 0
+        if spend >= 20_000_000:
+            return ui.T("fa", "tier_gold"), 7
+        if spend >= 5_000_000:
+            return ui.T("fa", "tier_silver"), 4
+        if spend >= 1_000_000:
+            return ui.T("fa", "tier_bronze"), 2
+        return ui.T("fa", "tier_bronze"), 0
+
+    def gift_answer(self, uid: int, lang: str, text: str, payload: dict) -> bool:
+        raw = (text or "").strip()
+        recipient = ""
+        if raw.startswith("@"):
+            recipient = raw.split()[0]
+            if len(recipient) < 3 or not recipient[1:].replace("_", "").isalnum():
+                recipient = ""
+        elif raw.startswith("https://t.me/"):
+            recipient = "@" + raw.split("t.me/")[1].split("/")[0].split("?")[0]
+        elif raw.isdigit():
+            recipient = raw
+        if not recipient:
+            self.api.send_message(uid, ui.T(lang, "gift_invalid"), ui.kb(ui.back_row(lang, "shop")))
+            return True
+        pid = int(payload.get("pid") or 0)
+        qty = int(payload.get("qty") or 1)
+        self.db.set_state(uid, None)
+        self.create_order(uid, lang, pid, qty, gift=1, recipient=recipient)
+        return True
+
+    def show_me(self, uid: int, lang: str) -> None:
+        u = self.db.user(uid)
+        if not u:
+            return self.show_home(uid, lang)
+        invites = self.db.one("SELECT COUNT(*) c FROM users WHERE referrer=?", (uid,))["c"]
+        tier, pct = self.tier_of(uid)
+        link = f"https://t.me/{self.bot_username}?start=ref_{uid}" if self.bot_username else "—"
+        self.api.send_message(
+            uid,
+            ui.T(lang, "me_card", name=esc(u["first_name"] or "—"), uid=uid,
+                 wallet=esc(self.money(u["wallet"], lang)), tier=esc(tier),
+                 orders=u["orders_count"], invites=invites, link=link),
+            ui.kb([ui.btn(ui.T(lang, "me_website_btn"), "web:code", style="primary")],
+                  [ui.btn(ui.T(lang, "menu_invite"), "invite"), ui.btn(ui.T(lang, "menu_shop"), "shop")],
+                  ui.back_row(lang)),
+        )
+
+    def show_loyalty(self, uid: int, lang: str) -> None:
+        u = self.db.user(uid)
+        tier, pct = self.tier_of(uid)
+        self.api.send_message(
+            uid,
+            ui.T(lang, "loyalty_title", spend=esc(self.money(u["spend"] if u else 0, lang)),
+                 tier=esc(tier), percent=pct),
+            ui.kb([ui.btn(ui.T(lang, "menu_shop"), "shop", style="primary")], ui.back_row(lang)),
+        )
+
+    def show_favorites(self, uid: int, lang: str) -> None:
+        rows = self.db.favorites(uid)
+        if not rows:
+            return self.api.send_message(uid, ui.T(lang, "fav_empty"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_shop"), "shop", style="primary")],
+                                               ui.back_row(lang)))
+        items = []
+        buttons = []
+        for p in rows[:10]:
+            title = p["title_fa"] if lang == "fa" else (p["title_en"] or p["title_fa"])
+            unit, _live = self.resolve_price(p)
+            price = self.money(unit, lang) if unit else ui.T(lang, "price_negotiable")
+            items.append(f"• {esc(title)} — {esc(price)}")
+            buttons.append([ui.btn(f"{p['emoji']} {title}", f"p:{p['id']}")])
+        buttons.append(ui.back_row(lang))
+        self.api.send_message(uid, ui.T(lang, "fav_title", items="\n".join(items)), ui.kb(*buttons))
+
+    def reorder(self, uid: int, lang: str, oid: int) -> None:
+        order = self.db.order(oid)
+        if not order or order["user_id"] != uid:
+            return self.api.send_message(uid, ui.T(lang, "error"), ui.kb(ui.back_row(lang)))
+        p = self.db.product(order["product_id"]) if order["product_id"] else None
+        if not p or p["stock"] <= 0:
+            return self.api.send_message(uid, ui.T(lang, "cat_empty"), ui.kb(ui.back_row(lang, "shop")))
+        self.api.send_message(uid, ui.T(lang, "reorder_done"))
+        self.create_order(uid, lang, p["id"], int(order["qty"] or 1))
+
+    def search(self, uid: int, lang: str, term: str) -> None:
+        rows = self.db.search_products(term)
+        if not rows:
+            return self.api.send_message(uid, ui.T(lang, "search_none"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_search"), "search")],
+                                               ui.back_row(lang)))
+        items, buttons = [], []
+        for p in rows:
+            title = p["title_fa"] if lang == "fa" else (p["title_en"] or p["title_fa"])
+            unit, live = self.resolve_price(p)
+            price = self.money(unit, lang) if unit else ui.T(lang, "price_negotiable")
+            items.append(f"• {esc(title)} — {esc(price)}" + (" ✨" if live else ""))
+            buttons.append([ui.btn(f"{p['emoji']} {title}", f"p:{p['id']}")])
+        buttons.append([ui.btn(ui.T(lang, "menu_search"), "search")])
+        buttons.append(ui.back_row(lang))
+        self.api.send_message(uid, ui.T(lang, "search_results", items="\n".join(items)), ui.kb(*buttons))
+
+    def search_answer(self, uid: int, lang: str, text: str) -> bool:
+        term = (text or "").strip()
+        if len(term) < 2:
+            self.api.send_message(uid, ui.T(lang, "search_prompt"), ui.kb(ui.back_row(lang)))
+            return True
+        self.db.set_state(uid, None)
+        self.search(uid, lang, term)
+        return True
+
+    def wallet_topup(self, uid: int, lang: str, amount: int) -> None:
+        if amount > 0:
+            return self.wallet_instructions(uid, lang, amount)
+        amounts = [a.strip() for a in self.db.setting("quick_amounts", "50000,100000,200000,500000").split(",") if a.strip().isdigit()]
+        rows = []
+        row = []
+        for a in amounts[:6]:
+            row.append(ui.btn(ui.fmt_money(int(a), lang), f"pto:{a}"))
+            if len(row) == 2:
+                rows.append(row)
+                row = []
+        if row:
+            rows.append(row)
+        self.db.set_state(uid, "wallet", {})
+        rows.append(ui.back_row(lang))
+        self.api.send_message(uid, ui.T(lang, "wallet_topup"), ui.kb(*rows))
+
+    def wallet_answer(self, uid: int, lang: str, text: str) -> bool:
+        digits = re.sub(r"[^\d]", "", text or "")
+        minimum = int(self.db.setting("min_topup", "50000") or 50000)
+        if not digits or int(digits) < minimum:
+            self.api.send_message(uid, ui.T(lang, "wallet_bad"),
+                                  ui.kb([ui.btn(ui.T(lang, "topup"), "topup")], ui.back_row(lang)))
+            return True
+        self.db.set_state(uid, None)
+        self.wallet_instructions(uid, lang, int(digits))
+        return True
+
+    def wallet_instructions(self, uid: int, lang: str, amount: int) -> None:
+        self.db.set_state(uid, "topup:receipt", {"amount": amount})
+        text = ui.T(lang, "wallet_sent", amount=esc(self.money(amount, lang)))
+        text += "\n\n<code>" + esc(self.db.setting("card_number") or "—") + "</code>\n" + \
+                esc(self.db.setting("card_holder") or "")
+        self.api.send_message(uid, text, ui.kb(ui.back_row(lang)))
+
+    def save_topup_receipt(self, uid: int, lang: str, msg: dict, payload: dict) -> None:
+        photo = msg["photo"][-1]["file_id"]
+        amount = int(payload.get("amount") or 0)
+        self.db.set_state(uid, None)
+        self.db.log(uid, "topup_request", str(amount))
+        for admin in self.db.admins():
+            try:
+                self.api.call("sendPhoto", chat_id=admin, photo=photo,
+                              caption=f"💳 درخواست شارژ کیف پول\n👤 {self.buyer_line({'user_id': uid, 'buyer_username': ''})}\n"
+                                      f"💰 {esc(self.money(amount, 'fa'))}",
+                              parse_mode="HTML")
+            except TelegramError:
+                pass
+        self.api.send_message(uid, ui.T(lang, "order_created", code="TOPUP", title="شارژ کیف پول", qty=1,
+                                        total=self.money(amount, lang)), ui.kb(ui.back_row(lang)))
+
+    def show_faq(self, uid: int, lang: str) -> None:
+        rows = [
+            [ui.btn(ui.T(lang, "faq_q1"), "faq:q1"), ui.btn(ui.T(lang, "faq_q2"), "faq:q2")],
+            [ui.btn(ui.T(lang, "faq_q3"), "faq:q3"), ui.btn(ui.T(lang, "faq_q4"), "faq:q4")],
+            [ui.btn("💬 " + ui.T(lang, "menu_support"), "ticket:new", style="primary")],
+            ui.back_row(lang),
+        ]
+        self.api.send_message(uid, ui.T(lang, "faq_title"), ui.kb(*rows))
+
+    def issue_web_code(self, uid: int, lang: str) -> None:
+        ttl = int(self.db.setting("web_login_ttl", "600") or 600)
+        code = self.db.issue_web_code(uid, ttl)
+        url = (self.db.setting("site_url") or self.cfg.get("site_url") or "https://digitalxsh.ir").rstrip("/")
+        minutes = max(1, ttl // 60)
+        self.api.send_message(
+            uid, ui.T(lang, "web_login", code=code, minutes=minutes),
+            ui.kb([ui.url_btn(ui.T(lang, "menu_site"), f"{url}/login", style="primary")],
+                  ui.back_row(lang)))
+
+    # ═══════════════════════════════════════════ v1.5.0 admin tools
+    def admin_send_cmd(self, uid: int, lang: str, text: str) -> None:
+        if not self.db.is_admin(uid):
+            return
+        arg = text[len("/send"):].strip()
+        if not arg:
+            return self.api.send_message(
+                uid, ui.T(lang, "adm_send_text"),
+                ui.kb([ui.btn(ui.T(lang, "adm_send_one"), "adm:send:one", style="primary"),
+                       ui.btn(ui.T(lang, "adm_send_all"), "adm:send:all")]))
+        target, _, body = arg.partition(" ")
+        if not body:
+            return self.api.send_message(uid, ui.T(lang, "adm_send_text"))
+        if target.lower() in ("all", "*"):
+            return self.broadcast(uid, lang, body)
+        row = self.db.find_user(target)
+        if not row:
+            return self.api.send_message(uid, ui.T(lang, "adm_send_nouser"))
+        self.send_single(uid, lang, int(row["user_id"]), body)
+
+    def send_single(self, uid: int, lang: str, target: int, body: str) -> None:
+        try:
+            self.api.send_message(target, body)
+            self.api.send_message(uid, ui.T(lang, "adm_send_done", n=1, failed=0))
+        except TelegramError as exc:
+            self.api.send_message(uid, ui.T(lang, "adm_send_done", n=0, failed=1))
+            log.warning("single send failed: %s", exc)
+
+    def broadcast(self, uid: int, lang: str, body: str) -> None:
+        sent = failed = 0
+        for target in self.db.all_user_ids():
+            try:
+                self.api.send_message(target, body)
+                sent += 1
+                time.sleep(0.05)
+            except TelegramError:
+                failed += 1
+        self.db.add_broadcast(uid, body)
+        self.api.send_message(uid, ui.T(lang, "adm_send_done", n=sent, failed=failed),
+                              ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
+    def admin_backup(self, uid: int, lang: str) -> None:
+        if not self.db.is_admin(uid):
+            return
+        path = getattr(self.db, "path", None) or ""
+        ok_sent = False
+        try:
+            if path and os.path.exists(path):
+                with open(path, "rb") as fh:
+                    raw = fh.read()
+                self.api.call("sendDocument", files={"document": (os.path.basename(path), raw)},
+                              chat_id=uid, caption=f"💾 DigitalXSh backup · {time.strftime('%Y-%m-%d %H:%M')}")
+                ok_sent = True
+        except (TelegramError, OSError) as exc:
+            log.warning("backup failed: %s", exc)
+        self.api.send_message(uid, ui.T(lang, "adm_backup_sent" if ok_sent else "adm_backup_fail"))
+
+    def admin_user_card(self, uid: int, lang: str, target: int) -> None:
+        u = self.db.user(target)
+        if not u:
+            return self.api.send_message(uid, ui.T(lang, "adm_send_nouser"))
+        self.api.send_message(
+            uid,
+            ui.T(lang, "adm_user_card", name=esc(u["first_name"] or "—"),
+                 username=esc(u["username"] or "—"), uid=u["user_id"],
+                 wallet=esc(self.money(u["wallet"], lang)), spend=esc(self.money(u["spend"], lang)),
+                 orders=u["orders_count"], user_lang=esc(u["lang"] or "fa"),
+                 ref=u["referrer"] or "—", blocked="🚫" if u["blocked"] else "✅"),
+            ui.kb([ui.btn(ui.T(lang, "adm_wallet_add"), f"adm:u:wallet:{u['user_id']}:1"),
+                   ui.btn(ui.T(lang, "adm_wallet_sub"), f"adm:u:wallet:{u['user_id']}:-1",
+                          style="danger")],
+                  [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
+    def admin_low_stock(self, uid: int, lang: str) -> None:
+        threshold = int(self.db.setting("low_stock_threshold", "3") or 3)
+        rows = self.db.low_stock(threshold)
+        if not rows:
+            return self.api.send_message(uid, ui.T(lang, "adm_lowstock_ok"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        items = "\n".join(f"• {esc(p['title_fa'])} — {p['stock']}" for p in rows[:15])
+        self.api.send_message(uid, ui.T(lang, "adm_lowstock", items=items),
+                              ui.kb([ui.btn("📦 " + ui.T(lang, "adm_products_btn"), "adm:prod")],
+                                    [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
+    def admin_site(self, uid: int, lang: str) -> None:
+        url = self.db.setting("site_url") or self.cfg.get("site_url") or "https://digitalxsh.ir"
+        site_orders = self.db.one("SELECT COUNT(*) c FROM orders WHERE source='site'")["c"]
+        web_users = 0
+        try:
+            web_users = int(self.db.setting("web_users", "0") or 0)
+        except ValueError:
+            web_users = 0
+        self.api.send_message(
+            uid,
+            ui.T(lang, "adm_site", url=esc(url), site=esc(self.site_status()),
+                 svc="ok" if self.db.setting("bot_ready", "0") == "1" else "?",
+                 site_orders=site_orders, web_users=web_users),
+            ui.kb([ui.url_btn(ui.T(lang, "menu_site"), f"{url.rstrip('/')}/admin", style="primary")],
+                  [ui.btn(ui.T(lang, "adm_report_btn"), "adm:report")],
+                  [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
     # ═══════════════════════════════════════════════════ notifications
     def order_card(self, order) -> str:
         return ui.T("fa", "adm_order_card", code=order["code"], uid=order["user_id"], title=esc(order["title"]),
                     qty=order["qty"], total=esc(ui.fmt_money(order["total"], "fa")),
                     method=order["method"], ref=esc(order["payment_ref"] or "—"), created=order["created_at"])
 
+    def buyer_line(self, order) -> str:
+        """«@username · 123456» — the requirement to always show the buyer handle."""
+        user = self.db.user(order["user_id"])
+        username = (user["username"] if user else "") or order["buyer_username"] or ""
+        handle = f"@{username}" if username else "—"
+        name = (user["first_name"] if user else "") or "—"
+        return f"{handle} · <code>{order['user_id']}</code> · {esc(name)}"
+
+    def report_order(self, order, event: str = "new") -> None:
+        """v1.5.0 — every order event is mirrored into the sales-report group."""
+        chat = self.db.setting("report_chat_id", "").strip()
+        if not chat or not order:
+            return
+        try:
+            chat_id = int(chat)
+        except ValueError:
+            return
+        head = {
+            "new": "🆕 سفارش تازه",
+            "receipt": "🧾 رسید پرداخت",
+            "approved": "✅ سفارش تأیید شد",
+            "rejected": "❌ سفارش رد شد",
+            "site": "🌐 سفارش از سایت",
+            "paid": "💰 پرداخت انجام شد",
+        }.get(event, "📄 به‌روزرسانی سفارش")
+        lines = [
+            f"{head} · <code>{esc(order['code'])}</code>",
+            f"🛍 {esc(order['title'])} × {order['qty']}",
+            f"💳 {esc(order['method'])} · {esc(ui.status_label(order['status'], 'fa'))}",
+            f"💰 {esc(ui.fmt_money(order['total'], 'fa'))}",
+            f"👤 خریدار: {self.buyer_line(order)}",
+        ]
+        if order["gift"]:
+            lines.append(f"🎁 هدیه برای: {esc(order['recipient'] or '—')}")
+        if order["source"] and order["source"] != "bot":
+            lines.append(f"📍 منبع: {esc(order['source'])}")
+        try:
+            self.api.send_message(chat_id, "\n".join(lines))
+        except TelegramError as exc:
+            log.warning("report group failed (%s): %s", chat, exc)
+
     def notify_admins_new_order(self, order, receipt: str = "", approved: bool = False) -> None:
         if not order:
             return
+        self.report_order(order, "approved" if approved else ("receipt" if receipt else "new"))
         card = self.order_card(order)
+        card += "\n👤 خریدار: " + self.buyer_line(order)
+        if order["gift"]:
+            card += "\n🎁 هدیه برای: " + esc(order["recipient"] or "—")
         prefix = "✅ سفارش تأییدشده" if approved else "🔔 سفارش جدید"
         rows = [] if approved else [[ui.btn(ui.T("fa", "adm_approve"), f"adm:ok:{order['id']}"),
                                      ui.btn(ui.T("fa", "adm_reject"), f"adm:no:{order['id']}")]]
@@ -1051,7 +1493,54 @@ class BotApp:
             return self.show_qty(uid, lang, int(pid), int(qty))
         if data.startswith("pm:"):
             _, pid, qty = data.split(":")
-            return self.create_order(uid, lang, int(pid), int(qty))
+            return self.start_gift_choice(uid, lang, int(pid), int(qty))
+        if data.startswith("gf:"):
+            parts = data.split(":")
+            mode, pid, qty = parts[1], int(parts[2]), int(parts[3])
+            if mode == "self":
+                return self.create_order(uid, lang, pid, qty)
+            self.db.set_state(uid, "gift", {"pid": pid, "qty": qty})
+            return self.api.send_message(uid, ui.T(lang, "gift_ask"), ui.kb(ui.back_row(lang, "shop")))
+        if data.startswith("fav:"):
+            parts = data.split(":")
+            action = parts[1]
+            if action in ("add", "del") and len(parts) > 2:
+                pid = int(parts[2])
+                if action == "add":
+                    self.db.add_favorite(uid, pid)
+                    self.api.send_message(uid, ui.T(lang, "fav_added"), ui.kb(ui.back_row(lang)))
+                else:
+                    self.db.del_favorite(uid, pid)
+                    self.api.send_message(uid, ui.T(lang, "fav_removed"), ui.kb(ui.back_row(lang)))
+                return
+            return self.show_favorites(uid, lang)
+        if data.startswith("reorder:"):
+            return self.reorder(uid, lang, int(data.split(":")[1]))
+        if data == "me":
+            return self.show_me(uid, lang)
+        if data == "loyalty":
+            return self.show_loyalty(uid, lang)
+        if data == "web:code":
+            return self.issue_web_code(uid, lang)
+        if data == "search":
+            self.db.set_state(uid, "search", {})
+            if self.db.setting("search_enabled", "1") != "1":
+                return self.api.send_message(uid, ui.T(lang, "error"), ui.kb(ui.back_row(lang)))
+            return self.api.send_message(uid, ui.T(lang, "search_prompt"), ui.kb(ui.back_row(lang)))
+        if data.startswith("pto:"):
+            return self.wallet_topup(uid, lang, int(data.split(":")[1]))
+        if data == "topup":
+            return self.wallet_topup(uid, lang, 0)
+        if data.startswith("faq:"):
+            key = data.split(":")[1]
+            answers = {"q1": "faq_a1", "q2": "faq_a2", "q3": "faq_a3", "q4": "faq_a4"}
+            if key in answers:
+                return self.api.send_message(uid, ui.T(lang, answers[key]),
+                                             ui.kb([ui.btn(ui.T(lang, "faq_title").replace("<b>", "").replace("</b>", ""), "faq")],
+                                                   ui.back_row(lang)))
+            return self.show_faq(uid, lang)
+        if data == "faq":
+            return self.show_faq(uid, lang)
         if data.startswith("po:"):
             _, oid, method = data.split(":")
             return self.pay(uid, lang, int(oid), method)
@@ -1068,8 +1557,10 @@ class BotApp:
         if data == "rules":
             return self.show_rules(uid, lang)
         if data == "support":
-            self.db.set_state(uid, "ticket")
-            return self.api.send_message(uid, ui.T(lang, "support_prompt"))
+            return self.show_faq(uid, lang)
+        if data == "ticket:new":
+            self.db.set_state(uid, "ticket", {})
+            return self.api.send_message(uid, ui.T(lang, "support_prompt"), ui.kb(ui.back_row(lang)))
         if data == "rates":
             return self.show_rates(uid, lang)
         if data == "rates:refresh":
@@ -1118,6 +1609,10 @@ class BotApp:
             [ui.btn(ui.T(lang, "adm_users_btn"), "adm:users"), ui.btn(ui.T(lang, "adm_tickets_btn"), "adm:tickets")],
             [ui.btn(ui.T(lang, "adm_settings_btn"), "adm:set"), ui.btn(ui.T(lang, "adm_export_btn"), "adm:export")],
             [ui.btn(ui.T(lang, "adm_rates_btn"), "adm:rates"), ui.btn(ui.T(lang, "adm_emoji_btn"), "adm:emoji")],
+            [ui.btn(ui.T(lang, "adm_send_btn"), "adm:send"), ui.btn(ui.T(lang, "adm_user_btn"), "adm:user")],
+            [ui.btn(ui.T(lang, "adm_report_btn"), "adm:report"), ui.btn(ui.T(lang, "adm_bulk_btn"), "adm:bulk")],
+            [ui.btn(ui.T(lang, "adm_lowstock_btn"), "adm:lowstock"), ui.btn(ui.T(lang, "adm_backup_btn"), "adm:backup")],
+            [ui.btn(ui.T(lang, "adm_maint_btn"), "adm:maint"), ui.btn(ui.T(lang, "adm_site_btn"), "adm:site")],
             [ui.btn(ui.T(lang, "menu_home"), "m")],
         ]
         self.api.send_message(uid, ui.T(lang, "adm_title"), ui.kb(*rows))
@@ -1198,6 +1693,50 @@ class BotApp:
             db.set_state(uid, None)
             return self.finish_new_product(uid, lang, data, int(parts[3]))
 
+        if data == "adm:send":
+            return self.api.send_message(
+                uid, ui.T(lang, "adm_send_text"),
+                ui.kb([ui.btn(ui.T(lang, "adm_send_one"), "adm:send:one", style="primary"),
+                       ui.btn(ui.T(lang, "adm_send_all"), "adm:send:all")],
+                      [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data == "adm:send:one":
+            db.set_state(uid, "adm:send:one", {})
+            return self.api.send_message(uid, ui.T(lang, "adm_send_who"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data == "adm:send:all":
+            db.set_state(uid, "adm:send:text", {"mode": "all"})
+            return self.api.send_message(uid, ui.T(lang, "adm_send_text"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data == "adm:user":
+            db.set_state(uid, "adm:user", {})
+            return self.api.send_message(uid, ui.T(lang, "adm_user_prompt"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data == "adm:bulk":
+            db.set_state(uid, "adm:bulk", {})
+            return self.api.send_message(uid, ui.T(lang, "adm_bulk_prompt"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data == "adm:report":
+            db.set_state(uid, "adm:report", {})
+            return self.api.send_message(uid, ui.T(lang, "adm_report_prompt"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data == "adm:lowstock":
+            return self.admin_low_stock(uid, lang)
+        if data == "adm:backup":
+            return self.admin_backup(uid, lang)
+        if data == "adm:maint":
+            new = "0" if db.setting("maintenance", "0") == "1" else "1"
+            db.set_setting("maintenance", new)
+            return self.api.send_message(uid, ui.T(lang, "maintenance_on" if new == "1" else "maintenance_off"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data == "adm:site":
+            return self.admin_site(uid, lang)
+        if data.startswith("adm:u:wallet:"):
+            _, _, _, target, sign = data.split(":")
+            db.set_state(uid, "adm:wallet", {"uid": int(target), "sign": int(sign)})
+            return self.api.send_message(uid, ui.T(lang, "adm_wallet_prompt"),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data.startswith("adm:u:"):
+            return self.admin_user_card(uid, lang, int(data.split(":")[2]))
         if data == "adm:rates":
             return self.admin_rates(uid, lang)
         if data == "adm:rates:refresh":
@@ -1362,6 +1901,71 @@ class BotApp:
         db = self.db
         if state.startswith("adm:rate:"):
             return self.save_rate_input(uid, lang, state, text)
+        if state == "adm:send:one":
+            target = db.find_user(text)
+            if not target:
+                self.api.send_message(uid, ui.T(lang, "adm_send_nouser"))
+                return True
+            db.set_state(uid, "adm:send:text", {"uid": int(target["user_id"])})
+            self.api.send_message(uid, ui.T(lang, "adm_send_text"))
+            return True
+        if state == "adm:send:text":
+            db.set_state(uid, None)
+            if payload.get("mode") == "all":
+                self.broadcast(uid, lang, text)
+            elif payload.get("uid"):
+                self.send_single(uid, lang, int(payload["uid"]), text)
+            else:
+                self.broadcast(uid, lang, text)
+            return True
+        if state == "adm:user":
+            db.set_state(uid, None)
+            target = db.find_user(text)
+            if not target:
+                self.api.send_message(uid, ui.T(lang, "adm_send_nouser"),
+                                      ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+            else:
+                self.admin_user_card(uid, lang, int(target["user_id"]))
+            return True
+        if state == "adm:bulk":
+            db.set_state(uid, None)
+            try:
+                pct = float(str(text).replace("٪", "").replace("%", "").strip())
+            except ValueError:
+                self.api.send_message(uid, ui.T(lang, "adm_bulk_prompt"))
+                return True
+            products = db.products(active_only=False)
+            for p in products:
+                new_price = int(round(int(p["price_toman"] or 0) * (1 + pct / 100)))
+                db.x("UPDATE products SET price_toman=? WHERE id=?", (max(0, new_price), p["id"]))
+            self.api.send_message(uid, ui.T(lang, "adm_bulk_done", n=len(products)),
+                                  ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+            return True
+        if state == "adm:report":
+            db.set_state(uid, None)
+            value = str(text).strip()
+            chat = "" if value in ("0", "off", "-") else value
+            db.set_setting("report_chat_id", chat)
+            if chat:
+                db.set_setting("report_chat_id", chat)
+                try:
+                    self.api.send_message(int(chat), ui.T(lang, "adm_report_test"))
+                except (TelegramError, ValueError) as exc:
+                    log.warning("report group test failed: %s", exc)
+            self.api.send_message(uid, ui.T(lang, "adm_report_saved"),
+                                  ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+            return True
+        if state == "adm:wallet":
+            digits = re.sub(r"[^\d]", "", str(text))
+            if not digits:
+                self.api.send_message(uid, ui.T(lang, "wallet_bad"))
+                return True
+            target = int(payload.get("uid") or 0)
+            delta = int(digits) * (1 if int(payload.get("sign") or 1) > 0 else -1)
+            wallet = db.adjust_wallet(target, delta)
+            db.set_state(uid, None)
+            self.api.send_message(uid, ui.T(lang, "adm_wallet_saved", wallet=esc(self.money(wallet, lang))))
+            return True
         if not db.is_admin(uid):
             db.set_state(uid, None)
             return False

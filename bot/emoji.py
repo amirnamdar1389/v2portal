@@ -79,6 +79,37 @@ CATALOG: dict[str, tuple[str, str]] = {
     "robot": ("🤖", "5258093637450866522"),
     "chat": ("💬", "5409313122341120180"),
     "folder": ("📁", "5875206779196935950"),
+    # ── v1.5.0 additions (all verified against public Telegram icon packs) ──
+    "fire": ("🔥", "5424972470023104089"),
+    "party": ("🎉", "5193018401810822951"),
+    "thumbs": ("👍", "5321068316255591981"),
+    "handshake": ("🤝", "5319135336159256541"),
+    "eyes": ("👀", "5440530555261179472"),
+    "key": ("🔑", "5773798959206108871"),
+    "bulb": ("💡", "5318867192761035476"),
+    "heart": ("❤️", "5379645687283589357"),
+    "hearts": ("💞", "5913508056297115807"),
+    "loveletter": ("💌", "5257980374868311346"),
+    "megaphone": ("📢", "5321483832866655091"),
+    "mail": ("✉", "5775973900580031963"),
+    "phone": ("📞", "5974141084572323558"),
+    "camera": ("📷", "5321052386221890541"),
+    "music": ("🎵", "5463107823946717464"),
+    "globe": ("🌐", "5447410659077661506"),
+    "map": ("🗺", "5321279349473680063"),
+    "truck": ("🚛", "5319264966862185379"),
+    "calc2": ("🔣", "6003585735381225018"),
+    "bookmark": ("🔖", "5222444124698853913"),
+    "tools": ("🛠", "5213214428958306222"),
+    "usd": ("💵", "5409048419211682843"),
+    "hourglass": ("⏳", "5325583469344989152"),
+    "plane": ("✈️", "5857240471436266815"),
+    "thanks": ("🙏", "5213309687037964344"),
+    "thinking": ("🤔", "6244324038211016475"),
+    "percent": ("➗", "5321506952675597305"),
+    "medal": ("🏅", "5321235094130662506"),
+    "gift2": ("🎁", "5854691867907593714"),
+    "hundred": ("💯", "5303156782212885664"),
 }
 
 # Persian aliases so the panel/bot admin can use whatever feels natural
@@ -90,6 +121,11 @@ ALIASES = {
     "کارت": "card", "کیف": "wallet", "پول": "money", "نمودار": "chart", "رشد": "up",
     "موشک": "rocket", "تاج": "crown", "جام": "trophy", "زنگ": "bell", "کاربر": "user",
     "کاربران": "users", "پشتیبانی": "headset", "ربات": "robot", "گفتگو": "chat",
+    "آتش": "fire", "جشن": "party", "قلب": "heart", "چشم": "eyes", "کلید": "key",
+    "ایده": "bulb", "اعلان": "megaphone", "ایمیل": "mail", "تلفن": "phone",
+    "دوربین": "camera", "موسیقی": "music", "جهان": "globe", "نقشه": "map",
+    "ارسال": "truck", "تقویم": "calendar", "ساعت": "hourglass", "تشکر": "thanks",
+    "درصد": "percent", "مدال": "medal", "هدیه۲": "gift2",
 }
 
 # callback-data → emoji key, so every menu/action button gets a premium icon even
@@ -109,14 +145,37 @@ BUTTON_ICONS: list[tuple[str, str]] = [
     ("pm:", "card"), ("po:", "card"), ("cpn:", "gift"), ("adm", "settings"),
 ]
 
+# Bot API 9.4 button colours. Every button gets one, so the whole bot looks
+# like a single glass surface with coloured accents instead of a grey grid.
+STYLE_MAP: list[tuple[str, str]] = [
+    ("adm:no:", "danger"), ("adm:rej", "danger"), ("alert:clear", "danger"),
+    ("del", "danger"), ("cancel", "danger"), ("trash", "danger"), ("ban:", "danger"),
+    ("buy:", "success"), ("pm:", "success"), ("gf:", "success"), ("confirm", "success"),
+    ("adm:ok:", "success"), ("adm:approve", "success"), ("qty:", "success"),
+    ("po:", "primary"), ("rates:refresh", "primary"), ("adm:rates:refresh", "primary"),
+]
+
+# Unicode ranges that Telegram renders as plain emoji (and that we strip when
+# premium emoji is on, because the owner asked for "no simple emoji").
+EMOJI_RANGES = (
+    "\U0001F000-\U0001FAFF"   # pictographs, symbols, supplemental
+    "\u2600-\u27BF"           # misc symbols & dingbats
+    "\u2B00-\u2BFF"           # arrows/stars
+    "\uFE0F"                   # variation selector-16
+    "\u200D"                   # zero-width joiner
+)
+PLAIN_EMOJI_RE = re.compile(f"[{EMOJI_RANGES}]+")
+
 EMOJI_RE_CACHE: dict[str, re.Pattern] = {}
 
 
 class EmojiSet:
     """Renders premium emoji with graceful, configurable fallbacks."""
 
-    def __init__(self, enabled: bool = True, overrides: dict[str, str] | None = None):
+    def __init__(self, enabled: bool = True, overrides: dict[str, str] | None = None,
+                 strip: bool = True):
         self.enabled = enabled
+        self.strip = strip
         self.ids: dict[str, str] = {k: v[1] for k, v in CATALOG.items()}
         self.chars: dict[str, str] = {k: v[0] for k, v in CATALOG.items()}
         for key, value in (overrides or {}).items():
@@ -161,6 +220,31 @@ class EmojiSet:
             return None
         return self.ids.get(ALIASES.get(key, key))
 
+    @staticmethod
+    def infer_style(data: str) -> str:
+        """Colour for a button that has no explicit style yet."""
+        if not data:
+            return "primary"
+        for token, style in STYLE_MAP:
+            if data.startswith(token):
+                return style
+        return "primary"
+
+    def strip_plain(self, text: str) -> str:
+        """Remove leftover plain emoji (premium ones are already tagged)."""
+        if not self.enabled or not text:
+            return text
+        parts = re.split(r"(<tg-emoji\b.*?</tg-emoji>)", text, flags=re.S)
+        out = []
+        for part in parts:
+            if part.startswith("<tg-emoji"):
+                out.append(part)
+            else:
+                out.append(PLAIN_EMOJI_RE.sub("", part))
+        cleaned = re.sub(r"[ \t]{2,}", " ", "".join(out))
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        return cleaned.strip() or text
+
     def premiumize(self, text: str) -> str:
         """Replace every known plain emoji in *text* with its premium version."""
         if not self.enabled or not text:
@@ -173,7 +257,10 @@ class EmojiSet:
                 out.append(part)
             else:
                 out.append(self._re.sub(lambda m: self._wrap(m.group(0)), part))
-        return "".join(out)
+        text = "".join(out)
+        if self.strip:
+            text = self.strip_plain(text)
+        return text
 
     def _wrap(self, ch: str) -> str:
         eid = self._map.get(ch)
@@ -205,6 +292,8 @@ class EmojiSet:
                     inferred = self.icon(self.infer_icon(button.get("callback_data") or ""))
                     if inferred:
                         button["icon_custom_emoji_id"] = inferred
+                if not button.get("style") and not button.get("url"):
+                    button["style"] = self.infer_style(button.get("callback_data") or "")
         return markup
 
     @staticmethod
@@ -242,9 +331,10 @@ class EmojiSet:
 _default = EmojiSet()
 
 
-def configure(enabled: bool = True, overrides: dict[str, str] | None = None) -> EmojiSet:
+def configure(enabled: bool = True, overrides: dict[str, str] | None = None,
+              strip: bool = True) -> EmojiSet:
     global _default
-    _default = EmojiSet(enabled, overrides)
+    _default = EmojiSet(enabled, overrides, strip)
     log.info("premium emoji: %s (%d ids)", "on" if enabled else "off", len(_default.ids))
     return _default
 

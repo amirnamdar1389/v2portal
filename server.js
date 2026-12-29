@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -505,8 +505,22 @@ const server = http.createServer(async (req, res) => {
 
   try {
     // ---- API ----
+    if (pathname.startsWith('/api/shop/')) {
+      return await handleShop(req, res, pathname);
+    }
     if (pathname.startsWith('/api/') || pathname === '/healthz') {
       return await handleApi(req, res, pathname);
+    }
+
+    // ---- v1.5.0 storefront account area (Persian glass UI) ----
+    if (pathname === '/account' || pathname === '/login' || pathname === '/cart' || pathname === '/orders') {
+      res.setHeader('Cache-Control', 'no-store');
+      return await serveStatic(req, res, '/account.html');
+    }
+    if (pathname === '/manage' || pathname === '/manage/') {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      return await serveStatic(req, res, '/manage.html');
     }
 
     // ---- Telegram bot panel: proxy to the Python service (127.0.0.1:BOT_PORT) ----
@@ -1140,6 +1154,186 @@ async function readLeads(limit) {
   } catch {
     return { total: 0, rows: [] };
   }
+}
+
+/* ==================================================================== */
+/*  v1.5.0 — storefront accounts, orders & site admin                    */
+/*  The browser only ever talks to this Node server: the bot service    */
+/*  (127.0.0.1:BOT_PORT) owns the SQLite data, the secrets stay here.    */
+/* ==================================================================== */
+
+const SHOP_COOKIE = 'dxs_sess';
+const ADMIN_COOKIE = 'dxs_admin';
+
+function cookieJar(req) {
+  const jar = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) jar[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return jar;
+}
+
+function setCookie(res, name, value, maxAge, secure) {
+  const bits = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAge}`];
+  if (secure) bits.push('Secure');
+  const prev = res.getHeader('Set-Cookie');
+  const list = prev ? (Array.isArray(prev) ? prev : [prev]) : [];
+  list.push(bits.join('; '));
+  res.setHeader('Set-Cookie', list);
+}
+
+function shopCall(apiPath, payload, headers) {
+  return new Promise((resolve) => {
+    const body = payload == null ? null : Buffer.from(JSON.stringify(payload));
+    const h = Object.assign({ host: `127.0.0.1:${BOT_PORT}` }, headers || {});
+    if (body) {
+      h['content-type'] = 'application/json';
+      h['content-length'] = body.length;
+    }
+    const upstream = http.request(
+      { host: '127.0.0.1', port: BOT_PORT, path: apiPath, method: body ? 'POST' : 'GET', headers: h, timeout: 20000 },
+      (up) => {
+        const chunks = [];
+        up.on('data', (c) => chunks.push(c));
+        up.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let json = {};
+          try { json = JSON.parse(raw); } catch { json = { ok: false, error: 'bad_upstream', detail: raw.slice(0, 120) }; }
+          resolve({ status: up.statusCode || 502, json });
+        });
+      }
+    );
+    upstream.on('timeout', () => upstream.destroy(new Error('shop timeout')));
+    upstream.on('error', () => resolve({ status: 503, json: { ok: false, error: 'shop_offline' } }));
+    if (body) upstream.write(body);
+    upstream.end();
+  });
+}
+
+async function handleShop(req, res, pathname) {
+  const method = req.method;
+  const ip = clientIp(req);
+  const secure = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+  const jar = cookieJar(req);
+  const isPost = method === 'POST';
+  const sub = pathname.slice('/api/shop'.length); // /login, /admin/summary …
+
+  if (!rateLimit(`shop:${ip}`, 120, 60_000)) {
+    return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+  }
+
+  let data = {};
+  if (isPost) {
+    try {
+      const raw = await readBody(req, 64 * 1024);
+      data = raw ? JSON.parse(raw) : {};
+    } catch {
+      return sendJson(res, 400, { ok: false, error: 'bad_json' }, req);
+    }
+  }
+
+  // ── public catalog / health ───────────────────────────────────────
+  if (sub === '/catalog') {
+    const out = await shopCall('/site/catalog');
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/health') {
+    const out = await shopCall('/site/health');
+    return sendJson(res, out.status, out.json, req);
+  }
+
+  // ── auth ──────────────────────────────────────────────────────────
+  if (sub === '/register' || sub === '/login') {
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    if (!rateLimit(`shop-auth:${ip}`, 12, 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+    }
+    const out = await shopCall(`/site${sub}`, {
+      email: clean(data.email, 120),
+      password: String(data.password || '').slice(0, 200),
+      name: clean(data.name, 60),
+    });
+    if (out.status === 200 && out.json.token) {
+      setCookie(res, SHOP_COOKIE, out.json.token, 30 * 24 * 3600, secure);
+      delete out.json.token;
+    }
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/botcode') {
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    if (!rateLimit(`shop-code:${ip}`, 12, 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+    }
+    const out = await shopCall('/site/botcode', { code: String(data.code || '').slice(0, 12) });
+    if (out.status === 200 && out.json.token) {
+      setCookie(res, SHOP_COOKIE, out.json.token, 30 * 24 * 3600, secure);
+      delete out.json.token;
+    }
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/logout') {
+    if (jar[SHOP_COOKIE]) await shopCall('/site/logout', { token: jar[SHOP_COOKIE] });
+    setCookie(res, SHOP_COOKIE, '', 0, secure);
+    return sendJson(res, 200, { ok: true }, req);
+  }
+
+  // ── session-aware user area ───────────────────────────────────────
+  if (sub === '/me' || sub === '/orders' || sub === '/checkout') {
+    const token = jar[SHOP_COOKIE] || '';
+    if (!token) return sendJson(res, 401, { ok: false, error: 'unauthorized' }, req);
+    const payload = { token };
+    if (sub === '/checkout') {
+      if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+      const items = Array.isArray(data.items) ? data.items.slice(0, 20) : [];
+      payload.items = items.map((i) => ({
+        id: Number(i.id) || 0,
+        qty: Math.max(1, Math.min(50, Number(i.qty) || 1)),
+      }));
+      payload.method = ['card', 'wallet', 'crypto'].includes(data.method) ? data.method : 'card';
+      payload.note = clean(data.note, 200);
+      payload.recipient = clean(data.recipient, 60);
+      if (!rateLimit(`shop-checkout:${ip}`, 20, 60_000)) {
+        return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+      }
+    }
+    const out = await shopCall(`/site${sub}`, payload);
+    return sendJson(res, out.status, out.json, req);
+  }
+
+  // ── site admin panel ──────────────────────────────────────────────
+  if (sub === '/admin/login') {
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    if (!rateLimit(`shop-admin-login:${ip}`, 8, 5 * 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+    }
+    const out = await shopCall('/site/admin/login', { password: String(data.password || '').slice(0, 200) });
+    if (out.status === 200 && out.json.session) {
+      setCookie(res, ADMIN_COOKIE, out.json.session, 8 * 3600, secure);
+      return sendJson(res, 200, { ok: true }, req);
+    }
+    return sendJson(res, out.status, { ok: false, error: out.json.error || 'bad_password' }, req);
+  }
+  if (sub === '/admin/logout') {
+    setCookie(res, ADMIN_COOKIE, '', 0, secure);
+    return sendJson(res, 200, { ok: true }, req);
+  }
+  if (sub.startsWith('/admin/')) {
+    const session = jar[ADMIN_COOKIE] || '';
+    if (!session) return sendJson(res, 401, { ok: false, error: 'unauthorized' }, req);
+    const headers = { 'x-dxs-site-admin': session };
+    if (sub === '/admin/summary' || sub === '/admin/users') {
+      const q = new URL(req.url, 'http://local').searchParams.get('q') || '';
+      const out = await shopCall(`/site${sub}${sub === '/admin/users' ? `?q=${encodeURIComponent(clean(q, 60))}` : ''}`, null, headers);
+      return sendJson(res, out.status, out.json, req);
+    }
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    const out = await shopCall(`/site${sub}`, data, headers);
+    return sendJson(res, out.status, out.json, req);
+  }
+
+  return sendJson(res, 404, { ok: false, error: 'not_found' }, req);
 }
 
 async function handleAdmin(req, res, pathname, url) {

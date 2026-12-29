@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060c">
+<meta name="robots" content="noindex, follow">
+<title>حساب کاربری · دیجیتال ایکس‌ش</title>
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-700-normal.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-800-normal.woff2') format('woff2');font-weight:800;font-display:swap}
+:root{
+  --bg:#05060c;--ink:#eaf1ff;--muted:#9fb0cc;--line:rgba(255,255,255,.1);
+  --glass:linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.02));
+  --brand:#5b8bff;--brand2:#4dd3ff;--ok:#3ddc97;--warn:#ffc857;--bad:#ff6b81;
+  --r:22px;--shadow:0 24px 60px rgba(0,0,0,.45)
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:Vazirmatn,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--ink);
+  background:
+    radial-gradient(60% 45% at 85% -10%,rgba(91,139,255,.28),transparent 70%),
+    radial-gradient(50% 40% at 5% 10%,rgba(77,211,255,.16),transparent 70%),
+    radial-gradient(45% 35% at 50% 105%,rgba(160,92,255,.18),transparent 70%),
+    var(--bg);
+  background-attachment:fixed;padding:0 0 90px;line-height:1.9
+}
+a{color:var(--brand2);text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+header.top{position:sticky;top:0;z-index:30;backdrop-filter:blur(18px);
+  background:linear-gradient(180deg,rgba(5,6,12,.92),rgba(5,6,12,.62));border-bottom:1px solid var(--line)}
+.top__in{display:flex;align-items:center;gap:14px;padding:13px 0;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.02rem}
+.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;font-style:normal;
+  background:linear-gradient(135deg,var(--brand2),var(--brand));color:#03121f;font-size:1.05rem;
+  box-shadow:0 10px 24px rgba(77,211,255,.28)}
+nav.tabs{display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap}
+nav.tabs button{background:transparent;border:1px solid transparent;color:var(--muted);font:inherit;
+  font-size:.86rem;padding:8px 14px;border-radius:12px;cursor:pointer;transition:.18s}
+nav.tabs button:hover{color:var(--ink);background:rgba(255,255,255,.05)}
+nav.tabs button.on{color:#04121f;font-weight:800;background:linear-gradient(120deg,var(--brand2),var(--brand))}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
+  backdrop-filter:blur(20px);padding:24px}
+.grid{display:grid;gap:16px}
+h1,h2,h3{margin:0 0 10px;line-height:1.5}
+h1{font-size:1.45rem}
+h2{font-size:1.14rem}
+.sub{color:var(--muted);font-size:.86rem;margin:0 0 14px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted)}
+.pill.ok{color:#04121f;background:linear-gradient(120deg,var(--ok),#8ff0c4);border-color:transparent;font-weight:700}
+.pill.warn{color:#231a00;background:linear-gradient(120deg,var(--warn),#ffe6a3);border-color:transparent;font-weight:700}
+.pill.bad{color:#2b0007;background:linear-gradient(120deg,var(--bad),#ffb3bd);border-color:transparent;font-weight:700}
+label{display:block;font-size:.82rem;color:var(--muted);margin:14px 0 6px}
+input,select,textarea{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line);
+  background:rgba(255,255,255,.045);color:var(--ink);font:inherit;font-size:.9rem;transition:.18s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,255,.55);
+  box-shadow:0 0 0 4px rgba(77,211,255,.12);background:rgba(255,255,255,.07)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;
+  font:inherit;font-weight:800;font-size:.9rem;padding:12px 20px;border-radius:14px;transition:.18s;
+  background:linear-gradient(120deg,var(--brand2),var(--brand));color:#04121f;
+  box-shadow:0 14px 30px rgba(77,211,255,.22)}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);box-shadow:none}
+.btn.danger{background:linear-gradient(120deg,#ff6b81,#ff9aa8);color:#2b0007;box-shadow:none}
+.btn.sm{padding:8px 13px;font-size:.8rem;border-radius:11px}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.auth{max-width:460px;margin:44px auto}
+.auth .seg{display:flex;gap:6px;background:rgba(255,255,255,.05);padding:5px;border-radius:14px;margin-bottom:18px}
+.auth .seg button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.85rem;
+  padding:9px;border-radius:11px;cursor:pointer}
+.auth .seg button.on{background:linear-gradient(120deg,rgba(77,211,255,.9),rgba(91,139,255,.9));color:#04121f;font-weight:800}
+.msg{margin-top:14px;font-size:.83rem;border-radius:12px;padding:10px 13px;display:none}
+.msg.err{display:block;background:rgba(255,107,129,.12);border:1px solid rgba(255,107,129,.35);color:#ffc2cb}
+.msg.ok{display:block;background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.35);color:#b6ffe0}
+.hero{display:grid;grid-template-columns:1.4fr .9fr;gap:16px;margin:26px 0}
+@media(max-width:840px){.hero{grid-template-columns:1fr}}
+.hero .card{position:relative;overflow:hidden}
+.hero .card::after{content:"";position:absolute;inset:auto -30% -60% auto;width:260px;height:260px;border-radius:50%;
+  background:radial-gradient(circle,rgba(77,211,255,.22),transparent 70%);pointer-events:none}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:.86rem;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07)}
+.kv:last-child{border-bottom:0}
+.kv b{font-weight:800}
+.cats{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.cats button{border:1px solid var(--line);background:rgba(255,255,255,.045);color:var(--muted);
+  font:inherit;font-size:.84rem;padding:8px 15px;border-radius:999px;cursor:pointer;transition:.18s}
+.cats button.on{color:#04121f;font-weight:800;background:linear-gradient(120deg,var(--brand2),var(--brand));border-color:transparent}
+.products{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.product{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;
+  flex-direction:column;gap:8px;transition:.2s;position:relative;overflow:hidden}
+.product:hover{transform:translateY(-2px);border-color:rgba(77,211,255,.35)}
+.product .emoji{font-size:1.5rem}
+.product h3{font-size:.95rem;margin:0}
+.product .price{font-weight:800;font-size:1rem;color:#bff3ff}
+.product .meta{font-size:.75rem;color:var(--muted)}
+.product .actions{display:flex;gap:8px;margin-top:auto;padding-top:8px}
+.qtybox{display:flex;align-items:center;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.qtybox button{background:rgba(255,255,255,.06);border:0;color:var(--ink);font:inherit;width:30px;height:34px;cursor:pointer}
+.qtybox span{min-width:30px;text-align:center;font-size:.85rem}
+.cart{display:flex;flex-direction:column;gap:10px}
+.cart .line{display:flex;align-items:center;gap:10px;font-size:.85rem;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07)}
+.cart .line b{font-weight:700}
+.empty{color:var(--muted);font-size:.85rem;text-align:center;padding:22px 0}
+.orders{display:flex;flex-direction:column;gap:12px}
+.order{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:rgba(255,255,255,.03)}
+.order .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.order .code{font-family:ui-monospace,Menlo,monospace;color:#bff3ff;font-size:.8rem}
+.order .title{font-weight:800;margin-top:4px}
+.methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.methods label{margin:0;padding:12px 8px;border:1px solid var(--line);border-radius:14px;text-align:center;
+  cursor:pointer;font-size:.8rem;color:var(--ink);transition:.18s}
+.methods input{display:none}
+.methods input:checked+span{color:#04121f}
+.methods label:has(input:checked){background:linear-gradient(120deg,var(--brand2),var(--brand));border-color:transparent;color:#04121f;font-weight:800}
+.toast{position:fixed;inset-inline:0;bottom:22px;margin:auto;width:max-content;max-width:90vw;padding:12px 20px;
+  border-radius:14px;background:rgba(10,14,24,.94);border:1px solid var(--line);box-shadow:var(--shadow);
+  font-size:.85rem;opacity:0;transform:translateY(14px);transition:.25s;pointer-events:none;z-index:60}
+.toast.show{opacity:1;transform:none}
+.foot{margin-top:38px;text-align:center;color:var(--muted);font-size:.76rem;line-height:2}
+.foot b{color:var(--ink)}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;
+  animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:1.12rem}
+.stat span{font-size:.75rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="logo" href="/"><i>◆</i> دیجیتال ایکس‌ش</a>
+    <nav class="tabs" id="tabs">
+      <button data-view="shop" class="on">فروشگاه</button>
+      <button data-view="cart">سبد خرید <span id="cartCount" class="pill">۰</span></button>
+      <button data-view="orders">سفارش‌ها</button>
+      <button data-view="profile">حساب من</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ────────────────────────── auth ────────────────────────── -->
+  <section id="view-auth" class="auth hidden">
+    <div class="card">
+      <h1>ورود / ثبت‌نام</h1>
+      <p class="sub">با ایمیل و رمز عبور وارد شوید، یا با کد یک‌بارمصرف ربات، حساب تلگرام خود را وصل کنید.</p>
+      <div class="seg">
+        <button data-auth="login" class="on">ورود</button>
+        <button data-auth="register">ثبت‌نام</button>
+        <button data-auth="code">کد ربات</button>
+      </div>
+      <form id="form-login">
+        <label>ایمیل</label><input id="li-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <label>رمز عبور</label><input id="li-pass" type="password" autocomplete="current-password" required minlength="8">
+        <div class="row" style="margin-top:18px"><button class="btn" type="submit">ورود به حساب</button></div>
+      </form>
+      <form id="form-register" class="hidden">
+        <label>نام</label><input id="rg-name" maxlength="60" placeholder="نام شما">
+        <label>ایمیل</label><input id="rg-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <label>رمز عبور (حداقل ۸ کاراکتر)</label>
+        <input id="rg-pass" type="password" autocomplete="new-password" required minlength="8">
+        <div class="row" style="margin-top:18px"><button class="btn" type="submit">ساخت حساب</button></div>
+      </form>
+      <form id="form-code" class="hidden">
+        <label>کد ۶ رقمی ربات</label>
+        <input id="cd-code" inputmode="numeric" maxlength="6" placeholder="123456" required>
+        <p class="sub" style="margin-top:10px">کد را از ربات با دستور <b>/website</b> بگیرید — ۱۰ دقیقه اعتبار دارد.</p>
+        <div class="row"><button class="btn" type="submit">اتصال به تلگرام</button></div>
+      </form>
+      <div id="auth-msg" class="msg"></div>
+      <p class="sub" style="margin-top:18px">هنوز ربات را ندارید؟ <a href="https://t.me/digitalxshagent" target="_blank" rel="noopener">@digitalxshagent</a></p>
+    </div>
+  </section>
+
+  <!-- ────────────────────────── shop ────────────────────────── -->
+  <section id="view-shop" class="hidden">
+    <div class="hero">
+      <div class="card">
+        <span class="pill ok">تحویل آنی · پشتیبانی ۲۴/۷</span>
+        <h1 style="margin-top:12px">خرید مستقیم از سایت</h1>
+        <p class="sub">سفارش خود را اینجا ثبت کنید؛ همان لحظه به ربات مدیریت و گروه گزارشات خرید وصل می‌شود و کد سفارش برای پیگیری دارید.</p>
+        <div class="row">
+          <a class="btn" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">پشتیبانی در تلگرام</a>
+          <button class="btn ghost" id="go-account">حساب من</button>
+        </div>
+      </div>
+      <div class="card" id="mini-profile">
+        <h2>وضعیت حساب</h2>
+        <div class="kv"><span>کیف پول</span><b id="p-wallet">—</b></div>
+        <div class="kv"><span>سفارش‌ها</span><b id="p-orders">—</b></div>
+        <div class="kv"><span>اتصال تلگرام</span><b id="p-tg">—</b></div>
+        <p class="sub" style="margin-top:12px">شارژ کیف پول از ربات: دستور <b>/me</b> → شارژ کیف پول</p>
+      </div>
+    </div>
+    <div class="cats" id="cats"></div>
+    <div class="products" id="products"></div>
+  </section>
+
+  <!-- ────────────────────────── cart ────────────────────────── -->
+  <section id="view-cart" class="hidden" style="margin-top:26px">
+    <div class="hero">
+      <div class="card">
+        <h2>سبد خرید</h2>
+        <div class="cart" id="cart-lines"></div>
+        <div class="kv" style="border:0;margin-top:14px"><span>مبلغ کل</span><b id="cart-total">۰ تومان</b></div>
+        <label>روش پرداخت</label>
+        <div class="methods">
+          <label><input type="radio" name="pay" value="card" checked><span>کارت‌به‌کارت</span></label>
+          <label><input type="radio" name="pay" value="wallet"><span>کیف پول</span></label>
+          <label><input type="radio" name="pay" value="crypto"><span>رمزارز</span></label>
+        </div>
+        <label>هدیه برای (اختیاری — نام کاربری یا آیدی)</label>
+        <input id="gift" placeholder="@username یا 123456789">
+        <label>توضیح سفارش (اختیاری)</label>
+        <textarea id="note" rows="2" maxlength="200" placeholder="مثلاً: لطفاً بعد از ساعت ۱۸ فعال شود"></textarea>
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="do-checkout">ثبت سفارش</button>
+          <button class="btn ghost" id="clear-cart">خالی کردن سبد</button>
+        </div>
+        <div id="cart-msg" class="msg"></div>
+      </div>
+      <div class="card">
+        <h2>راهنمای پرداخت</h2>
+        <div class="kv"><span>کارت</span><b id="pay-card">—</b></div>
+        <div class="kv"><span>صاحب حساب</span><b id="pay-holder">—</b></div>
+        <p class="sub">پس از ثبت سفارش، رسید را در ربات برای مدیریت بفرستید؛ سفارش‌های کیف پول بلافاصله تأیید می‌شوند.</p>
+        <p class="sub">پرداخت با استارز تلگرام <b>غیرفعال</b> است.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────── orders ────────────────────────── -->
+  <section id="view-orders" class="hidden" style="margin-top:26px">
+    <div class="card">
+      <div class="row"><h2 style="margin:0">سفارش‌های من</h2><span class="spacer"></span>
+        <button class="btn ghost sm" id="reload-orders">به‌روزرسانی</button></div>
+      <div class="orders" id="order-list" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- ────────────────────────── profile ────────────────────────── -->
+  <section id="view-profile" class="hidden" style="margin-top:26px">
+    <div class="hero">
+      <div class="card">
+        <h2>حساب من</h2>
+        <div class="kv"><span>ایمیل</span><b id="a-email">—</b></div>
+        <div class="kv"><span>نام</span><b id="a-name">—</b></div>
+        <div class="kv"><span>نام کاربری تلگرام</span><b id="a-username">—</b></div>
+        <div class="kv"><span>آیدی تلگرام</span><b id="a-tg">—</b></div>
+        <div class="kv"><span>کیف پول</span><b id="a-wallet">—</b></div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn ghost" id="do-logout">خروج از حساب</button>
+          <a class="btn" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">اتصال / شارژ در ربات</a>
+        </div>
+      </div>
+      <div class="card">
+        <h2>امنیت و دسترسی</h2>
+        <p class="sub">رمز عبور شما با scrypt سمت سرور هش می‌شود و هرگز در مرورگر یا ربات ذخیره نمی‌شود.</p>
+        <p class="sub">ورود با کد ربات، حساب سایت را به همان کاربر تلگرام وصل می‌کند تا سفارش‌های هر دو طرف یک‌جا دیده شوند.</p>
+        <p class="sub">برای ساخت حساب جدید از همان تب «ثبت‌نام» استفاده کنید.</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">
+    طراحی و توسعه: <b>امیرسام نامدار حاجی خانلو</b> · همراهان: <b>AI AGENT</b> و <b>ARENA</b><br>
+    DigitalXSh © <span id="year"></span> — تمام حقوق محفوظ است.
+  </p>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fa = (n) => Number(n || 0).toLocaleString('fa-IR');
+const money = (n) => fa(n) + ' تومان';
+const state = { account: null, catalog: null, activeCat: null, cart: loadCart() };
+let toastTimer = 0;
+
+function loadCart() {
+  try { return JSON.parse(localStorage.getItem('dxs-cart') || '[]'); } catch { return []; }
+}
+function saveCart() {
+  localStorage.setItem('dxs-cart', JSON.stringify(state.cart));
+  $('#cartCount').textContent = fa(state.cart.reduce((s, i) => s + i.qty, 0));
+}
+function toast(text) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function show(view) {
+  for (const name of ['auth', 'shop', 'cart', 'orders', 'profile']) {
+    $('#view-' + name).classList.toggle('hidden', name !== view);
+  }
+  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+  if (view === 'cart') renderCart();
+  if (view === 'orders') loadOrders();
+  if (view === 'profile') renderProfile();
+}
+function authMsg(text, kind = 'err') {
+  const box = $('#auth-msg');
+  box.className = 'msg ' + kind;
+  box.textContent = text;
+  if (!text) box.className = 'msg';
+}
+function cartMsg(text, kind = 'err') {
+  const box = $('#cart-msg');
+  box.className = 'msg ' + kind;
+  box.textContent = text;
+}
+
+async function api(path, payload) {
+  const res = await fetch('/api/shop' + path, {
+    method: payload === undefined ? 'GET' : 'POST',
+    headers: payload === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+    credentials: 'same-origin'
+  });
+  let data = {};
+  try { data = await res.json(); } catch { data = { ok: false, error: 'network' }; }
+  if (!res.ok) data.ok = false;
+  data.status = res.status;
+  return data;
+}
+
+const errFa = {
+  bad_credentials: 'ایمیل یا رمز عبور اشتباه است.',
+  email_taken: 'این ایمیل قبلاً ثبت شده است.',
+  weak_password: 'رمز عبور باید حداقل ۸ کاراکتر باشد.',
+  bad_email: 'ایمیل معتبر نیست.',
+  bad_code: 'کد ربات نامعتبر یا منقضی شده است.',
+  unauthorized: 'لطفاً دوباره وارد شوید.',
+  shop_offline: 'سرویس ربات در دسترس نیست؛ چند لحظه بعد دوباره تلاش کنید.',
+  too_many_requests: 'تعداد درخواست‌ها زیاد است؛ کمی صبر کنید.',
+  no_stock: 'موجودی این محصول کافی نیست.',
+  empty: 'سبد خرید خالی است.'
+};
+const errText = (data) => errFa[data.error] || 'خطایی رخ داد؛ دوباره تلاش کنید.';
+
+/* ───────────────────────── auth ───────────────────────── */
+$$('.auth .seg button').forEach((b) => b.addEventListener('click', () => {
+  $$('.auth .seg button').forEach((x) => x.classList.toggle('on', x === b));
+  $('#form-login').classList.toggle('hidden', b.dataset.auth !== 'login');
+  $('#form-register').classList.toggle('hidden', b.dataset.auth !== 'register');
+  $('#form-code').classList.toggle('hidden', b.dataset.auth !== 'code');
+  authMsg('');
+}));
+
+async function afterLogin() {
+  await loadAccount();
+  if (state.account) {
+    show('shop');
+    toast('خوش آمدید 👋');
+  }
+}
+
+$('#form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  authMsg('');
+  const out = await api('/login', { email: $('#li-email').value.trim(), password: $('#li-pass').value });
+  if (out.ok) return afterLogin();
+  authMsg(errText(out));
+});
+$('#form-register').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  authMsg('');
+  const out = await api('/register', {
+    email: $('#rg-email').value.trim(), password: $('#rg-pass').value, name: $('#rg-name').value.trim()
+  });
+  if (out.ok) return afterLogin();
+  authMsg(errText(out));
+});
+$('#form-code').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  authMsg('');
+  const out = await api('/botcode', { code: $('#cd-code').value.trim() });
+  if (out.ok) return afterLogin();
+  authMsg(errText(out));
+});
+$('#do-logout').addEventListener('click', async () => {
+  await api('/logout', {});
+  state.account = null;
+  show('auth');
+  toast('از حساب خارج شدید.');
+});
+$('#go-account').addEventListener('click', () => show(state.account ? 'profile' : 'auth'));
+$$('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  if (['cart', 'orders', 'profile'].includes(b.dataset.view) && !state.account) return show('auth');
+  show(b.dataset.view);
+}));
+$('#reload-orders').addEventListener('click', loadOrders);
+$('#clear-cart').addEventListener('click', () => { state.cart = []; saveCart(); renderCart(); });
+
+/* ───────────────────────── catalog ───────────────────────── */
+async function loadCatalog() {
+  const out = await api('/catalog');
+  if (!out.ok) { $('#products').innerHTML = '<p class="empty">فروشگاه در دسترس نیست.</p>'; return; }
+  state.catalog = out;
+  const cats = out.categories || [];
+  state.activeCat = state.activeCat || (cats[0] && cats[0].id);
+  $('#cats').innerHTML = cats.map((c) =>
+    `<button data-cat="${c.id}" class="${c.id === state.activeCat ? 'on' : ''}">${c.emoji} ${c.title}</button>`
+  ).join('');
+  $$('#cats button').forEach((b) => b.addEventListener('click', () => {
+    state.activeCat = Number(b.dataset.cat);
+    loadCatalog();
+  }));
+  renderProducts();
+}
+function renderProducts() {
+  const cat = (state.catalog?.categories || []).find((c) => c.id === state.activeCat);
+  const list = cat ? cat.products : [];
+  $('#products').innerHTML = list.length ? list.map((p) => `
+    <article class="product">
+      <div class="emoji">${p.emoji}</div>
+      <h3>${p.title_fa}</h3>
+      <div class="price">${p.price_label}</div>
+      <div class="meta">موجودی: ${fa(p.stock)} · تحویل: ${p.delivery || 'آنی'}</div>
+      <div class="actions">
+        <button class="btn sm" data-add="${p.id}">افزودن به سبد</button>
+      </div>
+    </article>`).join('') : '<p class="empty">در این دسته محصول موجودی نیست.</p>';
+  $$('[data-add]').forEach((b) => b.addEventListener('click', () => {
+    const id = Number(b.dataset.add);
+    const line = state.cart.find((i) => i.id === id);
+    if (line) line.qty += 1; else state.cart.push({ id, qty: 1 });
+    saveCart();
+    toast('به سبد اضافه شد ✅');
+  }));
+}
+
+/* ───────────────────────── cart ───────────────────────── */
+function productById(id) {
+  for (const c of state.catalog?.categories || []) {
+    const p = c.products.find((x) => x.id === id);
+    if (p) return p;
+  }
+  return null;
+}
+function renderCart() {
+  const box = $('#cart-lines');
+  if (!state.cart.length) {
+    box.innerHTML = '<p class="empty">سبد خرید خالی است.</p>';
+    $('#cart-total').textContent = money(0);
+    return;
+  }
+  box.innerHTML = state.cart.map((i) => {
+    const p = productById(i.id);
+    return `<div class="line">
+      <b>${p ? p.emoji + ' ' + p.title_fa : 'محصول #' + i.id}</b>
+      <span class="spacer"></span>
+      <span>${p ? money(p.price * i.qty) : '—'}</span>
+      <div class="qtybox"><button data-dec="${i.id}">−</button><span>${fa(i.qty)}</span><button data-inc="${i.id}">+</button></div>
+      <button class="btn ghost sm" data-del="${i.id}">حذف</button>
+    </div>`;
+  }).join('');
+  const total = state.cart.reduce((s, i) => s + ((productById(i.id)?.price || 0) * i.qty), 0);
+  $('#cart-total').textContent = money(total);
+  $$('[data-inc]').forEach((b) => b.addEventListener('click', () => {
+    const l = state.cart.find((i) => i.id === Number(b.dataset.inc)); if (l) l.qty = Math.min(50, l.qty + 1);
+    saveCart(); renderCart();
+  }));
+  $$('[data-dec]').forEach((b) => b.addEventListener('click', () => {
+    const l = state.cart.find((i) => i.id === Number(b.dataset.dec));
+    if (l) l.qty = Math.max(1, l.qty - 1);
+    saveCart(); renderCart();
+  }));
+  $$('[data-del]').forEach((b) => b.addEventListener('click', () => {
+    state.cart = state.cart.filter((i) => i.id !== Number(b.dataset.del));
+    saveCart(); renderCart();
+  }));
+}
+
+$('#do-checkout').addEventListener('click', async () => {
+  if (!state.account) return show('auth');
+  if (!state.cart.length) return cartMsg('سبد خرید خالی است.');
+  const btn = $('#do-checkout');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> در حال ثبت…';
+  const method = ($$('input[name="pay"]').find((x) => x.checked) || {}).value || 'card';
+  const out = await api('/checkout', {
+    items: state.cart, method, note: $('#note').value.trim(), recipient: $('#gift').value.trim()
+  });
+  btn.disabled = false;
+  btn.textContent = 'ثبت سفارش';
+  if (!out.ok) return cartMsg(errText(out));
+  state.cart = [];
+  saveCart();
+  renderCart();
+  if (out.paid) cartMsg('✅ پرداخت از کیف پول انجام شد و سفارش تأیید شد.', 'ok');
+  else if (out.wallet_short) cartMsg('موجودی کیف پول کافی نیست؛ سفارش ثبت شد و می‌توانید کارت‌به‌کارت کنید.', 'ok');
+  else cartMsg('✅ سفارش ثبت شد. کد سفارش: ' + out.orders.map((o) => o.code).join(' · '), 'ok');
+  await loadAccount();
+  setTimeout(() => show('orders'), 1200);
+});
+
+/* ───────────────────────── account / orders ───────────────────────── */
+async function loadAccount() {
+  const out = await api('/me');
+  state.account = out.ok ? out.account : null;
+  if (!state.account) { show('auth'); return; }
+  $('#p-wallet').textContent = money(state.account.wallet);
+  $('#p-orders').textContent = fa(state.account.orders);
+  $('#p-tg').textContent = state.account.telegram_id ? '✅ متصل' : '— متصل نیست';
+  renderProfile();
+}
+function renderProfile() {
+  const a = state.account;
+  if (!a) return;
+  $('#a-email').textContent = a.email || '—';
+  $('#a-name').textContent = a.name || '—';
+  $('#a-username').textContent = a.username ? '@' + a.username : '—';
+  $('#a-tg').textContent = a.telegram_id ? fa(a.telegram_id) : '—';
+  $('#a-wallet').textContent = money(a.wallet);
+}
+const statusFa = { pending: ['در انتظار پرداخت', 'warn'], review: ['در حال بررسی', 'warn'],
+  approved: ['تأیید شد', 'ok'], rejected: ['رد شد', 'bad'] };
+async function loadOrders() {
+  const out = await api('/orders');
+  const box = $('#order-list');
+  if (!out.ok) { box.innerHTML = '<p class="empty">برای دیدن سفارش‌ها وارد شوید.</p>'; return; }
+  const orders = out.orders || [];
+  if (!orders.length) { box.innerHTML = '<p class="empty">هنوز سفارشی ثبت نکرده‌اید.</p>'; return; }
+  box.innerHTML = orders.map((o) => {
+    const [label, kind] = statusFa[o.status] || ['نامشخص', ''];
+    return `<div class="order">
+      <div class="top"><span class="code">${o.code}</span>
+        <span class="pill ${kind}">${label}</span>
+        <span class="spacer"></span><span>${o.created_at || ''}</span></div>
+      <div class="title">${o.title} × ${fa(o.qty)}</div>
+      <div class="row" style="justify-content:space-between;margin-top:6px">
+        <span class="pill">${o.source === 'site' ? '🌐 سایت' : '🤖 ربات'}</span>
+        <b>${money(o.total)}</b>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ───────────────────────── boot ───────────────────────── */
+$('#year').textContent = new Date().getFullYear();
+saveCart();
+(async function boot() {
+  await loadCatalog();
+  const out = await api('/me');
+  if (out.ok) {
+    state.account = out.account;
+    $('#p-wallet').textContent = money(state.account.wallet);
+    $('#p-orders').textContent = fa(state.account.orders);
+    $('#p-tg').textContent = state.account.telegram_id ? '✅ متصل' : '— متصل نیست';
+    show('shop');
+  } else {
+    show('auth');
+  }
+  const health = await api('/health').catch(() => ({}));
+  if (health && health.ok === false) toast('سرویس ربات در حال راه‌اندازی است…');
+})();
+</script>
+</body>
+</html>

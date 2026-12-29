@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060c">
+<meta name="robots" content="noindex, nofollow">
+<title>پنل مدیریت فروش · دیجیتال ایکس‌ش</title>
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-700-normal.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-800-normal.woff2') format('woff2');font-weight:800;font-display:swap}
+:root{--bg:#05060c;--ink:#eaf1ff;--muted:#9fb0cc;--line:rgba(255,255,255,.1);
+ --glass:linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.02));
+ --brand:#5b8bff;--brand2:#4dd3ff;--ok:#3ddc97;--warn:#ffc857;--bad:#ff6b81;--r:20px;
+ --shadow:0 24px 60px rgba(0,0,0,.45)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Vazirmatn,system-ui,Tahoma,sans-serif;color:var(--ink);line-height:1.9;
+ background:radial-gradient(60% 45% at 90% -10%,rgba(91,139,255,.3),transparent 70%),
+ radial-gradient(45% 40% at 0% 20%,rgba(77,211,255,.14),transparent 70%),var(--bg);background-attachment:fixed}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 18px 80px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800}
+.logo i{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;font-style:normal;
+ background:linear-gradient(135deg,var(--brand2),var(--brand));color:#03121f;box-shadow:0 10px 24px rgba(77,211,255,.3)}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
+ backdrop-filter:blur(20px);padding:22px}
+.grid{display:grid;gap:14px}
+h1,h2,h3{margin:0 0 8px}h1{font-size:1.3rem}h2{font-size:1.05rem}h3{font-size:.92rem}
+.sub{color:var(--muted);font-size:.82rem;margin:0 0 12px}
+label{display:block;font-size:.78rem;color:var(--muted);margin:10px 0 5px}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+ background:rgba(255,255,255,.05);color:var(--ink);font:inherit;font-size:.85rem}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,255,.5);box-shadow:0 0 0 4px rgba(77,211,255,.12)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;cursor:pointer;font:inherit;
+ font-weight:800;font-size:.84rem;padding:10px 16px;border-radius:12px;transition:.18s;
+ background:linear-gradient(120deg,var(--brand2),var(--brand));color:#04121f;box-shadow:0 12px 26px rgba(77,211,255,.2)}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);box-shadow:none}
+.btn.ok{background:linear-gradient(120deg,var(--ok),#8ff0c4);color:#04231a;box-shadow:none}
+.btn.bad{background:linear-gradient(120deg,var(--bad),#ffb3bd);color:#2b0007;box-shadow:none}
+.btn.sm{padding:6px 11px;font-size:.76rem;border-radius:9px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.login{max-width:420px;margin:8vh auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:1px solid var(--line);background:rgba(255,255,255,.045);color:var(--muted);font:inherit;
+ font-size:.82rem;padding:8px 14px;border-radius:999px;cursor:pointer;transition:.18s}
+.tabs button.on{color:#04121f;font-weight:800;background:linear-gradient(120deg,var(--brand2),var(--brand));border-color:transparent}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.stat{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:1.15rem}.stat span{font-size:.74rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:8px}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle}
+th{color:var(--muted);font-weight:700;font-size:.74rem}
+tr:hover td{background:rgba(255,255,255,.02)}
+.pill{display:inline-block;font-size:.72rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);
+ background:rgba(255,255,255,.05);color:var(--muted)}
+.pill.ok{background:rgba(61,220,151,.16);color:#b6ffe0;border-color:rgba(61,220,151,.35)}
+.pill.warn{background:rgba(255,200,87,.16);color:#ffe6a3;border-color:rgba(255,200,87,.35)}
+.pill.bad{background:rgba(255,107,129,.16);color:#ffc2cb;border-color:rgba(255,107,129,.35)}
+.msg{display:none;margin-top:12px;font-size:.82rem;border-radius:11px;padding:9px 12px}
+.msg.err{display:block;background:rgba(255,107,129,.12);border:1px solid rgba(255,107,129,.35);color:#ffc2cb}
+.msg.ok{display:block;background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.35);color:#b6ffe0}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:.78rem;direction:ltr;display:inline-block}
+.hidden{display:none!important}
+.toast{position:fixed;inset-inline:0;bottom:22px;margin:auto;width:max-content;max-width:90vw;padding:11px 18px;
+ border-radius:13px;background:rgba(10,14,24,.95);border:1px solid var(--line);font-size:.83rem;
+ box-shadow:var(--shadow);opacity:0;transform:translateY(12px);transition:.24s;pointer-events:none;z-index:60}
+.toast.show{opacity:1;transform:none}
+.foot{margin-top:30px;text-align:center;color:var(--muted);font-size:.74rem;line-height:2}
+.foot b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><i>◆</i> پنل مدیریت فروش</div>
+    <span class="spacer"></span>
+    <span class="pill" id="conn">در حال اتصال…</span>
+    <button class="btn ghost sm hidden" id="logout">خروج</button>
+    <a class="btn ghost sm" href="/">بازگشت به سایت</a>
+  </header>
+
+  <!-- login -->
+  <section id="view-login" class="login card">
+    <h1>ورود مدیریت</h1>
+    <p class="sub">با همان رمز پنل ربات وارد شوید. نشست مدیریت فقط روی سرور اعتبارسنجی می‌شود.</p>
+    <form id="login-form">
+      <label>رمز عبور</label>
+      <input id="pass" type="password" autocomplete="current-password" required>
+      <div class="row" style="margin-top:14px"><button class="btn" type="submit">ورود</button></div>
+    </form>
+    <div class="msg" id="login-msg"></div>
+  </section>
+
+  <!-- dashboard -->
+  <section id="view-dash" class="hidden">
+    <div class="tabs" id="tabs">
+      <button data-tab="overview" class="on">نمای کلی</button>
+      <button data-tab="orders">سفارش‌ها</button>
+      <button data-tab="products">محصولات</button>
+      <button data-tab="users">کاربران</button>
+      <button data-tab="coupons">کدهای تخفیف</button>
+      <button data-tab="settings">تنظیمات</button>
+      <button data-tab="broadcast">پیام همگانی</button>
+    </div>
+
+    <div id="tab-overview" class="grid">
+      <div class="card">
+        <h2>آمار زنده</h2>
+        <div class="stats" id="stat-box"></div>
+        <p class="sub" style="margin-top:12px">نرخ‌ها: <span id="rates" class="mono">—</span></p>
+      </div>
+      <div class="card">
+        <div class="row"><h2 style="margin:0">آخرین رویدادها</h2><span class="spacer"></span>
+          <button class="btn ghost sm" data-refresh>به‌روزرسانی</button></div>
+        <table><tbody id="log-body"></tbody></table>
+      </div>
+    </div>
+
+    <div id="tab-orders" class="card hidden">
+      <div class="row"><h2 style="margin:0">سفارش‌ها</h2><span class="spacer"></span>
+        <button class="btn ghost sm" data-refresh>به‌روزرسانی</button></div>
+      <table>
+        <thead><tr><th>کد</th><th>محصول</th><th>مبلغ</th><th>منبع</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+        <tbody id="order-body"></tbody>
+      </table>
+    </div>
+
+    <div id="tab-products" class="card hidden">
+      <div class="row"><h2 style="margin:0">محصولات</h2><span class="spacer"></span>
+        <button class="btn ghost sm" data-refresh>به‌روزرسانی</button></div>
+      <table>
+        <thead><tr><th>محصول</th><th>قیمت (تومان)</th><th>موجودی</th><th>فعال</th><th>ذخیره</th></tr></thead>
+        <tbody id="product-body"></tbody>
+      </table>
+    </div>
+
+    <div id="tab-users" class="card hidden">
+      <div class="row"><h2 style="margin:0">کاربران سایت</h2><span class="spacer"></span>
+        <input id="user-q" placeholder="جست‌وجو: @username یا آیدی" style="max-width:240px">
+        <button class="btn sm" id="user-search">جست‌وجو</button></div>
+      <h3 style="margin-top:18px">حساب‌های سایت</h3>
+      <table><thead><tr><th>ایمیل</th><th>نام</th><th>تلگرام</th><th>آخرین ورود</th></tr></thead>
+        <tbody id="account-body"></tbody></table>
+      <h3 style="margin-top:18px">کاربران تلگرام</h3>
+      <table><thead><tr><th>کاربر</th><th>نام</th><th>کیف پول</th><th>خرید کل</th><th>سفارش</th><th>کیف پول ±</th></tr></thead>
+        <tbody id="user-body"></tbody></table>
+    </div>
+
+    <div id="tab-coupons" class="card hidden">
+      <h2>کد تخفیف جدید</h2>
+      <div class="row" style="align-items:end">
+        <div><label>کد</label><input id="cp-code" placeholder="OFF20" style="max-width:180px"></div>
+        <div><label>درصد</label><input id="cp-percent" type="number" min="1" max="90" value="10" style="max-width:110px"></div>
+        <div><label>سقف استفاده (۰ = بی‌نهایت)</label><input id="cp-uses" type="number" min="0" value="0" style="max-width:150px"></div>
+        <button class="btn" id="cp-add">ساخت کد</button>
+      </div>
+      <table style="margin-top:16px"><thead><tr><th>کد</th><th>درصد</th><th>استفاده‌شده</th><th>سقف</th></tr></thead>
+        <tbody id="coupon-body"></tbody></table>
+    </div>
+
+    <div id="tab-settings" class="card hidden">
+      <h2>تنظیمات فروشگاه</h2>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
+        <div><label>آدرس سایت</label><input id="st-site_url" placeholder="https://digitalxsh.ir"></div>
+        <div><label>گروه گزارشات خرید (chat id)</label><input id="st-report_chat_id" placeholder="-100…"></div>
+        <div><label>شماره کارت</label><input id="st-card_number" placeholder="6037-…"></div>
+        <div><label>نام صاحب کارت</label><input id="st-card_holder" placeholder="…"></div>
+        <div><label>حالت تعمیرات (۰/۱)</label><input id="st-maintenance" placeholder="0"></div>
+        <div><label>تخفیف وفاداری (۰/۱)</label><input id="st-loyalty_enabled" placeholder="1"></div>
+        <div><label>خرید هدیه (۰/۱)</label><input id="st-gift_enabled" placeholder="1"></div>
+        <div><label>آستانه موجودی کم</label><input id="st-low_stock_threshold" placeholder="3"></div>
+      </div>
+      <div class="row" style="margin-top:16px"><button class="btn" id="st-save">ذخیره تنظیمات</button></div>
+      <div class="msg" id="set-msg"></div>
+    </div>
+
+    <div id="tab-broadcast" class="card hidden">
+      <h2>پیام همگانی (تکی برای همه)</h2>
+      <p class="sub">متن با فرمت HTML تلگرام ارسال می‌شود. برای یک کاربر خاص، از پنل ربات یا دستور <span class="mono">/send</span> استفاده کنید.</p>
+      <textarea id="bc-text" rows="4" placeholder="متن پیام…"></textarea>
+      <div class="row" style="margin-top:12px"><button class="btn" id="bc-send">ارسال به همه</button></div>
+      <div class="msg" id="bc-msg"></div>
+    </div>
+  </section>
+
+  <p class="foot">پنل مدیریت فروش DigitalXSh · طراحی <b>امیرسام نامدار حاجی خانلو</b> با همراهی <b>AI AGENT</b> و <b>ARENA</b></p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fa = (n) => Number(n || 0).toLocaleString('fa-IR');
+const money = (n) => fa(n) + ' تومان';
+let toastTimer = 0, snapshot = null;
+
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+async function api(path, payload) {
+  const res = await fetch('/api/shop' + path, {
+    method: payload === undefined ? 'GET' : 'POST',
+    headers: payload === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+    credentials: 'same-origin'
+  });
+  let data = {};
+  try { data = await res.json(); } catch { data = { ok: false }; }
+  data.status = res.status;
+  return data;
+}
+function msg(sel, text, kind = 'err') {
+  const el = $(sel); el.className = 'msg ' + kind; el.textContent = text;
+  if (!text) el.className = 'msg';
+}
+
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = await api('/admin/login', { password: $('#pass').value });
+  if (out.ok) { await boot(); return; }
+  msg('#login-msg', out.status === 429 ? 'تلاش‌های زیاد؛ چند دقیقه بعد امتحان کنید.' : 'رمز اشتباه است.');
+});
+$('#logout').addEventListener('click', async () => {
+  await api('/admin/logout', {});
+  location.reload();
+});
+
+$$('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'broadcast']) {
+    $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  }
+}));
+$$('[data-refresh]').forEach((b) => b.addEventListener('click', loadSummary));
+
+function renderSummary(data) {
+  snapshot = data;
+  const s = data.stats || {};
+  const stats = [
+    [fa(s.orders_all || 0), 'کل سفارش‌ها'],
+    [fa(s.users || 0), 'کاربران ربات'],
+    [fa(s.today_orders || 0), 'سفارش امروز'],
+    [money(s.revenue || 0), 'مجموع فروش'],
+    [fa(s.web || 0), 'حساب‌های سایت'],
+    [fa(s.site_orders || 0), 'سفارش از سایت']
+  ];
+  $('#stat-box').innerHTML = stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  const r = data.rates || {};
+  $('#rates').textContent = ['ton_toman', 'stars_toman', 'usd_toman']
+    .map((k) => `${k}: ${r[k] ? fa(r[k]) : '—'}`).join('  ·  ');
+
+  $('#log-body').innerHTML = (data.logs || []).map((l) =>
+    `<tr><td><span class="pill">${l.action}</span></td><td class="mono">${l.user_id}</td><td>${l.created_at}</td></tr>`
+  ).join('') || '<tr><td class="sub">—</td></tr>';
+
+  $('#order-body').innerHTML = (data.orders || []).map((o) => {
+    const kind = { pending: 'warn', review: 'warn', approved: 'ok', rejected: 'bad' }[o.status] || '';
+    const label = { pending: 'در انتظار', review: 'بررسی', approved: 'تأیید', rejected: 'رد' }[o.status] || o.status;
+    const buttons = o.status === 'approved' || o.status === 'rejected' ? '' :
+      `<button class="btn ok sm" data-order="${o.id}" data-status="approved">تأیید</button>
+       <button class="btn bad sm" data-order="${o.id}" data-status="rejected">رد</button>`;
+    return `<tr><td class="mono">${o.code}</td><td>${o.title} × ${fa(o.qty)}</td><td>${money(o.total)}</td>
+      <td><span class="pill">${o.source === 'site' ? '🌐 سایت' : '🤖 ربات'}</span></td>
+      <td><span class="pill ${kind}">${label}</span></td><td>${buttons}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="sub">سفارشی نیست.</td></tr>';
+  $$('[data-order]').forEach((b) => b.addEventListener('click', async () => {
+    const out = await api('/admin/order', { id: Number(b.dataset.order), status: b.dataset.status });
+    if (out.ok) { toast('وضعیت سفارش به‌روز شد ✅'); loadSummary(); } else toast('خطا در تغییر وضعیت');
+  }));
+
+  $('#product-body').innerHTML = (data.products || []).map((p) => `
+    <tr><td>${p.emoji || '📦'} ${p.title}</td>
+      <td><input type="number" value="${p.price}" data-p-price="${p.id}" style="max-width:130px"></td>
+      <td><input type="number" value="${p.stock}" data-p-stock="${p.id}" style="max-width:90px"></td>
+      <td><input type="checkbox" ${p.active ? 'checked' : ''} data-p-active="${p.id}"></td>
+      <td><button class="btn sm" data-p-save="${p.id}">ذخیره</button></td></tr>`).join('');
+  $$('[data-p-save]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.pSave;
+    const price = Number($(`[data-p-price="${id}"]`).value);
+    const stock = Number($(`[data-p-stock="${id}"]`).value);
+    const active = $(`[data-p-active="${id}"]`).checked ? 1 : 0;
+    const out = await api('/admin/product', { id: Number(id), price, stock, active });
+    toast(out.ok ? 'محصول ذخیره شد ✅' : 'ذخیره نشد');
+    if (out.ok) loadSummary();
+  }));
+
+  $('#account-body').innerHTML = (data.accounts || []).map((a) => `
+    <tr><td class="mono">${a.email}</td><td>${a.name || '—'}</td>
+      <td class="mono">${a.telegram_id ? fa(a.telegram_id) : '—'}</td><td>${a.last_login || '—'}</td></tr>`
+  ).join('') || '<tr><td colspan="4" class="sub">حسابی ثبت نشده.</td></tr>';
+
+  renderUsers(snapshot.users || []);
+  $('#coupon-body').innerHTML = (data.coupons || []).map((c) => `
+    <tr><td class="mono">${c.code}</td><td>${fa(c.percent)}٪</td><td>${fa(c.used)}</td>
+      <td>${c.uses ? fa(c.uses) : 'بی‌نهایت'}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="sub">کدی ساخته نشده.</td></tr>';
+
+  const st = data.settings || {};
+  for (const key of ['site_url', 'report_chat_id', 'card_number', 'card_holder', 'maintenance',
+                     'loyalty_enabled', 'gift_enabled', 'low_stock_threshold']) {
+    const el = $('#st-' + key);
+    if (el && document.activeElement !== el) el.value = st[key] ?? '';
+  }
+  $('#conn').textContent = 'متصل ✅';
+  $('#conn').className = 'pill ok';
+  $('#logout').classList.remove('hidden');
+}
+function renderUsers(users) {
+  $('#user-body').innerHTML = users.map((u) => `
+    <tr><td class="mono">${u.username ? '@' + u.username : fa(u.user_id)}</td><td>${u.first_name || '—'}</td>
+      <td>${money(u.wallet)}</td><td>${money(u.spend)}</td><td>${fa(u.orders)}</td>
+      <td><button class="btn ghost sm" data-w-plus="${u.user_id}">+</button>
+        <button class="btn ghost sm" data-w-minus="${u.user_id}">−</button></td></tr>`).join('')
+    || '<tr><td colspan="6" class="sub">کاربری پیدا نشد.</td></tr>';
+  $$('[data-w-plus]').forEach((b) => b.addEventListener('click', () => walletAsk(b.dataset.wPlus, 1)));
+  $$('[data-w-minus]').forEach((b) => b.addEventListener('click', () => walletAsk(b.dataset.wMinus, -1)));
+}
+async function walletAsk(uid, sign) {
+  const amount = prompt(sign > 0 ? 'مبلغ افزایش (تومان):' : 'مبلغ کاهش (تومان):', '100000');
+  if (!amount) return;
+  const out = await api('/admin/wallet', { user_id: Number(uid), delta: sign * Number(String(amount).replace(/\D/g, '')) });
+  if (out.ok) { toast('کیف پول: ' + money(out.wallet)); loadSummary(); } else toast('خطا');
+}
+async function loadSummary() {
+  const data = await api('/admin/summary');
+  if (!data.ok) {
+    $('#conn').textContent = data.status === 401 ? 'نیاز به ورود' : 'قطع';
+    $('#conn').className = 'pill bad';
+    if (data.status === 401) {
+      $('#view-login').classList.remove('hidden');
+      $('#view-dash').classList.add('hidden');
+    }
+    return;
+  }
+  $('#view-login').classList.add('hidden');
+  $('#view-dash').classList.remove('hidden');
+  renderSummary(data);
+  loadUsers('');
+}
+async function loadUsers(q) {
+  const out = await api('/admin/users' + (q ? '?q=' + encodeURIComponent(q) : ''));
+  if (out.ok) renderUsers(out.users || []);
+}
+$('#user-search').addEventListener('click', () => loadUsers($('#user-q').value.trim()));
+$('#cp-add').addEventListener('click', async () => {
+  const out = await api('/admin/coupon', {
+    code: $('#cp-code').value.trim(), percent: Number($('#cp-percent').value), uses: Number($('#cp-uses').value)
+  });
+  toast(out.ok ? 'کد ساخته شد ✅' : 'کد ساخته نشد');
+  if (out.ok) loadSummary();
+});
+$('#st-save').addEventListener('click', async () => {
+  const keys = ['site_url', 'report_chat_id', 'card_number', 'card_holder', 'maintenance',
+                'loyalty_enabled', 'gift_enabled', 'low_stock_threshold'];
+  let ok = true;
+  for (const key of keys) {
+    const value = $('#st-' + key)?.value ?? '';
+    const out = await api('/admin/setting', { key, value });
+    if (!out.ok) ok = false;
+  }
+  msg('#set-msg', ok ? '✅ تنظیمات ذخیره شد.' : 'برخی مقادیر ذخیره نشد.', ok ? 'ok' : 'err');
+  toast(ok ? 'ذخیره شد ✅' : 'خطا در ذخیره');
+});
+$('#bc-send').addEventListener('click', async () => {
+  const text = $('#bc-text').value.trim();
+  if (!text) return msg('#bc-msg', 'متن خالی است.');
+  if (!confirm('پیام برای همه کاربران ربات ارسال شود؟')) return;
+  const out = await api('/admin/broadcast', { text });
+  if (out.ok) msg('#bc-msg', `✅ ارسال شد: ${fa(out.sent)} موفق · ${fa(out.failed)} ناموفق`, 'ok');
+  else msg('#bc-msg', out.status === 503 ? 'توکن ربات در دسترس نیست.' : 'ارسال نشد.');
+});
+
+async function boot() {
+  const data = await api('/admin/summary');
+  if (!data.ok) {
+    $('#view-login').classList.remove('hidden');
+    $('#view-dash').classList.add('hidden');
+    return;
+  }
+  $('#view-login').classList.add('hidden');
+  $('#view-dash').classList.remove('hidden');
+  renderSummary(data);
+  loadUsers('');
+  setInterval(() => { if (!document.hidden) loadSummary(); }, 60000);
+}
+boot();
+</script>
+</body>
+</html>

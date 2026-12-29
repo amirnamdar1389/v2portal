@@ -32,6 +32,8 @@ from urllib.parse import parse_qs, urlparse
 from .api import Api, TelegramError
 from . import __version__
 from . import emoji as emoji_lib
+from . import site as site_lib
+from . import ui
 from .rates import Rates
 from .store import Store
 
@@ -637,6 +639,25 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
         <input name="stars_markup_percent" value="{html.escape(settings.get('stars_markup_percent','12'))}" class="mono"></div>
       <div class="field"><label>مارک‌آپ گرام (٪)</label>
         <input name="ton_markup_percent" value="{html.escape(settings.get('ton_markup_percent','3'))}" class="mono"></div>
+      <div class="field"><label>گروه گزارشات خرید (chat id)</label>
+        <input name="report_chat_id" value="{html.escape(settings.get('report_chat_id',''))}" class="mono" placeholder="-100…"></div>
+      <div class="field"><label>آدرس سایت</label>
+        <input name="site_url" value="{html.escape(settings.get('site_url',''))}" class="mono" placeholder="https://digitalxsh.ir"></div>
+      <div class="field"><label>حالت تعمیرات</label>
+        <select name="maintenance">
+          <option value="0" {'selected' if settings.get('maintenance','0')=='0' else ''}>خاموش</option>
+          <option value="1" {'selected' if settings.get('maintenance')=='1' else ''}>روشن</option>
+        </select></div>
+      <div class="field"><label>تخفیف وفاداری</label>
+        <select name="loyalty_enabled">
+          <option value="1" {'selected' if settings.get('loyalty_enabled','1')=='1' else ''}>روشن</option>
+          <option value="0" {'selected' if settings.get('loyalty_enabled')=='0' else ''}>خاموش</option>
+        </select></div>
+      <div class="field"><label>خرید هدیه (برای دوستم)</label>
+        <select name="gift_enabled">
+          <option value="1" {'selected' if settings.get('gift_enabled','1')=='1' else ''}>روشن</option>
+          <option value="0" {'selected' if settings.get('gift_enabled')=='0' else ''}>خاموش</option>
+        </select></div>
       <div class="field"><label>ایموجی پرمیوم</label>
         <select name="emoji_premium">
           <option value="1" {'selected' if settings.get('emoji_premium','1')=='1' else ''}>روشن</option>
@@ -754,6 +775,8 @@ class PanelHandler(BaseHTTPRequestHandler):
     def route_get(self) -> None:
         path = urlparse(self.path).path.rstrip("/") or "/"
         cfg = load_config()
+        if path.startswith("/site/"):
+            return self.handle_site(path, cfg)
         if path in ("/bot", "/"):
             if not cfg:
                 return self._send(200, setup_page())
@@ -810,6 +833,9 @@ class PanelHandler(BaseHTTPRequestHandler):
     def route_post(self) -> None:
         path = urlparse(self.path).path.rstrip("/") or "/"
 
+        if path.startswith("/site/"):
+            return self.handle_site(path, load_config())
+
         if path == "/bot/setup":
             return self.handle_setup()
 
@@ -834,7 +860,8 @@ class PanelHandler(BaseHTTPRequestHandler):
                             "ton_price_toman", "usdt_trc20", "wallet_reward_percent",
                             "stars_pay_enabled", "rate_ttl", "usd_toman_manual", "stars_usd",
                             "stars_markup_percent", "ton_markup_percent", "emoji_premium",
-                            "emoji_overrides"):
+                            "emoji_overrides", "report_chat_id", "site_url", "maintenance",
+                            "loyalty_enabled", "gift_enabled", "low_stock_threshold"):
                     if key in form:
                         store.set_setting(key, form[key].strip())
                 raw = (form.get("emoji_overrides") or "").strip()
@@ -879,6 +906,324 @@ class PanelHandler(BaseHTTPRequestHandler):
         return self._send(404, "not found", "text/plain; charset=utf-8")
 
     # --------------------------------------------------------------- setup
+    # ══════════════════════════════════════════════ v1.5.0 website API
+    def _json_body(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(min(length, 400_000)).decode("utf-8", "replace")
+        try:
+            data = json.loads(raw or "{}")
+            return data if isinstance(data, dict) else {}
+        except json.JSONDecodeError:
+            return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
+
+    def _json(self, status: int, payload: dict[str, Any]) -> None:
+        self._send(status, json.dumps(payload, ensure_ascii=False), "application/json; charset=utf-8")
+
+    def _admin_token(self) -> bool:
+        """Validate the site-admin cookie that Node forwards as a header."""
+        cfg = load_config() or {}
+        secret = cfg.get("session_secret", "")
+        token = (self.headers.get("X-DXS-Site-Admin") or "").strip()
+        if not secret or "." not in token:
+            return False
+        exp_s, sig = token.split(".", 1)
+        if not exp_s.isdigit() or int(exp_s) < time.time():
+            return False
+        return hmac.compare_digest(sig, sign(secret, int(exp_s)))
+
+    def _account_from(self, data: dict[str, Any], query: dict[str, list[str]]) -> tuple[Store | None, Any]:
+        store = open_store()
+        if not store:
+            return None, None
+        token = (data.get("token") or (query.get("token", [""])[0])
+                 or (self.headers.get("Authorization") or "").replace("Bearer ", "").strip())
+        sess = store.web_session(token)
+        if not sess:
+            return store, None
+        return store, store.web_account(sess["account_id"])
+
+    def handle_site(self, path: str, cfg: dict[str, Any] | None) -> None:
+        query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+        data = self._json_body() if self.command == "POST" else {}
+        cfg = cfg or {}
+        store = open_store()
+        if path == "/site/health":
+            return self._json(200, {"ok": True, "version": __version__, "db": bool(store),
+                                    "web": store.web_count() if store else 0,
+                                    "configured": bool(cfg)})
+        if not store:
+            return self._json(503, {"ok": False, "error": "db_unavailable"})
+
+        if path == "/site/catalog":
+            return self._json(200, {"ok": True, **site_lib.catalog(store)})
+
+        if path == "/site/register":
+            email = str(data.get("email") or "").strip().lower()
+            password = str(data.get("password") or "")
+            name = str(data.get("name") or "").strip()
+            if not site_lib.valid_email(email):
+                return self._json(400, {"ok": False, "error": "bad_email"})
+            if len(password) < 8:
+                return self._json(400, {"ok": False, "error": "weak_password"})
+            if store.web_account_by_email(email):
+                return self._json(409, {"ok": False, "error": "email_taken"})
+            pw_hash, salt = site_lib.hash_password(password)
+            acc_id = store.create_web_account(email, pw_hash, salt, name)
+            token = store.create_web_session(acc_id)
+            store.log(0, "web_register", email)
+            return self._json(200, {"ok": True, "token": token,
+                                    "account": self._account_public(store, store.web_account(acc_id))})
+
+        if path == "/site/login":
+            email = str(data.get("email") or "").strip().lower()
+            password = str(data.get("password") or "")
+            acc = store.web_account_by_email(email)
+            if not acc or not site_lib.verify_password(password, acc["pass_hash"], acc["salt"]):
+                time.sleep(0.4)
+                return self._json(401, {"ok": False, "error": "bad_credentials"})
+            token = store.create_web_session(acc["id"])
+            store.touch_web_login(acc["id"])
+            return self._json(200, {"ok": True, "token": token,
+                                    "account": self._account_public(store, acc)})
+
+        if path == "/site/botcode":
+            code = str(data.get("code") or "").strip()
+            tg_id = store.consume_web_code(code)
+            if not tg_id:
+                return self._json(401, {"ok": False, "error": "bad_code"})
+            acc = store.web_account_by_tg(tg_id)
+            if not acc:
+                email = f"tg{tg_id}@telegram.local"
+                pw_hash, salt = site_lib.hash_password(secrets.token_urlsafe(24))
+                user = store.user(tg_id)
+                acc_id = store.create_web_account(email, pw_hash, salt,
+                                                  (user["first_name"] if user else "") or "", tg_id)
+                acc = store.web_account(acc_id)
+            token = store.create_web_session(acc["id"])
+            store.touch_web_login(acc["id"])
+            return self._json(200, {"ok": True, "token": token,
+                                    "account": self._account_public(store, acc)})
+
+        if path == "/site/logout":
+            token = str(data.get("token") or "")
+            store.delete_web_session(token)
+            return self._json(200, {"ok": True})
+
+        if path == "/site/me":
+            store, acc = self._account_from(data, query)
+            if not acc:
+                return self._json(401, {"ok": False, "error": "unauthorized"})
+            return self._json(200, {"ok": True, "account": self._account_public(store, acc)})
+
+        if path == "/site/orders":
+            store, acc = self._account_from(data, query)
+            if not acc:
+                return self._json(401, {"ok": False, "error": "unauthorized"})
+            orders = [{"id": o["id"], "code": o["code"], "title": o["title"], "qty": o["qty"],
+                       "total": o["total"], "status": o["status"], "method": o["method"],
+                       "source": o["source"], "created_at": str(o["created_at"] or "")[:16]}
+                      for o in site_lib.orders_for(store, acc)]
+            return self._json(200, {"ok": True, "orders": orders})
+
+        if path == "/site/checkout":
+            store, acc = self._account_from(data, query)
+            if not acc:
+                return self._json(401, {"ok": False, "error": "unauthorized"})
+            items = data.get("items") or []
+            if not isinstance(items, list):
+                return self._json(400, {"ok": False, "error": "bad_items"})
+            result = site_lib.checkout(store, cfg, acc, items,
+                                       method=str(data.get("method") or "card"),
+                                       note=str(data.get("note") or ""),
+                                       recipient=str(data.get("recipient") or ""))
+            store.log(int(acc["telegram_id"] or 0), "web_checkout",
+                      f"{len(result.get('orders', []))} items")
+            return self._json(200 if result.get("ok") else 400, result)
+
+        # ── admin ────────────────────────────────────────────────────────
+        if path == "/site/admin/login":
+            password = str(data.get("password") or "")
+            if not cfg:
+                return self._json(503, {"ok": False, "error": "not_configured"})
+            if not verify_password(password, cfg):
+                time.sleep(0.6)
+                return self._json(401, {"ok": False, "error": "bad_password"})
+            exp = int(time.time()) + 8 * 3600
+            cookie = f"{exp}.{sign(cfg.get('session_secret', ''), exp)}"
+            return self._json(200, {"ok": True, "session": cookie, "expires": exp})
+
+        if not self._admin_token():
+            return self._json(401, {"ok": False, "error": "unauthorized"})
+
+        if path == "/site/admin/summary":
+            stats = store.stats()
+            orders = []
+            for o in store.q("SELECT * FROM orders ORDER BY id DESC LIMIT 40"):
+                orders.append({"id": o["id"], "code": o["code"], "title": o["title"], "qty": o["qty"],
+                               "total": o["total"], "status": o["status"], "method": o["method"],
+                               "source": o["source"], "created_at": str(o["created_at"] or "")[:16],
+                               "user_id": o["user_id"], "username": o["buyer_username"] or ""})
+            products = [{"id": p["id"], "title": p["title_fa"], "emoji": p["emoji"],
+                         "price": p["price_toman"], "stock": p["stock"], "active": p["active"],
+                         "category_id": p["category_id"]}
+                        for p in store.products(active_only=False)]
+            coupons = [{"code": c["code"], "percent": c["percent"], "uses": c["max_uses"],
+                        "used": c["used"], "active": c["active"]}
+                       for c in store.q("SELECT * FROM coupons ORDER BY code LIMIT 30")]
+            accounts = [{"id": a["id"], "email": a["email"], "name": a["name"],
+                         "telegram_id": a["telegram_id"], "last_login": str(a["last_login"] or "")[:16],
+                         "created_at": str(a["created_at"] or "")[:16]} for a in store.web_accounts(40)]
+            logs = [{"action": l["action"], "user_id": l["user_id"],
+                     "created_at": str(l["created_at"] or "")[:16]}
+                    for l in store.recent_logs(25)]
+            return self._json(200, {
+                "ok": True, "stats": stats, "orders": orders, "products": products,
+                "coupons": coupons, "accounts": accounts, "logs": logs,
+                "settings": {k: store.setting(k, "") for k in
+                             ("site_url", "report_chat_id", "maintenance", "card_number",
+                              "card_holder", "stars_pay_enabled", "loyalty_enabled", "gift_enabled")},
+                "rates": rates_snapshot(store),
+            })
+
+        if path == "/site/admin/product":
+            try:
+                pid = int(data.get("id"))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_id"})
+            product = store.product(pid)
+            if not product:
+                return self._json(404, {"ok": False, "error": "not_found"})
+            price = data.get("price")
+            stock = data.get("stock")
+            active = data.get("active")
+            if price is not None:
+                try:
+                    store.x("UPDATE products SET price_toman=? WHERE id=?", (max(0, int(price)), pid))
+                except (TypeError, ValueError):
+                    return self._json(400, {"ok": False, "error": "bad_price"})
+            if stock is not None:
+                try:
+                    store.x("UPDATE products SET stock=? WHERE id=?", (max(0, int(stock)), pid))
+                except (TypeError, ValueError):
+                    return self._json(400, {"ok": False, "error": "bad_stock"})
+            if active is not None:
+                store.x("UPDATE products SET active=? WHERE id=?", (1 if active else 0, pid))
+            store.log(0, "web_product_update", f"{pid} {data}")
+            return self._json(200, {"ok": True, "product": site_lib.product_public(store, store.product(pid))})
+
+        if path == "/site/admin/order":
+            try:
+                oid = int(data.get("id"))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_id"})
+            status = str(data.get("status") or "")
+            if status not in ("pending", "review", "approved", "rejected"):
+                return self._json(400, {"ok": False, "error": "bad_status"})
+            order = store.order(oid)
+            if not order:
+                return self._json(404, {"ok": False, "error": "not_found"})
+            store.set_order_status(oid, status, 0)
+            order = store.order(oid)
+            api = site_lib.api_for(cfg)
+            site_lib.report_order(store, cfg, api, order, status)
+            if order["user_id"] and api:
+                try:
+                    api.send_message(order["user_id"],
+                                     ui.T("fa", "order_approved", code=order["code"],
+                                          delivery=order["title"] + " ✅")
+                                     if status == "approved" else
+                                     ui.T("fa", "order_rejected", code=order["code"], reason="—"))
+                except TelegramError:
+                    pass
+            return self._json(200, {"ok": True})
+
+        if path == "/site/admin/users":
+            q = (query.get("q", [""])[0] or "").strip()
+            rows = []
+            if q:
+                user = store.find_user(q)
+                if user:
+                    rows.append({"user_id": user["user_id"], "username": user["username"],
+                                 "first_name": user["first_name"], "wallet": user["wallet"],
+                                 "spend": user["spend"], "orders": user["orders_count"]})
+            else:
+                for u in store.q("SELECT * FROM users ORDER BY last_seen DESC LIMIT 30"):
+                    rows.append({"user_id": u["user_id"], "username": u["username"],
+                                 "first_name": u["first_name"], "wallet": u["wallet"],
+                                 "spend": u["spend"], "orders": u["orders_count"]})
+            return self._json(200, {"ok": True, "users": rows})
+
+        if path == "/site/admin/wallet":
+            try:
+                uid = int(data.get("user_id"))
+                delta = int(data.get("delta"))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_input"})
+            wallet = store.adjust_wallet(uid, delta)
+            store.log(0, "web_wallet", f"{uid} {delta}")
+            return self._json(200, {"ok": True, "wallet": wallet})
+
+        if path == "/site/admin/coupon":
+            code = str(data.get("code") or "").strip().upper()[:24]
+            if not code:
+                return self._json(400, {"ok": False, "error": "bad_code"})
+            try:
+                percent = max(1, min(90, int(data.get("percent") or 10)))
+                uses = max(0, int(data.get("uses") or 0))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_numbers"})
+            store.add_coupon(code, percent, uses)
+            return self._json(200, {"ok": True, "coupon": {"code": code, "percent": percent, "uses": uses}})
+
+        if path == "/site/admin/setting":
+            key = str(data.get("key") or "")
+            allowed = {"site_url", "report_chat_id", "maintenance", "card_number", "card_holder",
+                       "loyalty_enabled", "gift_enabled", "low_stock_threshold", "web_login_ttl",
+                       "quick_amounts", "min_topup", "maintenance_text"}
+            if key not in allowed:
+                return self._json(400, {"ok": False, "error": "not_allowed"})
+            store.set_setting(key, str(data.get("value") or "")[:400])
+            store.log(0, "web_setting", key)
+            return self._json(200, {"ok": True, "settings": {k: store.setting(k, "") for k in allowed}})
+
+        if path == "/site/admin/broadcast":
+            body = str(data.get("text") or "").strip()
+            if not body:
+                return self._json(400, {"ok": False, "error": "empty"})
+            api = site_lib.api_for(cfg)
+            if not api:
+                return self._json(503, {"ok": False, "error": "bot_offline"})
+            sent = failed = 0
+            for target in store.all_user_ids():
+                try:
+                    api.send_message(target, body)
+                    sent += 1
+                    time.sleep(0.04)
+                except TelegramError:
+                    failed += 1
+            store.add_broadcast(0, body)
+            store.log(0, "web_broadcast", f"{sent}/{failed}")
+            return self._json(200, {"ok": True, "sent": sent, "failed": failed})
+
+        if path == "/site/admin/rates":
+            snap = Rates(store).refresh(force=True) if data.get("refresh") else rates_snapshot(store)
+            return self._json(200, {"ok": True, "rates": snap})
+
+        return self._json(404, {"ok": False, "error": "not_found"})
+
+    @staticmethod
+    def _account_public(store: Store, acc: Any) -> dict[str, Any]:
+        user = store.user(int(acc["telegram_id"])) if acc["telegram_id"] else None
+        return {
+            "id": acc["id"], "email": acc["email"], "name": acc["name"] or "",
+            "telegram_id": acc["telegram_id"], "username": (user["username"] if user else "") or "",
+            "wallet": int(user["wallet"] or 0) if user else 0,
+            "orders": int(user["orders_count"] or 0) if user else 0,
+            "created_at": str(acc["created_at"] or "")[:16],
+        }
+
     def handle_setup(self) -> None:
         if load_config():
             return self._send(400, setup_page("ربات قبلاً راه‌اندازی شده است."))

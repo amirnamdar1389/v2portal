@@ -77,8 +77,11 @@ def msg(uid, text, **extra):
     return m
 
 
-def cb(uid, data):
-    return {"id": "cb1", "from": {"id": uid, "first_name": "Tester"}, "data": data,
+def cb(uid, data, username=None):
+    who = {"id": uid, "first_name": "Tester"}
+    if username:
+        who["username"] = username
+    return {"id": "cb1", "from": who, "data": data,
             "message": {"message_id": 5, "chat": {"id": uid}}}
 
 
@@ -87,6 +90,16 @@ api = FakeApi()
 app = BotApp(api, db, {"bot_username": "dxs_test_bot"})
 ADMIN = 777
 USER = 555
+
+
+def order_for(pid, qty=1, friend=None):
+    """Walk the v1.5.0 order form: qty → «for me / for a friend» → order."""
+    app.handle_update({"callback_query": cb(USER, f"pm:{pid}:{qty}")})
+    if friend:
+        app.handle_update({"callback_query": cb(USER, f"gf:friend:{pid}:{qty}")})
+        app.handle_update({"message": msg(USER, friend)})
+    else:
+        app.handle_update({"callback_query": cb(USER, f"gf:self:{pid}:{qty}")})
 
 print("\n── bootstrap ──")
 db.set_setting("admins", str(ADMIN))
@@ -117,6 +130,8 @@ print("\n── user: qty → order → card payment ──")
 app.handle_update({"callback_query": cb(USER, f"buy:{pid}")})
 app.handle_update({"callback_query": cb(USER, f"qty:{pid}:2")})
 app.handle_update({"callback_query": cb(USER, f"pm:{pid}:2")})
+ok("برای کیست" in api.texts()[-1], "gift choice screen (for me / for a friend)")
+app.handle_update({"callback_query": cb(USER, f"gf:self:{pid}:2")})
 ok("روش پرداخت" in api.texts()[-1], "payment methods screen")
 order = db.orders(user_id=USER)[0]
 ok(order["qty"] == 2, "order quantity = 2", order["qty"])
@@ -177,7 +192,7 @@ ok(db.setting("card_number") == "6037-1111-2222-3333", "setting updated from adm
 
 print("\n── user: coupon flow on a fresh order ──")
 prod = db.products()[0]
-app.handle_update({"callback_query": cb(USER, f"pm:{prod['id']}:1")})
+order_for(prod["id"], 1)
 o2 = db.orders(user_id=USER)[0]
 app.handle_update({"callback_query": cb(USER, f"cpn:{o2['id']}")})
 app.handle_update({"message": msg(USER, "OFF20")})
@@ -187,6 +202,10 @@ ok(o2b["total"] < o2b["amount"], "total reduced", f'{o2b["total"]}<{o2b["amount"
 
 print("\n── user: tickets ──")
 app.handle_update({"callback_query": cb(USER, "support")})
+ok(any("پاسخ‌های سریع" in t for t in api.texts()), "support opens the self-service FAQ")
+app.handle_update({"callback_query": cb(USER, "faq:q2")})
+ok(any("کارت‌به‌کارت" in t for t in api.texts()), "FAQ answer replies instantly")
+app.handle_update({"callback_query": cb(USER, "ticket:new")})
 app.handle_update({"message": msg(USER, "سلام، کمک لازم دارم")})
 ok(any("تیکت جدید" in t for t in api.texts()), "admin notified about ticket")
 ticket = db.open_tickets()[0]
@@ -198,7 +217,7 @@ print("\n── Stars gateway (must stay disabled) ──")
 app.hits.clear()
 p_stars = next(p for p in db.products() if p["price_mode"] == "stars")
 api.calls.clear()
-app.handle_update({"callback_query": cb(USER, f"pm:{p_stars['id']}:1")})
+order_for(p_stars["id"], 1)
 o3 = db.orders(user_id=USER)[0]
 pay_kb = api.last("sendMessage").get("kb") or {}
 labels = " ".join(b["text"] for row in pay_kb.get("inline_keyboard", []) for b in row)
@@ -211,14 +230,14 @@ db.set_setting("stars_pay_enabled", "1")
 prem = db.products()[0]
 app.hits.clear()
 api.calls.clear()
-app.handle_update({"callback_query": cb(USER, f"pm:{prem['id']}:1")})
+order_for(prem["id"], 1)
 o4 = db.orders(user_id=USER)[0]
 app.handle_update({"callback_query": cb(USER, f"po:{o4['id']}:stars")})
 ok(any(c["method"] == "sendInvoice" for c in api.calls), "admin can enable Stars for non-Stars goods")
 
 app.hits.clear()
 api.calls.clear()
-app.handle_update({"callback_query": cb(USER, f"pm:{p_stars['id']}:1")})
+order_for(p_stars["id"], 1)
 o5 = db.orders(user_id=USER)[0]
 app.handle_update({"callback_query": cb(USER, f"po:{o5['id']}:stars")})
 ok(not any(c["method"] == "sendInvoice" for c in api.calls),
@@ -275,9 +294,10 @@ ok("200٬000" in card, "100 Stars priced live (200,000 T)", card[:160])
 
 app.hits.clear()
 api.calls.clear()
-app.handle_update({"callback_query": cb(USER, f"pm:{p_stars['id']}:2")})
+order_for(p_stars["id"], 2)
 o_live = db.orders(user_id=USER)[0]
-ok(o_live["total"] == 400000, "order total uses the live Stars rate", str(o_live["total"]))
+ok(o_live["amount"] == 400000, "order amount uses the live Stars rate", str(o_live["amount"]))
+ok(o_live["total"] <= o_live["amount"], "loyalty discount keeps the total at/below the amount")
 
 p_gram = next(p for p in db.products() if p["price_mode"] == "ton")
 price, live = app.resolve_price(p_gram)
@@ -355,6 +375,7 @@ ok(any("وضعیت سرویس" in t for t in api.texts()), "status page renders"
 
 print("\n── premium emoji layer ──")
 from bot import emoji as emoji_lib  # noqa: E402
+from bot import ui  # noqa: E402
 from bot.api import Api, TelegramError  # noqa: E402
 
 
@@ -438,6 +459,159 @@ app.handle_update({"message": msg(ADMIN, "/emoji off")})
 ok(db.setting("emoji_premium") == "0", "admin can disable premium emoji")
 app.handle_update({"message": msg(ADMIN, "/emoji on")})
 ok(db.setting("emoji_premium") == "1", "admin can re-enable premium emoji")
+
+print("\n── v1.5.0: order form «for me / for a friend» ──")
+app.hits.clear()
+db.x("UPDATE users SET lang='fa' WHERE user_id=?", (USER,))
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"buy:{p_stars['id']}")})
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars['id']}:1")})
+gift_kb = api.last("sendMessage").get("kb") or {}
+gift_labels = " ".join(b["text"] for row in gift_kb.get("inline_keyboard", []) for b in row)
+ok("برای خودم" in gift_labels and "دوستم" in gift_labels, "order form asks who the order is for")
+app.handle_update({"callback_query": cb(USER, f"gf:friend:{p_stars['id']}:1")})
+ok("نام کاربری یا آیدی" in api.texts()[-1], "friend flow asks for the recipient")
+app.handle_update({"message": msg(USER, "not a username")})
+ok("شناسه معتبر نیست" in api.texts()[-1], "invalid recipient is rejected")
+app.handle_update({"message": msg(USER, "@best_friend")})
+order_gift = db.orders(user_id=USER)[0]
+ok(order_gift["gift"] == 1 and order_gift["recipient"] == "@best_friend", "gift order stored",
+   f'{order_gift["gift"]}/{order_gift["recipient"]}')
+ok("هدیه برای" in " ".join(api.texts()), "payment screen shows the gift recipient")
+
+print("\n── v1.5.0: buyer username reaches the admins ──")
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, "noop", "buyer_ali")})
+app.handle_update({"callback_query": cb(USER, f"po:{order_gift['id']}:card", "buyer_ali")})
+app.handle_update({"message": {"message_id": 41, "from": {"id": USER, "first_name": "T", "username": "buyer_ali"},
+                               "chat": {"id": USER}, "photo": [{"file_id": "gift_receipt"}]}})
+admin_cards = [c["params"].get("caption", "") for c in api.calls
+               if c["method"] == "sendPhoto" and c["params"].get("chat_id") == ADMIN]
+ok(any("@buyer_ali" in t for t in admin_cards), "admin notification carries @username",
+   str(admin_cards[:1])[:180])
+ok(any("🎁" in t for t in admin_cards), "admin notification shows the gift recipient")
+
+print("\n── v1.5.0: sales-report group ──")
+db.set_setting("report_chat_id", "-1001234567890")
+api.calls.clear()
+order_for(p_stars["id"], 1)
+report = [c for c in api.calls if c["method"] == "sendMessage" and c["params"].get("chat_id") == -1001234567890]
+ok(bool(report), "order report is posted to the report group")
+report_text = report[-1]["params"]["text"] if report else ""
+ok("@buyer_ali" in report_text, "report includes the buyer handle")
+ok("<code>" in report_text, "report is an HTML card with the order code")
+db.set_setting("report_chat_id", "")
+
+print("\n── v1.5.0: loyalty, favorites, reorder, search ──")
+db.x("UPDATE users SET spend=6000000 WHERE user_id=?", (USER,))
+tier, pct = app.tier_of(USER)
+ok(pct == 4, "silver tier gives 4% automatic discount", f"{tier}/{pct}")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/me")})
+ok("کارت من" in api.texts()[-1] and "خریدار" not in api.texts()[-1], "my-card screen renders")
+ok("لینک دعوت" in api.texts()[-1], "my card shows the invite link")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"fav:add:{p_stars['id']}")})
+ok(db.is_favorite(USER, p_stars["id"]), "product saved to favorites")
+app.handle_update({"callback_query": cb(USER, "fav:list")})
+ok("علاقه‌مندی" in api.texts()[-1], "favorites screen lists the product")
+
+app.hits.clear()
+api.calls.clear()
+paid = db.orders(user_id=USER)[0]
+app.handle_update({"callback_query": cb(USER, f"reorder:{paid['id']}")})
+ok(any("سفارش مجدد" in t for t in api.texts()), "re-order starts a fresh order")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/search استارز")})
+ok("نتایج جستجو" in api.texts()[-1], "search finds products")
+
+print("\n── v1.5.0: wallet top-up & FAQ ──")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, "topup")})
+ok("شارژ کیف پول" in api.texts()[-1], "wallet top-up screen")
+app.handle_update({"callback_query": cb(USER, "pto:200000")})
+ok("6037-1111-2222-3333" in api.texts()[-1], "top-up shows the card number")
+app.handle_update({"message": {"message_id": 44, "from": {"id": USER, "first_name": "T"},
+                               "chat": {"id": USER}, "photo": [{"file_id": "t1"}]}})
+ok(any(c["method"] == "sendPhoto" for c in api.calls), "top-up receipt reaches the admins")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, "faq:q1")})
+ok("۵ دقیقه" in api.texts()[-1], "FAQ answers without a human")
+
+print("\n── v1.5.0: admin tools ──")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/admin")})
+ok("ارسال پیام" in " ".join(b["text"] for row in api.last("sendMessage")["kb"]["inline_keyboard"] for b in row),
+   "admin panel exposes the new tools")
+app.handle_update({"callback_query": cb(ADMIN, "adm:send:one")})
+app.handle_update({"message": msg(ADMIN, str(USER))})
+ok("متن پیام" in api.texts()[-1], "single-send asks for the text")
+app.handle_update({"message": msg(ADMIN, "سلام از مدیریت 👋")})
+ok(any("ارسال شد" in t for t in api.texts()), "single message delivered")
+
+app.handle_update({"callback_query": cb(ADMIN, "adm:user")})
+app.handle_update({"message": msg(ADMIN, str(USER))})
+ok(any("کاربر" in t and str(USER) in t for t in api.texts()), "admin can look a user up")
+app.handle_update({"callback_query": cb(ADMIN, f"adm:u:wallet:{USER}:1")})
+app.handle_update({"message": msg(ADMIN, "250000")})
+ok(db.user(USER)["wallet"] >= 250000, "admin can top up a wallet", str(db.user(USER)["wallet"]))
+
+app.handle_update({"callback_query": cb(ADMIN, "adm:bulk")})
+app.handle_update({"message": msg(ADMIN, "5")})
+ok(any("محصول به‌روزرسانی شد" in t for t in api.texts()), "bulk price update runs")
+app.handle_update({"callback_query": cb(ADMIN, "adm:lowstock")})
+ok(any("موجودی" in t for t in api.texts()), "low-stock report renders")
+
+api.calls.clear()
+app.handle_update({"callback_query": cb(ADMIN, "adm:report")})
+app.handle_update({"message": msg(ADMIN, "-1009876543210")})
+ok(db.setting("report_chat_id") == "-1009876543210", "report group can be set from the bot")
+ok(any(c["params"].get("chat_id") == -1009876543210 for c in api.calls), "a test report is sent")
+db.set_setting("report_chat_id", "")
+
+app.handle_update({"callback_query": cb(ADMIN, "adm:maint")})
+ok(db.setting("maintenance") == "1", "maintenance mode switches on")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(9999, "/start")})
+ok(any("به‌روزرسانی" in t for t in api.texts()), "users see the maintenance notice")
+app.handle_update({"callback_query": cb(ADMIN, "adm:maint")})
+ok(db.setting("maintenance") == "0", "maintenance mode switches off")
+
+print("\n── v1.5.0: website hand-off ──")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/website")})
+codes = [t for t in api.texts() if "کد ورود به سایت" in t]
+ok(bool(codes), "bot issues a website login code")
+code = db.one("SELECT code FROM web_codes WHERE user_id=? AND used=0", (USER,))
+ok(code is not None and db.consume_web_code(code["code"]) == USER, "login code is single-use")
+
+app.handle_update({"message": msg(ADMIN, "/backup")})
+ok(any(c["method"] == "sendDocument" for c in api.calls), "admin can pull a database backup")
+
+print("\n── v1.5.0: premium emoji catalog & glass buttons ──")
+from bot import emoji as emoji_lib  # noqa: E402
+ok(len(emoji_lib.CATALOG) >= 70, "premium catalog grew past 70 keys", len(emoji_lib.CATALOG))
+ok(all(str(v[1]).isdigit() and len(str(v[1])) >= 8 for v in emoji_lib.CATALOG.values()),
+   "every catalog id is a numeric custom-emoji id")
+plain = "سلام 😀 دوست 🔥 عزیز ❤️"
+clean = emoji_lib.configure(True, None, True).strip_plain(plain)
+ok(not emoji_lib.PLAIN_EMOJI_RE.search(clean), "plain emojis are stripped", clean)
+kb_premium = emoji_lib.configure(True, None, True).markup(ui.main_menu("fa", False))
+ok(all("style" in b for row in kb_premium["inline_keyboard"] for b in row if "url" not in b),
+   "every bot button carries a glass style")
+ok(any(b.get("style") == "success" for row in ui.main_menu("fa", True)["inline_keyboard"] for b in row),
+   "the admin entry uses the success style")
 
 print("\n── stats & export ──")
 s = db.stats()
