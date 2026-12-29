@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -81,7 +81,8 @@ const COMPRESSIBLE = new Set([
   'text/plain'
 ]);
 
-const LANGS = new Set(['fa', 'en', 'ar']);
+const LANGS = new Set(['fa', 'en', 'ar', 'ko', 'zh']);
+const LANG_LIST = ['fa', 'en', 'ar', 'ko', 'zh'];
 
 const log = (...args) => {
   const ts = new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -321,6 +322,8 @@ async function handleApi(req, res, pathname) {
       status: 'ok',
       service: 'digitalxsh',
       version: VERSION,
+      langs: LANG_LIST,
+      pages: Object.keys((await contentPages()).pages || {}),
       uptime: Math.round((Date.now() - STARTED_AT) / 1000),
       now: new Date().toISOString(),
       pid: process.pid,
@@ -419,11 +422,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- per-service SEO landing pages: /fa/premium, /en/stars … ----
-    const svcPage = pathname.match(/^\/(fa|en|ar)\/([a-z][a-z0-9-]*)$/);
-    if (svcPage && (await serveServicePage(req, res, svcPage[1], svcPage[2]))) return;
+    const langSlug = pathname.match(/^\/(fa|en|ar|ko|zh)\/([a-z][a-z0-9-]*)$/);
+    if (langSlug) {
+      if (await serveContentPage(req, res, langSlug[1], langSlug[2])) return;
+      if (await serveServicePage(req, res, langSlug[1], langSlug[2])) return;
+    }
 
     // ---- language-prefixed home (client handles translations) ----
-    const langMatch = pathname.match(/^\/(fa|en|ar)$/);
+    const langMatch = pathname.match(/^\/(fa|en|ar|ko|zh)$/);
     if (langMatch && LANGS.has(langMatch[1])) {
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       res.setHeader('Content-Language', langMatch[1]);
@@ -438,10 +444,12 @@ const server = http.createServer(async (req, res) => {
     if (await serveStatic(req, res, pathname)) return;
 
     // ---- /premium → /fa/premium (canonical service page) ----
-    const svcOnly = pathname.match(/^\/([a-z][a-z0-9-]*)$/);
-    if (svcOnly && (req.method === 'GET' || req.method === 'HEAD') && (await isService(svcOnly[1]))) {
-      res.writeHead(301, { Location: `/fa/${svcOnly[1]}`, 'Cache-Control': 'public, max-age=3600' });
-      return res.end();
+    const bare = pathname.match(/^\/([a-z][a-z0-9-]*)$/);
+    if (bare && (req.method === 'GET' || req.method === 'HEAD')) {
+      if ((await isService(bare[1])) || (await isContentPage(bare[1]))) {
+        res.writeHead(301, { Location: `/fa/${bare[1]}`, 'Cache-Control': 'public, max-age=3600' });
+        return res.end();
+      }
     }
 
     // ---- 404 ----
@@ -593,12 +601,12 @@ async function serveServicePage(req, res, lang, service) {
   const url = `${base}/${lang}/${service}`;
   const title = meta.title || (langSeo.site && langSeo.site.title) || 'DigitalXSh';
   const desc = meta.desc || (langSeo.site && langSeo.site.desc) || '';
-  const dir = lang === 'en' ? 'ltr' : 'rtl';
+  const dir = lang === 'en' || lang === 'ko' || lang === 'zh' ? 'ltr' : 'rtl';
 
   let html = await indexHtml();
   if (!html) return false;
 
-  const alternates = ['fa', 'en', 'ar']
+  const alternates = ['fa', 'en', 'ar', 'ko', 'zh']
     .map((l) => `<link rel="alternate" hreflang="${l}" href="${base}/${l}/${service}">`)
     .join('\n');
   const altBlock = `${alternates}\n<link rel="alternate" hreflang="x-default" href="${base}/fa/${service}">`;
@@ -678,7 +686,7 @@ async function sendSitemap(req, res) {
   const cfg = await siteConfig();
   const seo = await seoData();
   const base = siteOrigin();
-  const langs = ['fa', 'en', 'ar'];
+  const langs = ['fa', 'en', 'ar', 'ko', 'zh'];
   const today = new Date().toISOString().slice(0, 10);
   const urls = [];
 
@@ -688,10 +696,18 @@ async function sendSitemap(req, res) {
   urls.push(
     `  <url>\n    <loc>${base}/fa</loc>\n${alternates('')}\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`
   );
-  for (const lang of ['en', 'ar']) {
+  for (const lang of ['en', 'ar', 'ko', 'zh']) {
     urls.push(
       `  <url>\n    <loc>${base}/${lang}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`
     );
+  }
+  const pagesData = await contentPages();
+  for (const slug of Object.keys(pagesData.pages || {})) {
+    for (const lang of langs) {
+      urls.push(
+        `  <url>\n    <loc>${base}/${lang}/${slug}</loc>\n${alternates('/' + slug)}\n    <lastmod>${today}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>\n  </url>`
+      );
+    }
   }
   for (const svc of cfg.services || []) {
     if (!(seo.fa && seo.fa.services && seo.fa.services[svc.id])) continue;
@@ -713,6 +729,219 @@ async function sendSitemap(req, res) {
     'Cache-Control': 'public, max-age=1800'
   });
   res.end(req.method === 'HEAD' ? undefined : buf);
+}
+
+
+/* ==================================================================== */
+/*  v1.2.0 — content pages (/fa/about, /ko/team, /zh/status …)          */
+/* ==================================================================== */
+
+const PAGES_FILE = path.join(PUBLIC_DIR, 'assets/data/pages.json');
+const pagesBox = { mtime: 0, data: { pages: {}, founder: {} } };
+
+const UI_TEXT = {
+  fa: { home: 'خانه', services: 'خدمات', order: 'سفارش سریع', about: 'درباره ما', team: 'همکاران', contact: 'تماس', faq: 'سوالات', guides: 'آموزش', track: 'پیگیری', status: 'وضعیت', refund: 'ضمانت', terms: 'قوانین', privacy: 'حریم خصوصی', buy: 'خرید از ربات', menu: 'صفحات', all: 'همه خدمات', back: 'بازگشت به سایت', rights: 'تمامی حقوق محفوظ است.' },
+  en: { home: 'Home', services: 'Services', order: 'Quick order', about: 'About', team: 'Team', contact: 'Contact', faq: 'FAQ', guides: 'Guides', track: 'Track', status: 'Status', refund: 'Guarantee', terms: 'Terms', privacy: 'Privacy', buy: 'Order via bot', menu: 'Pages', all: 'All services', back: 'Back to site', rights: 'All rights reserved.' },
+  ar: { home: 'الرئيسية', services: 'الخدمات', order: 'طلب سريع', about: 'من نحن', team: 'الفريق', contact: 'اتصل بنا', faq: 'الأسئلة', guides: 'الدليل', track: 'التتبع', status: 'الحالة', refund: 'الضمان', terms: 'الشروط', privacy: 'الخصوصية', buy: 'اطلب من البوت', menu: 'الصفحات', all: 'كل الخدمات', back: 'العودة للموقع', rights: 'جميع الحقوق محفوظة.' },
+  ko: { home: '홈', services: '서비스', order: '빠른 주문', about: '소개', team: '팀', contact: '문의', faq: 'FAQ', guides: '가이드', track: '조회', status: '상태', refund: '환불', terms: '약관', privacy: '개인정보', buy: '봇에서 주문', menu: '페이지', all: '모든 서비스', back: '사이트로 돌아가기', rights: '모든 권리 보유.' },
+  zh: { home: '首页', services: '服务', order: '快速下单', about: '关于', team: '团队', contact: '联系', faq: '常见问题', guides: '指南', track: '查询', status: '状态', refund: '保障', terms: '条款', privacy: '隐私', buy: '在机器人下单', menu: '页面', all: '全部服务', back: '返回网站', rights: '版权所有.' }
+};
+
+async function contentPages() {
+  const st = await statSafe(PAGES_FILE);
+  if (!st) return pagesBox.data;
+  if (pagesBox.mtime === st.mtimeMs) return pagesBox.data;
+  try {
+    const raw = await fsp.readFile(PAGES_FILE, 'utf8');
+    pagesBox.data = JSON.parse(raw);
+    pagesBox.mtime = st.mtimeMs;
+  } catch (err) {
+    log('pages.json invalid:', err.message);
+  }
+  return pagesBox.data;
+}
+
+async function isContentPage(slug) {
+  const data = await contentPages();
+  return Boolean(data.pages && data.pages[slug]);
+}
+
+const PAGE_UI_KEY = { 'faq-all': 'faq' };
+
+const PAGE_ICONS = {
+  sparkle: 'i-sparkle', users: 'i-users', telegram: 'i-telegram', chat: 'i-chat',
+  book: 'i-book', clock: 'i-clock', signal: 'i-bolt', refund: 'i-refund',
+  doc: 'i-doc', shield: 'i-shield'
+};
+
+function pageShell({ lang, title, desc, slug, body, extraClass }) {
+  const base = siteOrigin();
+  const url = `${base}/${lang}/${slug}`;
+  const dir = lang === 'en' || lang === 'ko' || lang === 'zh' ? 'ltr' : 'rtl';
+  const t = UI_TEXT[lang] || UI_TEXT.fa;
+  const assets = '?v=1.2.0';
+  const alts = LANG_LIST.map((l) => `    <link rel="alternate" hreflang="${l}" href="${base}/${l}/${slug}">`).join('\n');
+  const navLinks = ['about', 'team', 'guides', 'faq-all', 'track', 'status', 'refund', 'contact']
+    .map((s2) => `<a href="/${lang}/${s2}">${esc(t[PAGE_UI_KEY[s2] || s2] || s2)}</a>`)
+    .join('\n        ');
+
+  return `<!doctype html>
+<html lang="${lang}" dir="${dir}" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${url}">
+    ${alts}
+    <link rel="alternate" hreflang="x-default" href="${base}/fa/${slug}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DigitalXSh">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${base}/assets/img/og-cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(desc)}">
+<meta name="theme-color" content="#05060c">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/assets/css/main.css${assets}">
+<link rel="stylesheet" href="/assets/css/pages.css${assets}">
+<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    description: desc,
+    url,
+    inLanguage: lang,
+    isPartOf: { '@type': 'WebSite', name: 'DigitalXSh', url: base },
+    publisher: { '@type': 'Organization', name: 'DigitalXSh', url: base }
+  })}</script>
+</head>
+<body class="page-body ${extraClass || ''}" data-page-slug="${slug}" data-lang="${lang}">
+
+<header class="page-head">
+  <a class="page-brand" href="/${lang}">
+    <span class="page-brand__mark">DX</span>
+    <span class="page-brand__text"><b>DigitalXSh</b><small>دیجیتال ایکسش</small></span>
+  </a>
+  <nav class="page-nav" aria-label="Pages">
+        ${navLinks}
+  </nav>
+  <div class="page-head__actions">
+    <div class="page-langs">
+      ${LANG_LIST.map((l) => `<a href="/${l}/${slug}" class="page-lang${l === lang ? ' is-active' : ''}">${l.toUpperCase()}</a>`).join('')}
+    </div>
+    <a class="page-cta" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">${esc(t.buy)}</a>
+  </div>
+</header>
+
+<main class="page-main">
+  <nav class="page-crumbs"><a href="/${lang}">${esc(t.home)}</a> <span>/</span> <span>${esc(title)}</span></nav>
+  <section class="page-hero">
+    <h1>${esc(title)}</h1>
+    <p class="page-lead">${esc(desc)}</p>
+  </section>
+  <div class="page-content">
+${body}
+  </div>
+  <div class="page-footlinks">
+    <a href="/${lang}">${esc(t.back)}</a>
+    <a href="/${lang}/#services">${esc(t.all)}</a>
+    <a href="https://t.me/digitalxshagent" target="_blank" rel="noopener">@digitalxshagent</a>
+  </div>
+</main>
+
+<footer class="page-footer">
+  <div class="page-footer__inner">
+    <p>© <span id="py">{year}</span> DigitalXSh — ${esc(t.rights)}</p>
+    <div class="page-langs">
+      ${LANG_LIST.map((l) => `<a href="/${l}/${slug}" class="page-lang${l === lang ? ' is-active' : ''}">${l.toUpperCase()}</a>`).join('')}
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  document.getElementById('py').textContent = new Date().getFullYear();
+
+  /* status page: live health */
+  var dot = document.getElementById('statusDot');
+  if (dot) {
+    var setTxt = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+    var check = function () {
+      var t0 = Date.now();
+      fetch('/api/health', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var ms = Date.now() - t0;
+          var up = d.uptime || 0;
+          var h = Math.floor(up / 3600), m = Math.floor((up % 3600) / 60);
+          dot.className = 'status-dot is-ok';
+          setTxt('statusTitle', 'همه سرویس‌ها فعال — All systems operational');
+          setTxt('statusSub', 'آخرین بررسی: ' + new Date().toLocaleTimeString());
+          setTxt('statusPill', 'OK');
+          setTxt('statVersion', 'v' + (d.version || '—'));
+          setTxt('statLatency', ms + ' ms');
+          setTxt('statUptime', (h > 0 ? h + 'h ' : '') + m + 'm');
+        })
+        .catch(function () {
+          dot.className = 'status-dot is-down';
+          setTxt('statusTitle', 'اتصال به سرور برقرار نشد');
+          setTxt('statusSub', 'اتصال اینترنت یا سرور را بررسی کنید');
+          setTxt('statusPill', 'DOWN');
+          setTxt('statVersion', '—');
+          setTxt('statLatency', '—');
+          setTxt('statUptime', '—');
+        });
+    };
+    check();
+    setInterval(check, 30000);
+  }
+
+  /* track page: prefill bot message with the order id */
+  var input = document.getElementById('trackInput');
+  var btn = document.getElementById('trackBtn');
+  if (input && btn) {
+    var sync = function () {
+      var id = (input.value || '').trim();
+      btn.href = 'https://t.me/digitalxshagent' + (id ? '?text=' + encodeURIComponent('Order status: ' + id) : '');
+    };
+    input.addEventListener('input', sync);
+    sync();
+  }
+})();
+</script>
+</body>
+</html>`.replace('{year}', String(new Date().getFullYear()));
+}
+
+async function serveContentPage(req, res, lang, slug) {
+  const data = await contentPages();
+  const page = data.pages && data.pages[slug];
+  if (!page) return false;
+  if (!LANGS.has(lang)) lang = 'fa';
+
+  const meta = page[lang] || page.en || page.fa || {};
+  const fallback = page.en || page.fa || {};
+  const title = meta.title || fallback.title || slug;
+  const desc = meta.lead || fallback.lead || '';
+  const body = meta.html || fallback.html || '';
+  const icon = PAGE_ICONS[page.icon] || 'i-sparkle';
+
+  const html = pageShell({ lang, title, desc, slug, body: body.replace('{icon}', icon) });
+  const buf = Buffer.from(html);
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': buf.length,
+    'Cache-Control': 'public, max-age=600',
+    'Content-Language': lang
+  });
+  res.end(req.method === 'HEAD' ? undefined : buf);
+  return true;
 }
 
 /* ------------------------- admin panel ------------------------- */

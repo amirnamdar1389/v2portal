@@ -42,8 +42,10 @@
 
 <link rel="preload" href="/assets/fonts/vazirmatn-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/vazirmatn-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/css/main.css?v=1.1.0" as="style">
-<link rel="stylesheet" href="/assets/css/main.css?v=1.1.0">
+<link rel="preload" href="/assets/css/main.css?v=1.2.0" as="style">
+<link rel="preload" href="/assets/js/i18n-langs.js?v=1.2.0" as="script" crossorigin>
+<link rel="preload" href="/assets/js/i18n-v12.js?v=1.2.0" as="script" crossorigin>
+<link rel="stylesheet" href="/assets/css/main.css?v=1.2.0">
 
 <noscript><style>[data-reveal]{opacity:1!important;transform:none!important}.theme-toggle,.burger{display:none!important}</style></noscript>
 
@@ -179,7 +181,8 @@
       <a href="#how" data-i18n="nav.how">نحوه خرید</a>
       <a href="#reviews" data-i18n="nav.reviews">نظرات</a>
       <a href="#faq" data-i18n="nav.faq">سؤالات</a>
-      <a href="#contact" data-i18n="nav.contact">تماس</a>
+      <a href="/fa/about" data-page="about" data-i18n="page.about.nav">درباره ما</a>
+      <a href="/fa/contact" data-page="contact" data-i18n="nav.contact">تماس</a>
     </nav>
 
     <div class="header__actions">
@@ -187,8 +190,15 @@
         <button type="button" class="lang__btn" data-lang-btn="fa" aria-label="فارسی">FA</button>
         <button type="button" class="lang__btn" data-lang-btn="en" aria-label="English">EN</button>
         <button type="button" class="lang__btn" data-lang-btn="ar" aria-label="العربية">AR</button>
+        <button type="button" class="lang__btn" data-lang-btn="ko" aria-label="한국어">KO</button>
+        <button type="button" class="lang__btn" data-lang-btn="zh" aria-label="中文">ZH</button>
         <span class="lang__pill" aria-hidden="true"></span>
       </div>
+
+      <button type="button" class="btn btn--glass btn--sm mega-btn" id="megaBtn" aria-expanded="false" aria-controls="megaMenu">
+        <svg class="icon"><use href="#i-menu"/></svg>
+        <span data-i18n="nav.menu">منو</span>
+      </button>
 
       <button type="button" class="icon-btn theme-toggle" id="themeToggle" aria-label="Theme / تم">
         <svg class="icon theme-toggle__moon"><use href="#i-moon"/></svg>
@@ -224,6 +234,88 @@
   </a>
 </div>
 <div class="drawer-scrim" id="drawerScrim" hidden></div>
+
+<!-- ══════════════════ MEGA MENU ══════════════════ -->
+<div class="mega" id="megaMenu" hidden>
+  <div class="mega__scrim" data-close-mega></div>
+  <div class="mega__panel" role="dialog" aria-modal="true" aria-labelledby="megaTitle">
+    <div class="mega__head">
+      <h2 class="mega__title" id="megaTitle" data-i18n="nav.menu">منو</h2>
+      <div class="mega__head-actions">
+        <div class="lang lang--mega" role="group" aria-label="Language">
+          <button type="button" class="lang__btn" data-lang-btn="fa">FA</button>
+          <button type="button" class="lang__btn" data-lang-btn="en">EN</button>
+          <button type="button" class="lang__btn" data-lang-btn="ar">AR</button>
+          <button type="button" class="lang__btn" data-lang-btn="ko">KO</button>
+          <button type="button" class="lang__btn" data-lang-btn="zh">ZH</button>
+          <span class="lang__pill" aria-hidden="true"></span>
+        </div>
+        <button type="button" class="icon-btn" data-close-mega aria-label="Close">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mega__grid">
+      <section class="mega__col">
+        <h3 class="mega__col-title" data-i18n="nav.services">خدمات</h3>
+        <a class="mega__svc" href="#services" data-close-mega>
+          <span class="mega__svc-ico mega__svc-ico--premium"><svg class="icon"><use href="#i-crown"/></svg></span>
+          <span><b data-i18n="svc.premium.title">تلگرام پریمیوم</b><small data-i18n="mega.premiumSub">۱ تا ۱۲ ماهه — روی اکانت خودتان</small></span>
+        </a>
+        <a class="mega__svc" href="#services" data-close-mega>
+          <span class="mega__svc-ico mega__svc-ico--stars"><svg class="icon"><use href="#i-star"/></svg></span>
+          <span><b data-i18n="svc.stars.title">استارز تلگرام</b><small data-i18n="mega.starsSub">۵۰ تا ۲۰۰ استار — لحظه‌ای</small></span>
+        </a>
+        <a class="mega__svc" href="#services" data-close-mega>
+          <span class="mega__svc-ico mega__svc-ico--gift"><svg class="icon"><use href="#i-gift"/></svg></span>
+          <span><b data-i18n="svc.gifts.title">گرام و هدیه</b><small data-i18n="mega.giftsSub">قیمت توافقی — در ربات</small></span>
+        </a>
+        <a class="mega__svc" href="#services" data-close-mega>
+          <span class="mega__svc-ico mega__svc-ico--boost"><svg class="icon"><use href="#i-bolt"/></svg></span>
+          <span><b data-i18n="svc.boost.title">بوست کانال</b><small data-i18n="mega.boostSub">قیمت توافقی — در ربات</small></span>
+        </a>
+        <a class="mega__svc" href="#services" data-close-mega>
+          <span class="mega__svc-ico mega__svc-ico--number"><svg class="icon"><use href="#i-phone"/></svg></span>
+          <span><b data-i18n="svc.number.title">نمبر مجازی</b><small data-i18n="mega.numberSub">قیمت توافقی — در ربات</small></span>
+        </a>
+        <a class="mega__svc" href="#services" data-close-mega>
+          <span class="mega__svc-ico mega__svc-ico--members"><svg class="icon"><use href="#i-users"/></svg></span>
+          <span><b data-i18n="svc.members.title">ممبر و بازدید</b><small data-i18n="mega.membersSub">قیمت توافقی — در ربات</small></span>
+        </a>
+      </section>
+
+      <section class="mega__col">
+        <h3 class="mega__col-title" data-i18n="nav.pages">صفحات</h3>
+        <a class="mega__link" href="/fa/about" data-page="about" data-i18n="page.about.title">درباره ما</a>
+        <a class="mega__link" href="/fa/team" data-page="team" data-i18n="page.team.title">همکاران و تیم</a>
+        <a class="mega__link" href="/fa/guides" data-page="guides" data-i18n="page.guides.title">آموزش خرید</a>
+        <a class="mega__link" href="/fa/faq-all" data-page="faq-all" data-i18n="page.faq.title">سوالات متداول</a>
+        <a class="mega__link" href="/fa/track" data-page="track" data-i18n="page.track.title">پیگیری سفارش</a>
+        <a class="mega__link" href="/fa/status" data-page="status" data-i18n="page.status.title">وضعیت سرویس</a>
+        <a class="mega__link" href="/fa/refund" data-page="refund" data-i18n="page.refund.title">ضمانت و بازگشت وجه</a>
+        <a class="mega__link" href="/fa/terms" data-page="terms" data-i18n="page.terms.title">قوانین و مقررات</a>
+        <a class="mega__link" href="/fa/privacy" data-page="privacy" data-i18n="page.privacy.title">حریم خصوصی</a>
+        <a class="mega__link" href="/fa/contact" data-page="contact" data-i18n="nav.contact">تماس با ما</a>
+      </section>
+
+      <section class="mega__col mega__col--cta">
+        <h3 class="mega__col-title" data-i18n="nav.order">سفارش سریع</h3>
+        <a class="btn btn--primary btn--block btn--glow" href="https://t.me/digitalxshagent" target="_blank" rel="noopener" data-telegram-link>
+          <svg class="icon"><use href="#i-telegram"/></svg><span data-i18n="cta.buy">خرید از ربات</span>
+        </a>
+        <button type="button" class="btn btn--glass btn--block" data-modal="qr" data-close-mega>
+          <svg class="icon"><use href="#i-qr"/></svg><span data-i18n="qr.title">اسکن برای سفارش</span>
+        </button>
+        <div class="mega__contact">
+          <a href="https://t.me/digitalxshagent" target="_blank" rel="noopener" class="mega__link">@digitalxshagent</a>
+          <a href="https://t.me/digitalxsh" target="_blank" rel="noopener" class="mega__link">@digitalxsh</a>
+          <p class="mega__note" data-i18n="footer.hours">پشتیبانی: ۲۴ ساعت، ۷ روز هفته</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
 
 <main id="main">
 
@@ -386,6 +478,28 @@
       </span>
     </div>
   </div>
+
+  <!-- ══════════════════ TRUST STRIP ══════════════════ -->
+  <section class="trust" aria-label="Trust">
+    <div class="container trust__inner">
+      <div class="trust__item" data-reveal>
+        <span class="trust__ico"><svg class="icon"><use href="#i-shield"/></svg></span>
+        <div><b data-i18n="trust.official">فعال‌سازی رسمی</b><small data-i18n="trust.officialSub">بدون ریسک محدودیت</small></div>
+      </div>
+      <div class="trust__item" data-reveal data-reveal-delay="60">
+        <span class="trust__ico"><svg class="icon"><use href="#i-bolt"/></svg></span>
+        <div><b data-i18n="trust.instant">تحویل آنی</b><small data-i18n="trust.instantSub">چند ثانیه تا فعال‌سازی</small></div>
+      </div>
+      <div class="trust__item" data-reveal data-reveal-delay="120">
+        <span class="trust__ico"><svg class="icon"><use href="#i-refund"/></svg></span>
+        <div><b data-i18n="trust.refund">ضمانت بازگشت وجه</b><small data-i18n="trust.refundSub">اگر انجام نشد، پول برمی‌گردد</small></div>
+      </div>
+      <div class="trust__item" data-reveal data-reveal-delay="180">
+        <span class="trust__ico"><svg class="icon"><use href="#i-globe"/></svg></span>
+        <div><b data-i18n="trust.langs">۵ زبان</b><small data-i18n="trust.langsSub">فارسی · EN · AR · KO · 中文</small></div>
+      </div>
+    </div>
+  </section>
 
   <!-- ══════════════════ SERVICES ══════════════════ -->
   <section class="section" id="services">
@@ -745,6 +859,16 @@
       <button type="button" class="linklike" data-modal="terms" data-i18n="footer.terms">قوانین و شرایط</button>
     </nav>
 
+    <nav class="footer__col" aria-label="Pages">
+      <h3 data-i18n="nav.pages">صفحات</h3>
+      <a href="/fa/about" data-page="about" data-i18n="page.about.title">درباره ما</a>
+      <a href="/fa/team" data-page="team" data-i18n="page.team.title">همکاران</a>
+      <a href="/fa/guides" data-page="guides" data-i18n="page.guides.title">آموزش خرید</a>
+      <a href="/fa/track" data-page="track" data-i18n="page.track.title">پیگیری سفارش</a>
+      <a href="/fa/status" data-page="status" data-i18n="page.status.title">وضعیت سرویس</a>
+      <a href="/fa/contact" data-page="contact" data-i18n="nav.contact">تماس با ما</a>
+    </nav>
+
     <div class="footer__col">
       <h3 data-i18n="footer.contact">ارتباط با ما</h3>
       <a class="footer__contact" href="https://t.me/digitalxshagent" target="_blank" rel="noopener" data-telegram-link>
@@ -758,6 +882,8 @@
         <button type="button" class="lang__btn" data-lang-btn="fa">FA</button>
         <button type="button" class="lang__btn" data-lang-btn="en">EN</button>
         <button type="button" class="lang__btn" data-lang-btn="ar">AR</button>
+        <button type="button" class="lang__btn" data-lang-btn="ko">KO</button>
+        <button type="button" class="lang__btn" data-lang-btn="zh">ZH</button>
         <span class="lang__pill" aria-hidden="true"></span>
       </div>
     </div>
@@ -842,9 +968,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="/assets/js/config.js?v=1.1.0" defer></script>
-<script src="/assets/js/i18n.js?v=1.1.0" defer></script>
-<script src="/assets/js/i18n-extra.js?v=1.1.0" defer></script>
-<script src="/assets/js/app.js?v=1.1.0" defer></script>
+<script src="/assets/js/config.js?v=1.2.0" defer></script>
+<script src="/assets/js/i18n.js?v=1.2.0" defer></script>
+<script src="/assets/js/i18n-extra.js?v=1.2.0" defer></script>
+<script src="/assets/js/i18n-langs.js?v=1.2.0" defer></script>
+<script src="/assets/js/i18n-v12.js?v=1.2.0" defer></script>
+<script src="/assets/js/app.js?v=1.2.0" defer></script>
 </body>
 </html>

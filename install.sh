@@ -472,6 +472,7 @@ cat <<EOF
     ری‌استارت: systemctl restart ${SERVICE_NAME}
     بکاپ فوری: bash ${APP_DIR}/backup.sh
     توکن ادمین: sed -n 's/^ADMIN_TOKEN=//p' /etc/digitalxsh.env
+    اگر خطای Cloudflare 521 دیدید: bash ${APP_DIR}/doctor.sh --domain <دامنه> --yes
     آپدیت    : ${UPDATE_CMD}
 
   ${C_B}کلادفلر (بدون 521)${C_RESET}

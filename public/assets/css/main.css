@@ -221,7 +221,7 @@ html[dir='ltr'] .scroll-progress{transform-origin:left}
 [data-theme='light'] .lang__btn.is-active{color:#fff}
 .lang__pill{
   position:absolute;z-index:1;inset-block:3px;inset-inline-start:3px;
-  width:calc((100% - 6px) / 3);border-radius:999px;
+  width:calc((100% - 6px) / 5);border-radius:999px;
   background:var(--grad-brand);
   transition:transform .4s var(--ease);
   transform:translateX(calc(var(--lang-index) * 100%));
@@ -1210,3 +1210,109 @@ html[lang='fa'] .recap__title,html[lang='ar'] .recap__title{letter-spacing:0;tex
   .offer-strip__title{order:-1;flex-basis:100%;text-align:center}
   .code-field{flex-wrap:nowrap}
 }
+
+/* ═══════════════════════ 18. V1.2 — MEGA MENU · TRUST · FIVE LANGS ═══════════════════════ */
+
+/* ── header: menu button + roomier lang pills ── */
+.mega-btn{gap:7px;font-size:.78rem;padding-inline:12px}
+[data-theme='light'] .mega-btn{background:rgba(9,17,33,.04)}
+.header .lang{padding:2px}
+.header .lang__btn{padding:4px 7px;font-size:.66rem;letter-spacing:.04em}
+@media (max-width:1180px){ .mega-btn span{display:none} .mega-btn{padding-inline:10px} }
+@media (max-width:520px){ .header .lang__btn{padding:4px 5px;font-size:.6rem} }
+
+/* ── trust strip ── */
+.trust{border-block:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
+.trust__inner{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  padding-block:clamp(16px,2.4vw,24px);
+}
+.trust__item{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line);
+  transition:transform .3s var(--ease),border-color .3s,background .3s;
+}
+.trust__item:hover{transform:translateY(-2px);border-color:rgba(91,139,255,.4);background:var(--surface-2)}
+.trust__ico{
+  display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border-radius:11px;
+  background:rgba(91,139,255,.14);color:rgb(var(--a));
+}
+.trust__ico .icon{width:1.1em;height:1.1em}
+.trust__item b{display:block;font-size:.8rem;line-height:1.5}
+.trust__item small{display:block;font-size:.68rem;color:var(--muted);line-height:1.6}
+
+/* ── mega menu ── */
+.mega{position:fixed;inset:0;z-index:120;display:flex;justify-content:center;align-items:flex-start}
+.mega[hidden]{display:none}
+.mega__scrim{
+  position:absolute;inset:0;background:rgba(3,6,14,.72);
+  backdrop-filter:blur(6px);opacity:0;transition:opacity .3s;
+}
+.mega.is-open .mega__scrim{opacity:1}
+.mega__panel{
+  position:relative;z-index:2;width:min(1080px,calc(100% - 24px));
+  margin-block-start:clamp(10px,3vh,42px);max-height:calc(100vh - 40px);overflow:auto;
+  border-radius:26px;padding:clamp(16px,2.4vw,26px);
+  background:color-mix(in srgb,var(--bg-elev) 94%,transparent);
+  border:1px solid var(--line-strong);box-shadow:0 40px 100px -40px rgba(0,0,0,.9);
+  opacity:0;transform:translateY(-14px) scale(.985);
+  transition:opacity .32s var(--ease),transform .32s var(--ease);
+}
+.mega.is-open .mega__panel{opacity:1;transform:none}
+.mega__head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block-end:16px}
+.mega__title{font-size:1.05rem;font-family:var(--font-display)}
+.mega__head-actions{display:flex;align-items:center;gap:10px}
+.lang--mega .lang__btn{padding:5px 9px;font-size:.68rem}
+.mega__grid{display:grid;grid-template-columns:1.15fr .95fr .95fr;gap:clamp(12px,2vw,22px)}
+.mega__col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mega__col-title{
+  font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin-block-end:6px;
+}
+html[lang='fa'] .mega__col-title,html[lang='ar'] .mega__col-title{letter-spacing:0;text-transform:none;font-size:.78rem}
+.mega__svc{
+  display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border-radius:13px;
+  color:var(--text);transition:background .25s,transform .25s var(--ease);
+}
+.mega__svc:hover{background:var(--surface-2);transform:translateX(2px)}
+html[dir='rtl'] .mega__svc:hover{transform:translateX(-2px)}
+.mega__svc-ico{
+  display:grid;place-items:center;width:32px;height:32px;flex-shrink:0;border-radius:10px;
+  background:rgba(91,139,255,.14);color:rgb(var(--a));
+}
+.mega__svc-ico .icon{width:1em;height:1em}
+.mega__svc-ico--premium{background:rgba(247,201,72,.15);color:var(--gold)}
+.mega__svc-ico--stars{background:rgba(180,120,255,.16);color:#c39cff}
+.mega__svc-ico--gift{background:rgba(255,120,170,.15);color:#ff9ec3}
+.mega__svc-ico--boost{background:rgba(77,211,255,.15);color:#7fd8ff}
+.mega__svc-ico--number{background:rgba(53,230,183,.14);color:#5fe3c0}
+.mega__svc-ico--members{background:rgba(91,139,255,.15);color:#9db9ff}
+.mega__svc b{display:block;font-size:.83rem;line-height:1.5}
+.mega__svc small{display:block;font-size:.68rem;color:var(--muted);line-height:1.6}
+.mega__link{
+  display:block;padding:7px 10px;border-radius:11px;font-size:.82rem;font-weight:600;
+  color:var(--text-soft);transition:background .25s,color .25s,padding .25s;
+}
+.mega__link:hover{background:var(--surface-2);color:var(--text);padding-inline-start:14px}
+.mega__col--cta{gap:9px;padding-inline-start:clamp(0px,1.4vw,16px);border-inline-start:1px solid var(--line)}
+.mega__contact{display:flex;flex-direction:column;gap:2px;margin-block-start:6px;padding-block-start:10px;border-block-start:1px dashed var(--line)}
+.mega__contact .mega__link{font-family:var(--font-display);letter-spacing:.02em}
+.mega__note{font-size:.7rem;color:var(--muted);margin-block-start:6px}
+body.is-locked{overflow:hidden}
+
+@media (max-width:900px){
+  .mega__grid{grid-template-columns:1fr}
+  .mega__col--cta{border-inline-start:0;border-block-start:1px solid var(--line);padding-block-start:12px}
+  .mega__panel{max-height:calc(100vh - 16px);margin-block-start:8px}
+  .trust__inner{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:520px){
+  .trust__inner{grid-template-columns:1fr}
+  .mega{border-radius:0}
+  .mega__panel{border-radius:20px}
+}
+
+/* ── small polish ── */
+.section{padding-block:clamp(46px,6vw,84px)}
+.svc-card{transition:transform .35s var(--ease),border-color .35s,box-shadow .35s}
+.plan-row--quote .quote-chip{font-weight:800}

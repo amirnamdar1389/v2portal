@@ -14,13 +14,50 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.1.0-5b8bff)](#تغییرات-نسخه-110)
+[![Version](https://img.shields.io/badge/version-1.2.0-5b8bff)](#تغییرات-نسخه-120)
+[![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
 </div>
 
 ---
 
-## جدول قیمت‌ها (نسخه ۱.۱.۰)
+## رفع خطای Cloudflare 521
+
+اگر سایت «Web server is down / Error 521» داد، روی سرور این دستور را اجرا کنید:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/amirnamdar1389/v2portal/main/doctor.sh) --domain yourdomain.com --yes
+```
+
+`doctor.sh` به‌ترتیب سرویس systemd، پورت، پاسخ محلی، nginx، فایروال، IP عمومی و DNS را بررسی می‌کند،
+کانفیگ nginx را در صورت نیاز بازمی‌سازد و در پایان می‌گوید در پنل Cloudflare چه چیزی را عوض کنید
+(رکورد A + حالت SSL). بررسی دستی: `journalctl -u digitalxsh -n 50`.
+
+---
+
+## زبان‌ها
+
+| زبان | کد | جهت | مسیر |
+|---|---|---|---|
+| فارسی | `fa` | RTL | `/fa` |
+| English | `en` | LTR | `/en` |
+| العربية | `ar` | RTL | `/ar` |
+| 한국어 | `ko` | LTR | `/ko` |
+| 中文 | `zh` | LTR | `/zh` |
+
+هر صفحه و هر سرویس در هر ۵ زبان آدرس اختصاصی دارد: `/ko/premium` · `/zh/stars` · `/fa/about` …
+
+---
+
+## صفحات سایت (۱۰ صفحه جدید)
+
+`/about` درباره ما (امیرسام نامدار حاجی خانلو) · `/team` همکاران (AI AGENT, ARENA) · `/contact` تماس
+· `/faq-all` سوالات کامل · `/guides` آموزش خرید · `/track` پیگیری سفارش · `/status` وضعیت زنده سرویس
+· `/refund` ضمانت · `/terms` قوانین · `/privacy` حریم خصوصی
+
+---
+
+## جدول قیمت‌ها (نسخه ۱.۲.۰)
 
 > قیمت‌ها در `public/assets/js/config.js` هستند؛ برای تغییر فقط همان فایل را ویرایش کنید.
 
@@ -33,7 +70,7 @@
 | 💎 تلگرام پریمیوم | ۳ ماهه | ۳٬۸۰۰٬۰۰۰ |
 | 💎 تلگرام پریمیوم | **۶ ماهه** ✅ بهترین ارزش | **۴٬۹۵۰٬۰۰۰** |
 | 💎 تلگرام پریمیوم | ۱۲ ماهه | ۹٬۰۰۰٬۰۰۰ |
-| 🎁 گرام · 🚀 بوست · 📱 نمبر مجازی · 👥 ممبر | متغیر | قیمت در ربات |
+| 🎁 گرام · 🚀 بوست · 📱 نمبر مجازی · 👥 ممبر | متغیر | **قیمت توافقی — در ربات** |
 
 **تخفیف‌ها:** حجمی خودکار (۳+ = ۵٪، ۵+ = ۱۰٪) · کدها: `DIGITAL10` (۱۰٪) · `STARS5` (۵٪) · `PREMIUM15` (۱۵٪) — همه در `config.js` قابل تغییر.
 سوییچ **تومان/دلار** با نرخ `usdRate` (پیش‌فرض ۲۰۵٬۰۰۰).
@@ -135,6 +172,7 @@ curl -s  https://YOUR_DOMAIN/healthz
 - **جدول مقایسه با رقبا** (۶ شاخص) و **چک‌لیست راهنمای خرید** (۴ گام)
 - **صفحه اختصاصی هر سرویس** (`/fa/premium`, `/en/stars`, `/ar/gifts` …) با متای اختصاصی و JSON-LD
 - **پنل مدیریت لیدها** در `/admin?token=…` با آمار و خروجی CSV
+- **مگا منو** تمام‌صفحه، نوار اعتماد، ۵ زبان و ۱۰ صفحه محتوایی مستقل
 - راهنمای خرید، چرا ما، نظرات مشتریان، سوالات متداول، باکس CTA، فوتر کامل
 - مودال حریم خصوصی و قوانین، کپی آیدی ربات، دکمه شناور تلگرام، نوار پیشرفت اسکرول
 
@@ -180,7 +218,11 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── assets/css/main.css   # تمام استایل‌ها (تم، انیمیشن، ریسپانسیو)
 │   ├── assets/js/config.js   # ⚙️ قیمت‌ها، آیدی ربات، سرویس‌ها، تخفیف‌ها
 │   ├── assets/js/i18n.js     # 📝 متن‌های fa / en / ar
-│   ├── assets/js/i18n-extra.js # ✨ متن‌ها و محتوای جدید نسخه ۱.۱ (روی i18n سوار می‌شود)
+│   ├── assets/js/i18n-extra.js # ✨ متن‌ها و محتوای نسخه ۱.۱ (روی i18n سوار می‌شود)
+│   ├── assets/js/i18n-langs.js  # 🇰🇷🇨🇳 کره‌ای + چینی (از ساختار EN کلون می‌شود)
+│   ├── assets/js/i18n-v12.js    # 🧭 متن منو، صفحات و «قیمت توافقی»
+│   ├── assets/data/pages.json   # 🗂 محتوای ۱۰ صفحه در ۵ زبان
+│   ├── assets/css/pages.css     # 🎨 استایل صفحه‌های محتوایی
 │   ├── assets/js/app.js      # منطق سایت (i18n، سفارش‌ساز، تخفیف، مقایسه، انیمیشن)
 │   ├── assets/data/seo.json  # 🔎 تایتل/دیسکریپشن هر سرویس در هر زبان
 │   ├── assets/fonts/         # Vazirmatn + Manrope (self-host woff2)
@@ -188,7 +230,7 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── offline.html          # صفحه آفلاین PWA
 │   ├── manifest.webmanifest · sw.js · robots.txt · sitemap.xml
 ├── install.sh                # نصب تک‌دستوری (Node + systemd + nginx + فایروال + تست)
-├── update.sh · uninstall.sh · backup.sh
+├── update.sh · uninstall.sh · backup.sh · doctor.sh   # 🩺 عیب‌یابی 521
 ├── CHANGELOG.md
 ├── deploy/                   # نمونه nginx.conf و systemd unit برای نصب دستی
 ├── Dockerfile · docker-compose.yml · .env.example
@@ -236,6 +278,12 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۱.۲.۰
+
+۵ زبان (افزودن کره‌ای و چینی)، مگا منو، ۱۰ صفحه جدید (درباره ما، همکاران، وضعیت، پیگیری و …)،
+برچسب «قیمت توافقی» برای سرویس‌های متغیر و اسکریپت `doctor.sh` برای رفع خطای 521 — جزئیات در
+[CHANGELOG.md](CHANGELOG.md).
 
 ## تغییرات نسخه ۱.۱.۰
 
