@@ -148,7 +148,7 @@ ok("نرخ دستی دلار" in body, "manual USD rate field present")
 status, body, _ = get("/bot/api/stats", cookie)
 ok(status == 200 and json.loads(body)["active"] is True, "stats API works")
 data = json.loads(get("/bot/health")[1])
-ok(data["configured"] is True and data["panel"].startswith("1.4."), "health endpoint reports config", data.get("panel"))
+ok(data["configured"] is True and data["panel"].startswith("1.5."), "health endpoint reports config", data.get("panel"))
 ok("rates" in data and "emoji" in data, "health reports live rates + emoji state", str(list(data)[-3:]))
 ok(data.get("stars_pay_enabled") is False, "health confirms the Stars gateway is off")
 
@@ -162,6 +162,15 @@ from bot.store import Store  # noqa: E402
 store = Store(os.environ["BOT_DB"])
 ok(store.setting("card_number") == "6037-9999", "setting persisted to sqlite")
 ok(store.setting("wallet_reward_percent") == "7", "reward percent persisted")
+
+status, body, _ = post("/bot/settings",
+                       {"report_chat_id": "-100555", "site_url": "https://dxs.test",
+                        "maintenance": "0", "loyalty_enabled": "1", "gift_enabled": "1"}, cookie)
+ok(status == 200, "v1.5.0 settings accepted", status)
+store = Store(os.environ["BOT_DB"])
+ok(store.setting("report_chat_id") == "-100555", "report group persisted from the bot panel")
+ok(store.setting("site_url") == "https://dxs.test", "site url persisted from the bot panel")
+ok("گروه گزارشات" in body and "حالت تعمیرات" in body, "panel form shows the v1.5.0 fields")
 
 status, body, _ = get("/bot/logs")
 ok(status == 401, "logs endpoint requires auth")

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import secrets
 import sqlite3
 import string
 import time
@@ -58,6 +59,47 @@ CREATE TABLE IF NOT EXISTS products (
   created_at  TEXT
 );
 
+CREATE TABLE IF NOT EXISTS order_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id   INTEGER NOT NULL,
+  status     TEXT,
+  note       TEXT,
+  by_user    INTEGER,
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS web_codes (
+  code       TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used       INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS web_accounts (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  email       TEXT UNIQUE,
+  pass_hash   TEXT,
+  salt        TEXT,
+  name        TEXT,
+  telegram_id INTEGER,
+  created_at  TEXT,
+  last_login  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS web_sessions (
+  token      TEXT PRIMARY KEY,
+  account_id INTEGER NOT NULL,
+  created_at TEXT,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id    INTEGER NOT NULL,
+  product_id INTEGER NOT NULL,
+  created_at TEXT,
+  PRIMARY KEY (user_id, product_id)
+);
+
 CREATE TABLE IF NOT EXISTS price_alerts (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id      INTEGER NOT NULL,
@@ -86,6 +128,11 @@ CREATE TABLE IF NOT EXISTS orders (
   receipt     TEXT,
   note        TEXT,
   admin_id    INTEGER,
+  gift        INTEGER DEFAULT 0,
+  recipient   TEXT,
+  buyer_username TEXT,
+  source      TEXT DEFAULT 'bot',
+  account_id  INTEGER DEFAULT 0,
   created_at  TEXT,
   updated_at  TEXT
 );
@@ -161,9 +208,24 @@ DEFAULT_SETTINGS = {
     "stars_pay_enabled": "0",
     "emoji_premium": "1",
     "emoji_overrides": "{}",
+    "emoji_strip_plain": "1",
     "track_enabled": "1",
     "alerts_enabled": "1",
     "effect_enabled": "1",
+    # ── v1.5.0 ── orders / reports / site
+    "report_chat_id": "",
+    "gift_enabled": "1",
+    "loyalty_enabled": "1",
+    "maintenance": "0",
+    "maintenance_text": "",
+    "low_stock_threshold": "3",
+    "welcome_bonus": "0",
+    "site_secret": "",
+    "site_url": "",
+    "search_enabled": "1",
+    "web_login_ttl": "600",
+    "quick_amounts": "50000,100000,200000,500000",
+    "admin_ping_on_order": "1",
 }
 
 SEED_CATEGORIES = [
@@ -227,6 +289,12 @@ class Store:
                            ("price_mode", "TEXT DEFAULT 'fixed'"), ("price_value", "REAL DEFAULT 0")):
             if name not in cols:
                 self.conn.execute(f"ALTER TABLE products ADD COLUMN {name} {decl}")
+        ocols = {r["name"] for r in self.q("PRAGMA table_info(orders)")}
+        for name, decl in (("gift", "INTEGER DEFAULT 0"), ("recipient", "TEXT"),
+                           ("buyer_username", "TEXT"), ("source", "TEXT DEFAULT 'bot'"),
+                           ("account_id", "INTEGER DEFAULT 0")):
+            if name not in ocols:
+                self.conn.execute(f"ALTER TABLE orders ADD COLUMN {name} {decl}")
         self.conn.commit()
 
     def q(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
@@ -261,6 +329,137 @@ class Store:
             [(k, str(v)) for k, v in values.items()],
         )
         self.conn.commit()
+
+    # ────────────────────────────────────── v1.5.0: events, favorites, web codes
+    def add_event(self, order_id: int, status: str, note: str = "", by_user: int | None = None) -> int:
+        return self.x(
+            "INSERT INTO order_events(order_id,status,note,by_user,created_at) VALUES(?,?,?,?,?)",
+            (order_id, status, note, by_user, now()),
+        )
+
+    def events(self, order_id: int) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM order_events WHERE order_id=? ORDER BY id", (order_id,))
+
+    def add_favorite(self, user_id: int, product_id: int) -> None:
+        self.x("INSERT OR IGNORE INTO favorites(user_id,product_id,created_at) VALUES(?,?,?)",
+               (user_id, product_id, now()))
+
+    def del_favorite(self, user_id: int, product_id: int) -> None:
+        self.x("DELETE FROM favorites WHERE user_id=? AND product_id=?", (user_id, product_id))
+
+    def is_favorite(self, user_id: int, product_id: int) -> bool:
+        return self.one("SELECT 1 FROM favorites WHERE user_id=? AND product_id=?",
+                        (user_id, product_id)) is not None
+
+    def favorites(self, user_id: int) -> list[sqlite3.Row]:
+        return self.q(
+            "SELECT p.* FROM favorites f JOIN products p ON p.id=f.product_id "
+            "WHERE f.user_id=? ORDER BY f.created_at DESC", (user_id,))
+
+    def issue_web_code(self, user_id: int, ttl: int = 600) -> str:
+        code = "".join(random.choice(string.digits) for _ in range(6))
+        self.x("DELETE FROM web_codes WHERE user_id=? OR expires_at<?",
+               (user_id, int(time.time())))
+        self.x("INSERT INTO web_codes(code,user_id,expires_at,used) VALUES(?,?,?,0)",
+               (code, user_id, int(time.time()) + ttl))
+        return code
+
+    def consume_web_code(self, code: str) -> int | None:
+        row = self.one("SELECT * FROM web_codes WHERE code=? AND used=0", (str(code).strip(),))
+        if not row or int(row["expires_at"]) < int(time.time()):
+            return None
+        self.x("UPDATE web_codes SET used=1 WHERE code=?", (row["code"],))
+        return int(row["user_id"])
+
+    # ─────────────────────────────────────────────── v1.5.0 website accounts
+    def web_account(self, account_id: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM web_accounts WHERE id=?", (account_id,))
+
+    def web_account_by_email(self, email: str) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM web_accounts WHERE email=? COLLATE NOCASE",
+                        ((email or "").strip().lower(),))
+
+    def web_account_by_tg(self, telegram_id: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM web_accounts WHERE telegram_id=?", (telegram_id,))
+
+    def create_web_account(self, email: str, pass_hash: str, salt: str, name: str = "",
+                           telegram_id: int | None = None) -> int:
+        return self.x(
+            """INSERT INTO web_accounts(email,pass_hash,salt,name,telegram_id,created_at)
+               VALUES(?,?,?,?,?,?)""",
+            ((email or "").strip().lower(), pass_hash, salt, (name or "")[:60], telegram_id, now()),
+        )
+
+    def update_web_account(self, account_id: int, **fields: Any) -> None:
+        allowed = {"email", "pass_hash", "salt", "name", "telegram_id"}
+        sets = {k: v for k, v in fields.items() if k in allowed}
+        if not sets:
+            return
+        sql = "UPDATE web_accounts SET " + ", ".join(f"{k}=?" for k in sets) + " WHERE id=?"
+        self.x(sql, (*sets.values(), account_id))
+
+    def touch_web_login(self, account_id: int) -> None:
+        self.x("UPDATE web_accounts SET last_login=? WHERE id=?", (now(), account_id))
+
+    def create_web_session(self, account_id: int, ttl: int = 2592000) -> str:
+        token = secrets.token_urlsafe(32)
+        self.x("DELETE FROM web_sessions WHERE expires_at < ?", (int(time.time()),))
+        self.x("INSERT INTO web_sessions(token,account_id,created_at,expires_at) VALUES(?,?,?,?)",
+               (token, account_id, now(), int(time.time()) + max(60, ttl)))
+        return token
+
+    def web_session(self, token: str) -> sqlite3.Row | None:
+        if not token:
+            return None
+        row = self.one("SELECT * FROM web_sessions WHERE token=?", (token,))
+        if not row or int(row["expires_at"] or 0) < int(time.time()):
+            return None
+        return row
+
+    def delete_web_session(self, token: str) -> None:
+        self.x("DELETE FROM web_sessions WHERE token=?", (token,))
+
+    def web_accounts(self, limit: int = 50) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM web_accounts ORDER BY id DESC LIMIT ?", (limit,))
+
+    def web_count(self) -> int:
+        return int(self.one("SELECT COUNT(*) c FROM web_accounts")["c"])
+
+    def find_user(self, query: str) -> sqlite3.Row | None:
+        q = str(query or "").strip().lstrip("@")
+        if not q:
+            return None
+        if q.isdigit():
+            row = self.user(int(q))
+            if row:
+                return row
+        return self.one("SELECT * FROM users WHERE username=? COLLATE NOCASE", (q,))
+
+    def user_orders(self, user_id: int, limit: int = 5) -> list[sqlite3.Row]:
+        return self.orders(user_id=user_id, limit=limit)
+
+    def low_stock(self, threshold: int = 3) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM products WHERE active=1 AND stock<=? ORDER BY stock", (threshold,))
+
+    def adjust_wallet(self, user_id: int, delta: int) -> int:
+        self.x("UPDATE users SET wallet=MAX(0, wallet+?) WHERE user_id=?", (int(delta), user_id))
+        row = self.user(user_id)
+        return int(row["wallet"]) if row else 0
+
+    def search_products(self, term: str, limit: int = 8) -> list[sqlite3.Row]:
+        like = f"%{str(term or '').strip()}%"
+        return self.q(
+            "SELECT * FROM products WHERE active=1 AND (title_fa LIKE ? OR title_en LIKE ? "
+            "OR desc_fa LIKE ? OR desc_en LIKE ?) ORDER BY sort LIMIT ?",
+            (like, like, like, like, limit),
+        )
+
+    def set_order_status_many(self, oids: list[int], status: str, admin_id: int | None = None) -> int:
+        n = 0
+        for oid in oids:
+            if self.set_order_status(oid, status, admin_id):
+                n += 1
+        return n
 
     # ---------------------------------------------------------- price alerts
     def add_alert(self, user_id: int, target_toman: int, direction: str = "below",
@@ -327,8 +526,10 @@ class Store:
         uid = user["id"]
         existing = self.one("SELECT * FROM users WHERE user_id=?", (uid,))
         if existing:
+            # keep the last known handle when an update object carries no username
+            username = user.get("username") or existing["username"]
             self.x("UPDATE users SET username=?, first_name=?, last_seen=?, blocked=0 WHERE user_id=?",
-                   (user.get("username"), user.get("first_name"), now(), uid))
+                   (username, user.get("first_name") or existing["first_name"], now(), uid))
         else:
             self.x(
                 """INSERT INTO users(user_id,username,first_name,lang,referrer,created_at,last_seen)
@@ -430,14 +631,18 @@ class Store:
         return "DX-" + "".join(random.choice(alphabet) for _ in range(6))
 
     def create_order(self, **data: Any) -> int:
-        return self.x(
+        oid = self.x(
             """INSERT INTO orders(code,user_id,product_id,title,qty,amount,stars,coupon,discount,total,
-               method,status,note,created_at,updated_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               method,status,note,gift,recipient,buyer_username,source,account_id,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (data["code"], data["user_id"], data["product_id"], data["title"], data["qty"], data["amount"],
              data["stars"], data.get("coupon"), data.get("discount", 0), data["total"], data["method"],
-             data.get("status", "pending"), data.get("note", ""), now(), now()),
+             data.get("status", "pending"), data.get("note", ""), int(data.get("gift") or 0),
+             data.get("recipient") or "", data.get("buyer_username") or "",
+             data.get("source") or "bot", int(data.get("account_id") or 0), now(), now()),
         )
+        self.add_event(oid, data.get("status", "pending"), "order created")
+        return oid
 
     def order(self, oid: int) -> sqlite3.Row | None:
         return self.one("SELECT * FROM orders WHERE id=?", (oid,))
@@ -485,6 +690,8 @@ class Store:
             "today_revenue": today[0]["s"],
             "products": self.one("SELECT COUNT(*) c FROM products WHERE active=1")["c"],
             "categories": self.one("SELECT COUNT(*) c FROM categories WHERE active=1")["c"],
+            "web": self.one("SELECT COUNT(*) c FROM web_accounts")["c"],
+            "site_orders": self.one("SELECT COUNT(*) c FROM orders WHERE source='site'")["c"],
         }
 
     # ------------------------------------------------------------------ coupons

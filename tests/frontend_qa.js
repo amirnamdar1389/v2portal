@@ -35,7 +35,7 @@ async function boot(path) {
       w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       w.HTMLCanvasElement.prototype.getContext = () => null;
       w.scrollTo = () => {};
-      w.fetch = (...a) => fetch(...a);
+      w.fetch = (u, o) => fetch(typeof u === 'string' && u.startsWith('/') ? BASE + path.replace(/[^/]*$/, '') + u.slice(1) : u, o);
       w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
       w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
     },
@@ -63,7 +63,8 @@ async function boot(path) {
   ok(w.DXS_I18N?.fa && flat(w.DXS_I18N.fa) > 250, 'fa dictionary keys ' + (w.DXS_I18N?.fa ? flat(w.DXS_I18N.fa) : 0));
   ok(d.documentElement.lang === 'fa', 'html lang=fa');
   ok(d.documentElement.dir === 'rtl', 'dir=rtl');
-  ok([...d.querySelectorAll('a[href="/bot"]')].length > 0, 'footer links to /bot');
+  ok([...d.querySelectorAll('a[href="/bot"]')].length === 0, 'footer has no bot-panel link (v1.5.0)');
+  ok([...d.querySelectorAll('a[href="/account"]')].length > 0, 'footer links the account area');
 
   const themeBtn = d.querySelector('[data-theme-toggle], #themeToggle, .theme-toggle');
   if (themeBtn) {
@@ -169,9 +170,29 @@ async function boot(path) {
   ok(!payOpts.some((o) => o.value === 'stars'), 'Stars gateway is not offered at checkout');
   dom.window.close();
 
+  console.log('\n── v1.5.0 storefront pages ──');
+  dom = await boot('/account');
+  const aw = dom.window, ad = aw.document;
+  ok(!!ad.querySelector('#view-auth'), 'account page has the auth view');
+  ok(ad.querySelectorAll('.auth .seg button').length === 3, 'login / signup / bot-code tabs');
+  ok(!!ad.querySelector('#view-cart') && !!ad.querySelector('#do-checkout'), 'cart + checkout exist');
+  ok(ad.body.textContent.includes('امیرسام نامدار حاجی خانلو'), 'creator credit on the account page');
+  dom.window.close();
+
+  dom = await boot('/manage');
+  const mw = dom.window, md = mw.document;
+  ok(!!md.querySelector('#login-form'), 'site admin login form renders');
+  ok(md.querySelectorAll('#tabs button').length >= 6, 'admin tabs (orders/products/users/…)');
+  ok(!!md.querySelector('#tab-broadcast'), 'broadcast tab exists');
+  dom.window.close();
+
+  const footer = await (await fetch(BASE + '/fa')).text();
+  ok(!/href="\/bot"/.test(footer), 'footer no longer links to the bot panel');
+  ok(/href="\/account"/.test(footer), 'footer links to the account area');
+
   console.log('\n── health / sitemap ──');
   const health = await (await fetch(BASE + '/api/health')).json();
-  ok(/^1\.4\./.test(health.version), 'health version ' + health.version);
+  ok(/^1\.5\./.test(health.version), 'health version ' + health.version);
   ok(health.bot && health.bot.panel === '/bot', 'health exposes bot panel');
   const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
   ok((sitemap.match(/<loc>/g) || []).length >= 85, 'sitemap has ≥85 urls');

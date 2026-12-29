@@ -14,7 +14,7 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.4.0-5b8bff)](#تغییرات-نسخه-۱۴۰)
+[![Version](https://img.shields.io/badge/version-1.5.0-5b8bff)](#تغییرات-نسخه-۱۵۰)
 [![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
@@ -250,6 +250,8 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── assets/data/seo.json  # 🔎 تایتل/دیسکریپشن هر سرویس در هر زبان
 │   ├── assets/fonts/         # Vazirmatn + Manrope (self-host woff2)
 │   ├── assets/img/           # لوگو، فاوآیکون، تصویر OG، QR ربات
+│   ├── account.html          # 🛒 فروشگاه/حساب کاربری سایت (سبد، چک‌اوت، سفارش‌ها)
+│   ├── manage.html           # 🛠 پنل مدیریت فروش سایت (آمار، سفارش، محصول، کاربر، تنظیمات)
 │   ├── offline.html          # صفحه آفلاین PWA
 │   ├── manifest.webmanifest · sw.js · robots.txt · sitemap.xml
 ├── bot/                       # 🤖 ربات تلگرام (پایتون، stdlib-only)
@@ -257,9 +259,11 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── store.py               # SQLite: کاربران، محصولات، سفارش‌ها، کوپن، تیکت
 │   ├── ui.py                  # متون fa/en + کیبوردهای شیشه‌ای
 │   ├── app.py                 # روتر، جریان خرید، پرداخت‌ها، پنل ادمین
-│   ├── panel.py               # پنل وب /bot (setup + dashboard)
+│   ├── panel.py               # پنل وب /bot (setup + dashboard) + API مشترک سایت (/site/*)
+│   ├── site.py                # 🌐 پل سایت↔ربات: حساب‌ها (scrypt)، چک‌اوت، گزارش‌ها
 │   └── run.py                 # نقطه ورود سرویس digitalxsh-bot
-├── tests/test_bot.py         # 🧪 ۳۷ سنجه آفلاین ربات
+├──          # 🧪 ۱۲۵ سنجه آفلاین ربات
+├── tests/test_site.py        # 🧪 ۳۹ سنجه حساب/سفارش/پنل سایت
 ├── BOT.md                    # 📘 راهنمای کامل ربات + ۵۰ قابلیت
 ├── install.sh                # نصب تک‌دستوری (Node + systemd + nginx + فایروال + تست)
 ├── update.sh · uninstall.sh · backup.sh · doctor.sh   # 🩺 عیب‌یابی 521
@@ -288,6 +292,12 @@ docker compose up -d --build
 | `GET /sitemap.xml` | سایت‌مپ داینامیک با `hreflang` |
 | `GET /fa/premium` · `/en/stars` · `/ar/gifts` … | صفحه اختصاصی هر سرویس (متا + JSON-LD) |
 | `GET /admin?token=…` | پنل لیدها (آمار + جدول) · `/admin/leads.csv?token=…` خروجی CSV |
+| `GET /account` | فروشگاه + سبد خرید + سفارش‌های سایت + پروفایل (ورود با ایمیل/رمز یا کد ربات) |
+| `GET /manage` | **پنل مدیریت فروش سایت** (سفارش‌ها، محصولات، کاربران، کیف پول، کد تخفیف، تنظیمات، پیام همگانی) |
+| `GET /api/shop/catalog` | کاتالوگ محصولات با قیمت و موجودی (کش ۳۰ ثانیه‌ای) |
+| `POST /api/shop/register` · `/login` · `/botcode` · `/logout` | حساب سایت (scrypt + نشست HttpOnly؛ کد ۶ رقمی ربات) |
+| `GET /api/shop/me` · `/orders` · `POST /api/shop/checkout` | پروفایل، تاریخچهٔ سفارش و ثبت سفارش از سایت |
+| `POST /api/shop/admin/login` + `/api/shop/admin/*` | پنل مدیریت فروش (نشست HMAC، همان رمز پنل ربات) |
 
 نمونه:
 
@@ -310,6 +320,22 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۱.۵.۰
+
+- **خرید از سایت**: `/account` با ثبت‌نام/ورود ایمیل+رمز (هش scrypt) یا **کد ۶ رقمی ربات** (`/website`)؛
+  سبد خرید، چک‌اوت (کارت/کیف پول/رمزارز) و سفارش واقعی در همان جدول ربات با `source='site'`
+- **پنل مدیریت فروش سایت** در `/manage`: آمار زنده، تأیید/رد سفارش، قیمت و موجودی محصولات، کاربران و کیف پول،
+  کد تخفیف، تنظیمات (گروه گزارشات، کارت، حالت تعمیرات) و پیام همگانی — با نشست HMAC و کوکی HttpOnly
+- **فرم سفارش ربات**: «برای خودم | برای دوستم» با اعتبارسنجی `@username`/آیدی و ذخیرهٔ گیرندهٔ هدیه
+- **شناسهٔ خریدار** (`@username`) در پیام ادمین و **گروه گزارشات خرید** (`report_chat_id`) برای همهٔ رویدادها
+- **امکانات تازه**: باشگاه مشتریان (۲/۴/۷٪)، کارت من (`/me`)، علاقه‌مندی (`/fav`)، جست‌وجو (`/search`)،
+  سفارش مجدد، تایم‌لاین سفارش، شارژ کیف پول، FAQ، `/send` تکی و همگانی، `/backup`، کیف پول ±،
+  تغییر درصدی قیمت‌ها، موجودی کم، حالت تعمیرات و اطلاعات سایت
+- **ایموجی**: کاتالوگ پرمیوم ۷۶ شناسه، حذف خودکار اموجی ساده و دکمه‌های شیشه‌ای رنگی در همه‌جای ربات
+- لینک «پنل فروش ربات» از فوتر حذف شد و «حساب کاربری و سفارش‌های سایت» جایش آمد
+- تست‌ها: `test_bot` ۱۳۰ · `test_site` ۳۹ · `test_panel` ۴۱ · `test_rates` ۲۵ · `test_runtime` ۱۶ ·
+  فرانت‌اند jsdom ۵۵ → مجموع **۳۰۶ سنجه**
 
 ## تغییرات نسخه ۱.۴.۰
 

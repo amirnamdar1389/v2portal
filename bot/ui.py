@@ -250,6 +250,8 @@ def main_menu(lang: str, is_admin: bool) -> dict:
     rows = [
         [btn(T(lang, "menu_shop"), "shop", style="primary")],
         [btn(T(lang, "menu_rates"), "rates"), btn(T(lang, "menu_calc"), "calc")],
+        [btn(T(lang, "menu_search"), "search"), btn(T(lang, "menu_fav"), "fav:list")],
+        [btn(T(lang, "menu_me"), "me"), btn(T(lang, "menu_site"), "web:code")],
         [btn(T(lang, "menu_orders"), "orders"), btn(T(lang, "menu_profile"), "profile")],
         [btn(T(lang, "menu_track"), "track"), btn(T(lang, "menu_alerts"), "alert:list")],
         [btn(T(lang, "menu_invite"), "invite"), btn(T(lang, "menu_support"), "support")],
@@ -395,4 +397,169 @@ TEXTS.update({
                        "en": "✅ Saved id <code>{id}</code> for {emoji}."},
     "adm_emoji_off": {"fa": "ایموجی پرمیوم خاموش شد.", "en": "Premium emoji disabled."},
     "adm_emoji_on": {"fa": "ایموجی پرمیوم روشن شد.", "en": "Premium emoji enabled."},
+})
+
+
+# ───────────────────────────────────────────── v1.5.0 texts (gift, site, admin)
+TEXTS.update({
+    "menu_search": {"fa": "جستجوی محصول", "en": "Search products"},
+    "menu_fav": {"fa": "علاقه‌مندی‌ها", "en": "Favorites"},
+    "menu_site": {"fa": "خرید از سایت", "en": "Buy on the website"},
+    "menu_me": {"fa": "کارت من", "en": "My card"},
+
+    "gift_choice": {
+        "fa": "<b>🎁 این سفارش برای کیست؟</b>\n\n🛍 {title} × {qty}\n💰 {total}\n\n"
+              "اگر برای دوستتان می‌خرید، نام کاربری یا آیدی تلگرام او را می‌گیرم تا سفارش با هدیه ثبت شود.",
+        "en": "<b>🎁 Who is this order for?</b>\n\n🛍 {title} × {qty}\n💰 {total}\n\n"
+              "Choose «for a friend» and I'll ask for their Telegram username or ID."},
+    "gift_self": {"fa": "🙋 برای خودم", "en": "🙋 For myself"},
+    "gift_friend": {"fa": "🎁 برای دوستم (هدیه)", "en": "🎁 For a friend (gift)"},
+    "gift_ask": {
+        "fa": "🎁 نام کاربری یا آیدی تلگرام دوستتان را بفرستید.\nمثال: <code>@ali</code> یا <code>123456789</code>",
+        "en": "🎁 Send your friend's Telegram username or ID.\nExample: <code>@ali</code> or <code>123456789</code>",
+    },
+    "gift_invalid": {
+        "fa": "شناسه معتبر نیست. یک نام کاربری مثل <code>@ali</code> یا آیدی عددی بفرستید.",
+        "en": "That doesn't look valid. Send <code>@ali</code> or a numeric ID.",
+    },
+    "gift_saved": {"fa": "🎁 این سفارش به‌عنوان هدیه برای <b>{recipient}</b> ثبت شد.",
+                   "en": "🎁 Saved as a gift for <b>{recipient}</b>."},
+    "gift_line": {"fa": "🎁 هدیه برای: <b>{recipient}</b> — تیم ما قبل از تحویل با او هماهنگ می‌کند.",
+                  "en": "🎁 Gift for <b>{recipient}</b> — we coordinate before delivery."},
+
+    "loyalty_applied": {"fa": "✨ تخفیف وفاداری: {percent}٪ (~{amount}) کم شد.",
+                        "en": "✨ Loyalty discount: {percent}% (~{amount}) applied."},
+    "loyalty_title": {
+        "fa": "<b>🏅 سطح وفاداری شما</b>\n\nخرید کل: {spend}\nسطح: {tier}\nتخفیف خودکار بعدی: {percent}٪\n\n"
+              "برنزی از ۱ میلیون · نقره‌ای از ۵ میلیون · طلایی از ۲۰ میلیون تومان",
+        "en": "<b>🏅 Your loyalty tier</b>\n\nTotal spend: {spend}\nTier: {tier}\nNext auto discount: {percent}%\n\n"
+              "Bronze from 1M · Silver from 5M · Gold from 20M Toman"},
+    "tier_bronze": {"fa": "🥉 برنزی", "en": "🥉 Bronze"},
+    "tier_silver": {"fa": "🥈 نقره‌ای", "en": "🥈 Silver"},
+    "tier_gold": {"fa": "🥇 طلایی", "en": "🥇 Gold"},
+
+    "me_card": {
+        "fa": "<b>🪪 کارت من</b>\n\n👤 {name}\n🆔 <code>{uid}</code>\n💳 کیف پول: {wallet}\n"
+              "🏅 سطح: {tier}\n🛍 سفارش‌ها: {orders}\n🎁 دعوت‌ها: {invites}\n\n"
+              "🔗 لینک دعوت: <code>{link}</code>\n🌐 ورود به سایت با کد یکبارمصرف: /website",
+        "en": "<b>🪪 My card</b>\n\n👤 {name}\n🆔 <code>{uid}</code>\n💳 Wallet: {wallet}\n"
+              "🏅 Tier: {tier}\n🛍 Orders: {orders}\n🎁 Invites: {invites}\n\n"
+              "🔗 Invite link: <code>{link}</code>\n🌐 Website login code: /website"},
+    "me_website_btn": {"fa": "🌐 کد ورود به سایت", "en": "🌐 Website login code"},
+
+    "search_prompt": {"fa": "🔍 نام محصول را بفرستید (مثلاً «پریمیوم» یا «استارز»).",
+                      "en": "🔍 Send a product name (e.g. “premium” or “stars”)."},
+    "search_none": {"fa": "چیزی پیدا نشد. عبارت کوتاه‌تری امتحان کنید.",
+                    "en": "Nothing found. Try a shorter term."},
+    "search_results": {"fa": "<b>🔍 نتایج جستجو</b>\n\n{items}",
+                       "en": "<b>🔍 Search results</b>\n\n{items}"},
+
+    "fav_add_btn": {"fa": "افزودن به علاقه‌مندی‌ها", "en": "Add to favorites"},
+    "fav_del_btn": {"fa": "حذف از علاقه‌مندی‌ها", "en": "Remove from favorites"},
+    "fav_added": {"fa": "⭐ به علاقه‌مندی‌ها اضافه شد.", "en": "⭐ Added to favorites."},
+    "fav_removed": {"fa": "از علاقه‌مندی‌ها حذف شد.", "en": "Removed from favorites."},
+    "fav_empty": {"fa": "هنوز محصولی را نشان نکرده‌اید. از صفحهٔ محصول ⭐ را بزنید.",
+                  "en": "No favorites yet — tap ⭐ on a product page."},
+    "fav_title": {"fa": "<b>⭐ علاقه‌مندی‌های من</b>\n\n{items}",
+                  "en": "<b>⭐ My favorites</b>\n\n{items}"},
+
+    "reorder_btn": {"fa": "🔁 سفارش مجدد", "en": "🔁 Order again"},
+    "reorder_done": {"fa": "🔁 سفارش مجدد ساخته شد — می‌توانید پرداخت کنید.",
+                     "en": "🔁 Re-order created — you can pay now."},
+
+    "timeline_title": {"fa": "🕓 تاریخچهٔ وضعیت", "en": "🕓 Status history"},
+
+    "web_login": {
+        "fa": "🌐 <b>کد ورود به سایت</b>\n\n<code>{code}</code>\n\n"
+              "این کد تا {minutes} دقیقه معتبر است. در صفحهٔ ورود سایت، «ورود با کد ربات» را بزنید و همین کد را وارد کنید.",
+        "en": "🌐 <b>Website login code</b>\n\n<code>{code}</code>\n\n"
+              "Valid for {minutes} minutes. On the site login page choose “bot code” and paste it.",
+    },
+    "web_login_off": {"fa": "اتصال سایت هنوز تنظیم نشده است — بعداً تلاش کنید.",
+                      "en": "Website link isn't configured yet — try later."},
+
+    "wallet_topup": {"fa": "💳 <b>شارژ کیف پول</b>\n\nمبلغ را انتخاب کنید یا خودتان بفرستید:",
+                     "en": "💳 <b>Wallet top-up</b>\n\nPick an amount or send your own:"},
+    "wallet_prompt": {"fa": "مبلغ به تومان را بفرستید (حداقل {min}).",
+                      "en": "Send the amount in Toman (min {min})."},
+    "wallet_bad": {"fa": "مبلغ نامعتبر است.", "en": "Invalid amount."},
+    "wallet_sent": {"fa": "💳 برای شارژ {amount}، مبلغ را به کارت زیر واریز و رسید را بفرستید:",
+                    "en": "💳 To top up {amount}, transfer to this card and send the receipt:"},
+
+    "faq_title": {"fa": "<b>❓ پاسخ‌های سریع</b>\n\nیکی از موضوع‌ها را انتخاب کنید:",
+                  "en": "<b>❓ Quick answers</b>\n\nPick a topic:"},
+    "faq_q1": {"fa": "چقدر طول می‌کشد؟", "en": "How long does delivery take?"},
+    "faq_a1": {"fa": "تحویل معمولاً زیر ۵ دقیقه است؛ در ساعات شلوغ تا ۳۰ دقیقه. برای گرام تا ۳۰ دقیقه.",
+               "en": "Usually under 5 minutes, up to 30 at peak times (Gram up to 30 min)."},
+    "faq_q2": {"fa": "پرداخت چطور است؟", "en": "How do I pay?"},
+    "faq_a2": {"fa": "کارت‌به‌کارت، گرام (TON) یا کیف پول. پرداخت استارز غیرفعال است.",
+               "en": "Card transfer, Gram (TON) or wallet. Stars payment is disabled."},
+    "faq_q3": {"fa": "اگر سفارش انجام نشد؟", "en": "What if the order fails?"},
+    "faq_a3": {"fa": "مبلغ کامل برمی‌گردد؛ با پشتیبانی تماس بگیرید تا در همان روز حل شود.",
+               "en": "You get a full refund — contact support and it's resolved the same day."},
+    "faq_q4": {"fa": "آیدی را اشتباه دادم", "en": "I sent the wrong ID"},
+    "faq_a4": {"fa": "اگر هنوز تحویل نشده، سریع به پشتیبانی پیام دهید؛ اگر تحویل شده باشد قابل بازگشت نیست.",
+               "en": "Message support immediately; once delivered it can't be reversed."},
+
+    "maintenance_on": {"fa": "🛠 حالت تعمیرات روشن شد.", "en": "🛠 Maintenance mode is ON."},
+    "maintenance_off": {"fa": "حالت تعمیرات خاموش شد.", "en": "Maintenance mode is OFF."},
+    "maintenance_user": {"fa": "🛠 <b>در حال به‌روزرسانی</b>\n\n{text}",
+                         "en": "🛠 <b>We're updating</b>\n\n{text}"},
+
+    "adm_send_btn": {"fa": "✉️ ارسال پیام", "en": "✉️ Send message"},
+    "adm_send_one": {"fa": "👤 پیام تکی (به یک کاربر)", "en": "👤 Single message"},
+    "adm_send_all": {"fa": "📢 همگانی (همهٔ کاربران)", "en": "📢 Broadcast (everyone)"},
+    "adm_send_who": {"fa": "آیدی یا نام کاربری گیرنده را بفرستید (مثل <code>@ali</code>).",
+                     "en": "Send the recipient's ID or username (e.g. <code>@ali</code>)."},
+    "adm_send_text": {"fa": "حالا متن پیام را بفرستید.", "en": "Now send the message text."},
+    "adm_send_nouser": {"fa": "کاربر پیدا نشد.", "en": "User not found."},
+    "adm_send_done": {"fa": "✅ ارسال شد به {n} کاربر ({failed} ناموفق).",
+                      "en": "✅ Sent to {n} users ({failed} failed)."},
+
+    "adm_user_btn": {"fa": "🔎 کاربران", "en": "🔎 Users"},
+    "adm_user_prompt": {"fa": "آیدی عددی یا نام کاربری را بفرستید.", "en": "Send a numeric ID or username."},
+    "adm_user_card": {
+        "fa": "<b>👤 کاربر</b>\n\nنام: {name}\nنام کاربری: {username}\nآیدی: <code>{uid}</code>\n"
+              "کیف پول: {wallet}\nخرید کل: {spend}\nسفارش‌ها: {orders}\nزبان: {user_lang}\n"
+              "دعوت‌شده توسط: {ref}\nوضعیت: {blocked}",
+        "en": "<b>👤 User</b>\n\nName: {name}\nUsername: {username}\nID: <code>{uid}</code>\n"
+              "Wallet: {wallet}\nSpend: {spend}\nOrders: {orders}\nLang: {user_lang}\n"
+              "Referred by: {ref}\nStatus: {blocked}"},
+    "adm_wallet_btn": {"fa": "💰 تغییر موجودی", "en": "💰 Change wallet"},
+    "adm_wallet_add": {"fa": "➕ افزایش", "en": "➕ Add"},
+    "adm_wallet_sub": {"fa": "➖ کاهش", "en": "➖ Subtract"},
+    "adm_wallet_prompt": {"fa": "مبلغ به تومان را بفرستید.", "en": "Send the amount in Toman."},
+    "adm_wallet_saved": {"fa": "✅ موجودی جدید: {wallet}", "en": "✅ New balance: {wallet}"},
+
+    "adm_bulk_btn": {"fa": "🏷 تغییر گروهی قیمت", "en": "🏷 Bulk price update"},
+    "adm_bulk_prompt": {"fa": "درصد تغییر قیمت همهٔ محصولات را بفرستید (مثلاً <code>10</code> یا <code>-5</code>).",
+                        "en": "Send a percent for all products (e.g. <code>10</code> or <code>-5</code>)."},
+    "adm_bulk_done": {"fa": "✅ {n} محصول به‌روزرسانی شد.", "en": "✅ {n} products updated."},
+
+    "adm_report_btn": {"fa": "📣 گروه گزارشات", "en": "📣 Report group"},
+    "adm_report_prompt": {"fa": "آیدی عددی گروه (مثل <code>-1001234567890</code>) را بفرستید — «0» برای خاموش کردن.",
+                          "en": "Send the group's numeric ID (e.g. <code>-1001234567890</code>) — “0” to disable."},
+    "adm_report_saved": {"fa": "✅ گروه گزارشات ذخیره شد. یک پیام تست ارسال شد.",
+                         "en": "✅ Report group saved. A test message was sent."},
+    "adm_report_test": {"fa": "🧪 پیام تستی از DigitalXSh — گروه گزارشات با موفقیت وصل شد.",
+                        "en": "🧪 Test message from DigitalXSh — report group connected."},
+
+    "adm_lowstock_btn": {"fa": "📦 موجودی کم", "en": "📦 Low stock"},
+    "adm_lowstock": {"fa": "<b>📦 محصولات با موجودی کم</b>\n\n{items}",
+                     "en": "<b>📦 Low stock products</b>\n\n{items}"},
+    "adm_lowstock_ok": {"fa": "همهٔ موجودی‌ها سالم است.", "en": "All stock levels are fine."},
+
+    "adm_backup_btn": {"fa": "💾 بکاپ دیتابیس", "en": "💾 Backup database"},
+    "adm_backup_sent": {"fa": "✅ بکاپ ارسال شد.", "en": "✅ Backup sent."},
+    "adm_backup_fail": {"fa": "ارسال بکاپ ناموفق بود.", "en": "Backup upload failed."},
+
+    "adm_maint_btn": {"fa": "🛠 حالت تعمیرات", "en": "🛠 Maintenance"},
+    "adm_site_btn": {"fa": "🌐 سایت و اتصال", "en": "🌐 Website & link"},
+    "adm_site": {
+        "fa": "<b>🌐 اتصال سایت</b>\n\nآدرس سایت: {url}\nوضعیت سایت: {site}\n"
+              "سرویس ربات: {svc}\nسفارش‌های سایت: {site_orders}\nکاربران وب: {web_users}\n\n"
+              "سایت با همین پنل و دیتابیس کار می‌کند؛ سفارش‌های سایت خودکار اینجا ثبت و به گروه گزارش ارسال می‌شوند.",
+        "en": "<b>🌐 Website link</b>\n\nSite URL: {url}\nSite status: {site}\n"
+              "Bot service: {svc}\nSite orders: {site_orders}\nWeb users: {web_users}\n\n"
+              "The site shares this panel's database: site orders land here and in the report group."},
 })
