@@ -7,6 +7,7 @@
 #   Usage:
 #     bash <(curl -fsSL https://raw.githubusercontent.com/amirnamdar1389/v2portal/main/update.sh)
 #     bash update.sh --dir /opt/digitalxsh --branch main --yes
+#     bash update.sh --title-window    # مسلح‌کردن دوبارهٔ عنوان موقت ۱۰ دقیقه‌ای
 # =============================================================================
 set -Eeuo pipefail
 
@@ -20,6 +21,7 @@ BOT_PORT="3010"
 ASSUME_YES="0"
 RUN_DOCTOR="1"
 DOMAIN_ARG=""
+TITLE_WINDOW="0"
 
 C_RESET=$'\033[0m'; C_G=$'\033[38;5;42m'; C_C=$'\033[38;5;45m'; C_Y=$'\033[38;5;220m'; C_R=$'\033[38;5;203m'
 log()  { printf '%s▸%s %s\n' "$C_C" "$C_RESET" "$*"; }
@@ -35,7 +37,8 @@ while [[ $# -gt 0 ]]; do
     --yes|-y) ASSUME_YES="1"; shift ;;
     --domain) DOMAIN_ARG="${2:-}"; shift 2 ;;
     --no-doctor) RUN_DOCTOR="0"; shift ;;
-    --help|-h) sed -n '6,12p' "$0"; exit 0 ;;
+    --title-window) TITLE_WINDOW="1"; shift ;;
+    --help|-h) sed -n '6,11p' "$0"; exit 0 ;;
     *) die "گزینه ناشناخته: $1" ;;
   esac
 done
@@ -220,6 +223,11 @@ if [[ "$HEALTHY" != "1" ]] || ! systemctl is-active --quiet "$SERVICE_NAME"; the
   die "آپدیت ناموفق بود؛ نسخه قبلی برگردانده شد. اگر خطای کلادفلر ۵۲۱ دیدید: bash $APP_DIR/doctor.sh --yes"
 fi
 
+if [[ "$TITLE_WINDOW" == "1" ]]; then
+  rm -f "$APP_DIR/data/title-window.done" "$APP_DIR/data/title-window.json" 2>/dev/null || true
+  ok "پنجرهٔ عنوان موقت دوباره مسلح شد — اولین بازدید، شمارش ۱۰ دقیقه را شروع می‌کند"
+fi
+
 ok "به‌روزرسانی کامل شد — نسخه ${NEW_VERSION:-?} در حال اجراست"
 
 if systemctl is-active --quiet "$BOT_SERVICE"; then
@@ -248,6 +256,14 @@ else
   warn "سرویس ربات غیرفعال است: journalctl -u ${BOT_SERVICE} -n 30"
 fi
 curl -fsS --max-time 3 "http://127.0.0.1:${PORT_NOW}/healthz" >/dev/null 2>&1 && ok "تست سلامت موفق" || warn "تست سلامت پاسخ نداد"
+HOME_TITLE="$(curl -s --max-time 4 "http://127.0.0.1:${PORT_NOW}/" 2>/dev/null | sed -n 's:.*<title>\([^<]*\)</title>.*:\1:p' | head -1)"
+if [[ -n "$HOME_TITLE" ]]; then
+  ok "عنوان صفحه اصلی: ${HOME_TITLE}"
+  if [[ "$HOME_TITLE" == "78485136" ]]; then
+    warn "پنجرهٔ عنوان موقت فعال است — ۱۰ دقیقه بعد خودکار به «دیجیتال ایکسش» برمی‌گردد"
+    warn "پس از پایان، پنل تأیید سایت را بررسی کنید و در صورت نیاز کش کلادفلر را پاک کنید"
+  fi
+fi
 APP_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://127.0.0.1:${PORT_NOW}/app" 2>/dev/null || true)"
 [[ "$APP_CODE" == "200" ]] && ok "اپلیکیشن اختصاصی فعال است → https://<دامنه>/app" \
   || warn "اپلیکیشن /app پاسخ ${APP_CODE:-?} داد — node server.js را ببینید"

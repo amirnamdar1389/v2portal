@@ -31,6 +31,7 @@
 | 📱 **اپلیکیشن `/app`** | PWA سه‌زبانه با صفحهٔ لودینگ، ناوبری پایین، سبد ذخیره‌شده، پرداخت، سفارش‌ها و پشتیبانی — متصل به همان API ربات |
 | 🔎 **سئو** | وبلاگ ۶ مقاله‌ای، RSS، `sitemap.xml` با ۹۲ آدرس، JSON-LD کامل، `hreflang` و بازرس سئوی خودکار |
 | 🧹 **حذف‌ها** | باشگاه وفاداری و همهٔ «لیست‌ها» (انتظار/علاقه‌مندی/لیست سیاه) پاک شدند — جای علاقه‌مندی، **هشدار کاهش قیمت** آمد |
+| 🏷 **عنوان موقت** | `public/assets/data/title-window.json` عنوان سایت را ۱۰ دقیقه به کد تأیید تغییر می‌دهد و خودکار برمی‌گرداند: `/`، `/fa`، `og:title` — اجرای دوباره با `update.sh --title-window` |
 
 ```bash
 # آپدیت به نسخه ۲.۰.۰
@@ -332,6 +333,7 @@ docker compose up -d --build
 | `GET /app` · `GET /app/*` | اپلیکیشن PWA اختصاصی (اسپلش، فروشگاه، سبد، پرداخت، سفارش‌ها) |
 | `GET /blog` · `/blog/<slug>` | وبلاگ سئو با `Article`/`Breadcrumb` JSON-LD |
 | `GET /site/app/config` | تنظیمات و ۱۰۰ فلگ امکان برای اپ |
+| — | پنجرهٔ عنوان موقت: `public/assets/data/title-window.json` (`title`, `seconds`, `start`) + وضعیت در `data/title-window.json` |
 | `POST /site/quote` · `GET /site/product?id=` | پیش‌فاکتور سروری و جزئیات محصول |
 | `POST /site/price-alert` | فعال/غیرفعال هشدار کاهش قیمت |
 | `GET/POST /site/admin/features100` | خواندن/تغییر ۱۰۰ امکان (`{key,value}` یا `{tune:{…}}`) |

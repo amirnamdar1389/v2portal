@@ -48,22 +48,42 @@ json.dump({"bot_token": "123:good", "admin_ids": [1], "password": pw, "salt": sa
            "session_secret": "probe-secret", "bot_username": "dxs_probe_bot"},
           open(os.environ["BOT_CONFIG"], "w"))
 
-BOT_PORT = 3021
-NODE_PORT = 3111
+def free_port() -> int:
+    """یک پورت آزاد برمی‌گرداند تا تست با سرویس‌های در حال اجرا تصادم نکند."""
+    import socket
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+BOT_PORT = free_port()
+NODE_PORT = free_port()
 httpd = panel.serve("127.0.0.1", BOT_PORT)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 time.sleep(0.4)
+
+# پنجرهٔ عنوان موقت باید از صفر شروع شود تا سنجه‌ها معتبر باشند
+TITLE_STATE = os.path.join(ROOT, "data", "title-window.json")
+TITLE_DONE = os.path.join(ROOT, "data", "title-window.done")
+for stale in (TITLE_STATE, TITLE_DONE):
+    try:
+        os.remove(stale)
+    except FileNotFoundError:
+        pass
 
 env = dict(os.environ, PORT=str(NODE_PORT), BOT_PORT=str(BOT_PORT), ADMIN_TOKEN="probetoken")
 node = subprocess.Popen(["node", "server.js"], cwd=ROOT, env=env,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 BASE = f"http://127.0.0.1:{NODE_PORT}"
-for _ in range(60):
+for _ in range(80):
     try:
         urllib.request.urlopen(BASE + "/healthz", timeout=1)
         break
     except Exception:
+        if node.poll() is not None:
+            raise SystemExit("node server.js بالا نیامد — پورت‌ها را بررسی کنید")
         time.sleep(0.25)
 
 jar = http.cookiejar.CookieJar()
@@ -152,6 +172,27 @@ ok("text/plain" in (verify_h.get("Content-Type") or ""), "ownership file is text
    verify_h.get("Content-Type"))
 ok(verify_body == "", "ownership file is empty as requested", repr(verify_body[:20]))
 
+# عنوان موقت ۱۰ دقیقه‌ای (تأیید مالکیت) — باید فعال شود و خودکار برگردد
+status, home, _ = req("/", raw=True)
+ok(status == 200 and "<title>78485136</title>" in home,
+   "temporary title window replaces the homepage title", home[:120])
+ok('og:title" content="78485136"' in home, "temporary title also covers og:title")
+status, fa_home, _ = req("/fa", raw=True)
+ok("<title>78485136</title>" in fa_home, "language home gets the temporary title")
+again = req("/", raw=True)[1]
+ok("<title>78485136</title>" in again, "title stays while the window is open")
+ok(os.path.exists(TITLE_STATE) and os.path.exists(TITLE_DONE),
+   "title window records its start once")
+with open(TITLE_STATE, "w", encoding="utf-8") as fh:
+    fh.write('{"title": "78485136", "started": 1, "until": 2}')
+status, home2, _ = req("/", raw=True)
+ok("دیجیتال ایکسش" in home2 and "78485136" not in home2.split("<title>")[1][:40],
+   "title reverts automatically once the window expires", home2[:120])
+os.remove(TITLE_STATE)
+status, home3, _ = req("/", raw=True)
+ok("دیجیتال ایکسش" in home3 and "<title>78485136</title>" not in home3,
+   "the window does not re-arm after expiry")
+
 status, app_cfg, _ = req("/api/shop/app-config")
 ok(status == 200 and len(app_cfg["config"]["flags"]) == 100, "app config exposes 100 flags")
 
@@ -162,6 +203,11 @@ except Exception:
     node.kill()
 httpd.shutdown()
 shutil.rmtree(DATA, ignore_errors=True)
+for stale in (TITLE_STATE, TITLE_DONE):
+    try:
+        os.remove(stale)
+    except FileNotFoundError:
+        pass
 
 print("\n" + "═" * 56)
 print(f"  PASSED {len(passed)} / {len(passed) + len(failed)}")
