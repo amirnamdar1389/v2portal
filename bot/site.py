@@ -22,6 +22,7 @@ import time
 from typing import Any
 
 from . import emoji as emoji_lib
+from . import pexn as pexn_lib
 from . import ui
 from .api import Api, TelegramError
 
@@ -173,12 +174,99 @@ def orders_for(store: Any, account: sqlite3.Row, limit: int = 30) -> list[sqlite
            ORDER BY id DESC LIMIT ?""", (int(account["id"] or 0), tg, limit))
 
 
+def gateways(store: Any) -> dict[str, bool]:
+    """Which payment methods the storefront may offer right now."""
+    pexn_on = (store.setting("pexn_enabled", "0") == "1"
+               and bool((store.setting("pexn_api_key", "") or "").strip())
+               and bool(pexn_lib.callback_base(store)))
+    return {"card": True, "wallet": True, "crypto": True, "pexn": pexn_on}
+
+
+def delivery_text(store: Any, order: sqlite3.Row) -> str:
+    product = store.product(order["product_id"]) if order["product_id"] else None
+    text = (product["delivery_fa"] if product and product["delivery_fa"] else "") or order["title"]
+    return text
+
+
+def deliver_order(store: Any, cfg: dict[str, Any] | None, order: sqlite3.Row,
+                  payment_id: str = "", api: Api | None = None) -> bool:
+    """Approve an order once, mark the payment paid and notify everybody."""
+    if not order or order["status"] == "approved":
+        return False
+    store.set_order_status(order["id"], "approved", 0)
+    if payment_id:
+        store.set_payment_status(payment_id, "paid")
+    order = store.order(order["id"])
+    api = api or api_for(cfg)
+    if api and order["user_id"]:
+        try:
+            api.send_message(order["user_id"],
+                             ui.T("fa", "order_approved", code=order["code"],
+                                  delivery=esc(delivery_text(store, order))))
+        except TelegramError:
+            pass
+    if api:
+        report_order(store, cfg, api, order, "paid")
+        for admin in store.admins():
+            try:
+                api.send_message(admin, "✅ پرداخت خودکار تأیید شد\n\n" + order_card(store, order)
+                                 + "\n👤 خریدار: " + buyer_line(store, order))
+            except TelegramError:
+                pass
+    store.add_event(order["id"], "approved", f"pexn {payment_id[:10]}")
+    return True
+
+
+def deliver_pexn_payment(store: Any, cfg: dict[str, Any] | None, payment_id: str = "",
+                         order_ref: str = "", raw_status: str = "") -> dict[str, Any]:
+    """Verify a PAYEXA payment server-side and deliver the order exactly once."""
+    client = pexn_lib.client_from(store, cfg)
+    if not client:
+        return {"ok": False, "error": "gateway_off", "status": 503}
+    payment = store.payment(payment_id) if payment_id else None
+    if payment is None and order_ref:
+        order = store.order_by_code(order_ref)
+        if order is None and str(order_ref).isdigit():
+            order = store.order(int(order_ref))
+        if order:
+            payment = store.payment_for_order(order["id"])
+    if not payment:
+        return {"ok": False, "error": "payment_not_found", "status": 404}
+    if payment["status"] == "paid":
+        order = store.order(payment["order_id"])
+        return {"ok": True, "state": "paid", "duplicate": True,
+                "code": order["code"] if order else ""}
+    try:
+        data = client.verify(payment["payment_id"])
+    except pexn_lib.PexnError as exc:
+        if exc.code == "PAYMENT_NOT_PAID":
+            store.set_payment_status(payment["payment_id"], "pending")
+            return {"ok": True, "state": "pending", "hint": exc.hint}
+        if exc.code == "PAYMENT_EXPIRED":
+            store.set_payment_status(payment["payment_id"], "expired")
+            return {"ok": True, "state": "expired", "hint": exc.hint}
+        log.warning("pexn verify (%s): %s", payment["payment_id"], exc)
+        return {"ok": False, "error": exc.code, "hint": exc.hint, "status": 502}
+    if str(data.get("status")) != "paid":
+        return {"ok": True, "state": str(data.get("status") or "pending"), "hint": "هنوز پرداخت نشده"}
+    order = store.order(payment["order_id"])
+    if not order:
+        return {"ok": False, "error": "order_missing", "status": 404}
+    if data.get("first_verification"):
+        deliver_order(store, cfg, order, payment["payment_id"])
+        return {"ok": True, "state": "paid", "code": order["code"], "delivered": True}
+    if order["status"] != "approved":
+        deliver_order(store, cfg, order, payment["payment_id"])
+    return {"ok": True, "state": "paid", "code": order["code"], "delivered": False}
+
+
 def catalog(store: Any) -> dict[str, Any]:
     cats = []
     for c in store.categories():
         items = [product_public(store, p) for p in store.products(c["id"]) if int(p["stock"] or 0) > 0]
         cats.append({"id": c["id"], "title": c["title_fa"], "emoji": c["emoji"] or "🗂", "products": items})
-    return {"categories": cats, "currency": "IRT", "updated_at": int(time.time())}
+    return {"categories": cats, "currency": "IRT", "gateways": gateways(store),
+            "updated_at": int(time.time())}
 
 
 def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
@@ -187,8 +275,10 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
     """Create one order per cart line — same rows the bot uses."""
     if not items:
         return {"ok": False, "error": "empty"}
-    if method not in ("card", "wallet", "crypto"):
+    if method not in ("card", "wallet", "crypto", "pexn"):
         method = "card"
+    if method == "pexn" and not gateways(store)["pexn"]:
+        return {"ok": False, "error": "gateway_off"}
     astro = (cfg or {}).get("bot_username") or ""
     created: list[dict[str, Any]] = []
     api = api_for(cfg)
@@ -227,6 +317,24 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
 
     if not created:
         return {"ok": False, "error": "no_stock"}
+    if method == "pexn":
+        client = pexn_lib.client_from(store, cfg)
+        callback = pexn_lib.callback_base(store, cfg)
+        first = store.order(created[0]["id"])
+        try:
+            data = client.create_toman(first["total"], first["code"], callback,
+                                       description=f"سفارش {first['code']} · {first['title']}",
+                                       metadata={"order_id": first["id"], "account": account["id"]})
+        except pexn_lib.PexnError as exc:
+            log.warning("site pexn create failed: %s", exc)
+            return {"ok": False, "error": exc.code, "hint": exc.hint}
+        store.add_payment(first["id"], str(data.get("payment_id") or ""), first["total"],
+                          int(data.get("payable_amount_toman") or 0), data)
+        store.x("UPDATE orders SET method='pexn' WHERE id=?", (first["id"],))
+        return {"ok": True, "paid": False, "pexn": True, "orders": created,
+                "total": sum(c["total"] for c in created),
+                "pay_url": data.get("payment_url"), "payment_id": data.get("payment_id"),
+                "payable_toman": data.get("payable_amount_toman")}
     if method == "wallet" and tg_id:
         total = sum(c["total"] for c in created)
         wallet = int((buyer["wallet"] if buyer else 0) or 0)

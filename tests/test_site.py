@@ -143,6 +143,61 @@ ok(status == 200 and len(orders["orders"]) >= 1, "order history is listed", str(
 status, mail_orders = call("/site/orders", {"token": token})
 ok(status == 200 and len(mail_orders["orders"]) >= 1, "e-mail accounts keep their own history")
 
+print("\n── v1.6.0: PAYEXA auto-verify on the site ──")
+import bot.site as site_mod  # noqa: E402
+
+
+class FakePexnSite:
+    def __init__(self):
+        self.created = []
+        self.verifies = 0
+
+    def create_toman(self, amount, order_id, callback, description="", return_url="", metadata=None):
+        self.created.append({"amount": amount, "order_id": order_id, "callback": callback})
+        return {"payment_id": "S" * 32, "payment_url": "https://pay.pexn.ir/pay/site",
+                "payable_amount_toman": amount - 5, "card": {"number": "6219-**", "holder_name": "Shop"}}
+
+    def verify(self, payment_id, amount_rial=None):
+        self.verifies += 1
+        return {"status": "paid", "first_verification": self.verifies == 1}
+
+    def ping(self):
+        return {"wallet_fee_toman": 1000, "merchant_type": "admin", "testnet": False}
+
+
+fake_site = FakePexnSite()
+site_mod.pexn_lib.client_from = lambda store, cfg=None: fake_site
+db.set_setting("pexn_enabled", "1")
+db.set_setting("pexn_api_key", "px_site_key")
+db.set_setting("site_url", "https://shop.test")
+
+status, cat2 = call("/site/catalog")
+ok(status == 200 and cat2.get("gateways", {}).get("pexn") is True, "catalog advertises the PAYEXA gateway")
+
+status, cart3 = call("/site/checkout", {"token": token, "items": [{"id": first["id"], "qty": 1}],
+                                        "method": "pexn"})
+ok(status == 200 and cart3.get("pexn") is True, "site checkout can create a PAYEXA payment", str(cart3)[:160])
+ok(cart3.get("pay_url") == "https://pay.pexn.ir/pay/site", "the buyer gets a payment URL")
+pay_id = cart3["payment_id"]
+stored = db.payment(pay_id)
+ok(stored is not None and stored["status"] == "pending", "payment stored before redirect")
+pexn_order = db.order(cart3["orders"][0]["id"])
+ok(pexn_order["method"] == "pexn", "site order tagged as pexn")
+
+status, cb1 = call("/site/pexn/callback", {"payment_id": pay_id, "status": "paid"})
+ok(status == 200 and cb1.get("state") == "paid" and cb1.get("delivered"), "callback verifies and delivers",
+   str(cb1))
+ok(db.order(pexn_order["id"])["status"] == "approved", "order approved by the callback")
+ok(db.payment(pay_id)["status"] == "paid", "payment marked paid")
+status, cb2 = call("/site/pexn/callback", {"payment_id": pay_id, "status": "paid"})
+ok(status == 200 and cb2.get("duplicate") is True, "a repeated callback never double-delivers", str(cb2))
+status, cb3 = call("/site/pexn/callback", {"payment_id": "Z" * 32})
+ok(status == 404, "unknown payment ids are rejected")
+
+db.set_setting("pexn_enabled", "0")
+status, cat3 = call("/site/catalog")
+ok(cat3.get("gateways", {}).get("pexn") is False, "turning the gateway off hides it from the site")
+
 print("\n── site admin panel API ──")
 status, bad = call("/site/admin/login", {"password": "nope"})
 ok(status == 401, "admin login rejects a wrong password")
@@ -174,6 +229,15 @@ status, wallet = call("/site/admin/wallet", {"user_id": 555, "delta": 100000}, h
 ok(status == 200 and wallet["wallet"] == db.user(555)["wallet"], "admin wallet adjust works")
 status, bc = call("/site/admin/broadcast", {"text": "سلام"}, headers=hdr)
 ok(status == 503 and bc.get("error") == "bot_offline", "broadcast reports a missing bot token")
+status, px_test = call("/site/admin/pexn", {"action": "test"}, headers=hdr)
+ok(status == 200 and px_test.get("ok") is True, "site admin can test the gateway", str(px_test))
+db.set_setting("pexn_enabled", "1")
+status, sm2 = call("/site/admin/summary", headers=hdr)
+ok(sm2.get("pexn", {}).get("has_key") is True, "summary exposes the gateway state")
+ok(isinstance(sm2.get("pexn", {}).get("payments"), list), "summary lists the payments")
+status, set_px = call("/site/admin/setting", {"key": "pexn_enabled", "value": "1"}, headers=hdr)
+ok(status == 200, "gateway can be toggled from the site panel")
+
 status, logout = call("/site/logout", {"token": token})
 ok(status == 200 and db.web_session(token) is None, "logout invalidates the session")
 

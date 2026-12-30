@@ -104,6 +104,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <button data-tab="users">کاربران</button>
       <button data-tab="coupons">کدهای تخفیف</button>
       <button data-tab="settings">تنظیمات</button>
+      <button data-tab="pexn">درگاه پی‌اکسا</button>
       <button data-tab="broadcast">پیام همگانی</button>
     </div>
 
@@ -178,6 +179,32 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div class="msg" id="set-msg"></div>
     </div>
 
+    <div id="tab-pexn" class="card hidden">
+      <div class="row"><h2 style="margin:0">درگاه پرداخت پی‌اکسا (تأیید خودکار)</h2>
+        <span class="spacer"></span><span id="px-state" class="pill">—</span></div>
+      <p class="sub">کلید API فقط روی سرور ذخیره می‌شود. با فعال بودن این درگاه، مشتری می‌تواند بدون ارسال رسید
+        پرداخت کند و سفارش خودکار تأیید می‌شود. نشانی کال‌بک باید در پنل پی‌اکسا تأیید شده باشد.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+        <div><label>وضعیت درگاه</label>
+          <select id="px-enabled"><option value="0">خاموش</option><option value="1">روشن</option></select></div>
+        <div><label>محیط</label>
+          <select id="px-sandbox"><option value="0">پرداخت واقعی</option><option value="1">sandbox (آزمایشی)</option></select></div>
+        <div><label>کلید API</label><input id="px-key" type="password" autocomplete="off" placeholder="px_…"></div>
+        <div><label>نشانی کال‌بک (خالی = آدرس سایت + /api/pay/pexn)</label><input id="px-callback" placeholder="https://…/api/pay/pexn"></div>
+        <div><label>بازگشت خریدار به ربات</label>
+          <select id="px-return"><option value="1">بله</option><option value="0">نه</option></select></div>
+        <div><label>مهلت پرداخت سفارش (دقیقه)</label><input id="px-ttl" placeholder="45"></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="px-save">ذخیره</button>
+        <button class="btn ghost" id="px-test">تست اتصال</button>
+      </div>
+      <div class="msg" id="px-msg"></div>
+      <h3 style="margin-top:22px">آخرین پرداخت‌ها</h3>
+      <table><thead><tr><th>شناسه</th><th>سفارش</th><th>مبلغ</th><th>وضعیت</th><th>زمان</th><th></th></tr></thead>
+        <tbody id="px-body"></tbody></table>
+    </div>
+
     <div id="tab-broadcast" class="card hidden">
       <h2>پیام همگانی (تکی برای همه)</h2>
       <p class="sub">متن با فرمت HTML تلگرام ارسال می‌شود. برای یک کاربر خاص، از پنل ربات یا دستور <span class="mono">/send</span> استفاده کنید.</p>
@@ -233,7 +260,7 @@ $('#logout').addEventListener('click', async () => {
 
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'broadcast']) {
+  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'pexn', 'broadcast']) {
     $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   }
 }));
@@ -307,6 +334,31 @@ function renderSummary(data) {
     const el = $('#st-' + key);
     if (el && document.activeElement !== el) el.value = st[key] ?? '';
   }
+  const px = data.pexn || {};
+  const pxState = $('#px-state');
+  if (pxState) {
+    const gateways = px.gateways || {};
+    pxState.textContent = px.enabled ? (px.sandbox ? 'روشن · sandbox' : 'روشن ✅') : 'خاموش';
+    pxState.className = 'pill ' + (px.enabled ? 'ok' : 'warn');
+    if (document.activeElement !== $('#px-enabled')) $('#px-enabled').value = px.enabled ? '1' : '0';
+    if (document.activeElement !== $('#px-sandbox')) $('#px-sandbox').value = px.sandbox ? '1' : '0';
+    if (document.activeElement !== $('#px-callback')) $('#px-callback').value = px.callback || '';
+    if (document.activeElement !== $('#px-return')) $('#px-return').value = (st.pexn_return_to_bot ?? '1');
+    if (document.activeElement !== $('#px-ttl')) $('#px-ttl').value = st.order_ttl_min || '45';
+    $('#px-key').placeholder = px.has_key ? 'کلید ذخیره شده — برای تغییر بنویسید' : 'px_…';
+    $('#px-body').innerHTML = (px.payments || []).map((pay) => `
+      <tr><td class="mono">${String(pay.payment_id).slice(0, 10)}…</td>
+        <td class="mono">#${pay.order_id}</td><td>${money(pay.amount)}</td>
+        <td><span class="pill ${pay.status === 'paid' ? 'ok' : pay.status === 'expired' ? 'bad' : 'warn'}">${pay.status}</span></td>
+        <td>${pay.created_at || '—'}</td>
+        <td><button class="btn ghost sm" data-px="${pay.payment_id}">استعلام</button></td></tr>`).join('')
+      || '<tr><td colspan="6" class="sub">پرداختی ثبت نشده.</td></tr>';
+    $$('[data-px]').forEach((b) => b.addEventListener('click', async () => {
+      const out = await api('/admin/pexn', { payment_id: b.dataset.px });
+      toast(out.ok ? 'وضعیت: ' + (out.state || '—') : 'استعلام ناموفق');
+      loadSummary();
+    }));
+  }
   $('#conn').textContent = 'متصل ✅';
   $('#conn').className = 'pill ok';
   $('#logout').classList.remove('hidden');
@@ -367,6 +419,31 @@ $('#st-save').addEventListener('click', async () => {
   msg('#set-msg', ok ? '✅ تنظیمات ذخیره شد.' : 'برخی مقادیر ذخیره نشد.', ok ? 'ok' : 'err');
   toast(ok ? 'ذخیره شد ✅' : 'خطا در ذخیره');
 });
+$('#px-save').addEventListener('click', async () => {
+  const pairs = [
+    ['pexn_enabled', $('#px-enabled').value],
+    ['pexn_sandbox', $('#px-sandbox').value],
+    ['pexn_callback_url', $('#px-callback').value.trim()],
+    ['pexn_return_to_bot', $('#px-return').value],
+    ['order_ttl_min', $('#px-ttl').value.trim() || '45']
+  ];
+  const key = $('#px-key').value.trim();
+  if (key) pairs.push(['pexn_api_key', key]);
+  let ok = true;
+  for (const [k, v] of pairs) {
+    const out = await api('/admin/setting', { key: k, value: v });
+    if (!out.ok) ok = false;
+  }
+  msg('#px-msg', ok ? '✅ تنظیمات درگاه ذخیره شد.' : 'برخی مقادیر ذخیره نشد.', ok ? 'ok' : 'err');
+  if (ok) { $('#px-key').value = ''; loadSummary(); }
+});
+$('#px-test').addEventListener('click', async () => {
+  msg('#px-msg', 'در حال تست اتصال…', 'ok');
+  const out = await api('/admin/pexn', { action: 'test' });
+  if (out.ok) msg('#px-msg', `✅ اتصال سالم است · کارمزد یک میلیون ریال: ${fa(out.fee || 0)} تومان · نوع: ${out.kind || '—'}`, 'ok');
+  else msg('#px-msg', '❌ ' + (out.hint || out.error || 'خطا در اتصال'), 'err');
+});
+
 $('#bc-send').addEventListener('click', async () => {
   const text = $('#bc-text').value.trim();
   if (!text) return msg('#bc-msg', 'متن خالی است.');

@@ -148,7 +148,7 @@ ok("نرخ دستی دلار" in body, "manual USD rate field present")
 status, body, _ = get("/bot/api/stats", cookie)
 ok(status == 200 and json.loads(body)["active"] is True, "stats API works")
 data = json.loads(get("/bot/health")[1])
-ok(data["configured"] is True and data["panel"].startswith("1.5."), "health endpoint reports config", data.get("panel"))
+ok(data["configured"] is True and data["panel"].startswith("1.6."), "health endpoint reports config", data.get("panel"))
 ok("rates" in data and "emoji" in data, "health reports live rates + emoji state", str(list(data)[-3:]))
 ok(data.get("stars_pay_enabled") is False, "health confirms the Stars gateway is off")
 
@@ -171,6 +171,22 @@ store = Store(os.environ["BOT_DB"])
 ok(store.setting("report_chat_id") == "-100555", "report group persisted from the bot panel")
 ok(store.setting("site_url") == "https://dxs.test", "site url persisted from the bot panel")
 ok("گروه گزارشات" in body and "حالت تعمیرات" in body, "panel form shows the v1.5.0 fields")
+
+status, body, _ = post("/bot/settings",
+                       {"pexn_enabled": "1", "pexn_api_key": "px_panel_key", "pexn_sandbox": "1",
+                        "pexn_callback_url": "https://shop.test/api/pay/pexn", "order_ttl_min": "40"},
+                       cookie)
+ok(status == 200, "v1.6.0 gateway settings accepted", status)
+store = Store(os.environ["BOT_DB"])
+ok(store.setting("pexn_enabled") == "1" and store.setting("pexn_api_key") == "px_panel_key",
+   "PAYEXA key/enabled persisted from the panel")
+ok(store.setting("pexn_sandbox") == "1" and store.setting("order_ttl_min") == "40",
+   "sandbox + order TTL persisted")
+ok("درگاه پی‌اکسا" in body or "پی‌اکسا" in body, "panel form shows the PAYEXA block")
+
+status, body, _ = get("/bot/api/pexn/test", cookie)
+data = json.loads(body)
+ok(status == 200 and "ok" in data, "gateway test endpoint answers", body[:120])
 
 status, body, _ = get("/bot/logs")
 ok(status == 401, "logs endpoint requires auth")

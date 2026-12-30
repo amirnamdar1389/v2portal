@@ -613,6 +613,172 @@ ok(all("style" in b for row in kb_premium["inline_keyboard"] for b in row if "ur
 ok(any(b.get("style") == "success" for row in ui.main_menu("fa", True)["inline_keyboard"] for b in row),
    "the admin entry uses the success style")
 
+print("\n── v1.6.0: forced-join is fixed ──")
+ok(app.normalize_channel("@mychan") == ("@mychan", "https://t.me/mychan"), "public @channel normalised")
+ok(app.normalize_channel("https://t.me/mychan")[0] == "@mychan", "t.me link normalised")
+ok(app.normalize_channel("-1001234567890")[0] == "-1001234567890", "numeric chat id kept")
+chat, invite = app.normalize_channel("https://t.me/+AbCdEf")
+ok(chat == "" and invite.startswith("https://t.me/+"), "invite links are detected (cannot be checked)")
+
+db.set_setting("force_join", "1")
+db.set_setting("channel_id", "@dxs_test_channel")
+db.set_setting("force_join_cache", "0")
+db.set_setting("force_join_broken", "0")
+api.member_status = "left"
+ok(app.is_member(USER, fresh=True) is False, "a non-member is blocked")
+api.member_status = "member"
+ok(app.is_member(USER, fresh=True) is True, "a member passes")
+
+from bot.api import TelegramError  # noqa: E402
+def boom(chat_id, user_id):
+    raise TelegramError("getChatMember", {"error_code": 400,
+                                          "description": "Bad Request: member list is inaccessible"})
+real_get = api.get_chat_member
+api.get_chat_member = boom
+api.calls.clear()
+ok(app.is_member(USER, fresh=True) is True, "API failure never locks users out")
+ok(db.setting("force_join_broken") == "1", "the broken gate is flagged for admins")
+ok(any(c["params"].get("chat_id") == ADMIN for c in api.calls), "admins are warned about the broken gate")
+
+def not_found(chat_id, user_id):
+    raise TelegramError("getChatMember", {"error_code": 400, "description": "Bad Request: user not found"})
+api.get_chat_member = not_found
+ok(app.is_member(USER, fresh=True) is False, "‘user not found’ means not joined (not an error)")
+api.get_chat_member = real_get
+db.set_setting("fixjoin_seen", "1")
+
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, "join:check")})
+menu_kb = api.last("sendMessage").get("kb") or {}
+ok(len(menu_kb.get("inline_keyboard", [])) >= 4, "join:check opens the menu once joined")
+db.set_setting("force_join", "0")
+api.member_status = "member"
+
+print("\n── v1.6.0: member & Gram-card catalog ──")
+products = {p["title_fa"]: p for p in db.products(active_only=False)}
+member = products.get("ممبر ۳ ماهه بدون ریزش")
+gram = products.get("کارت گرام")
+ok(member is not None, "member product exists in the bot store")
+ok(gram is not None, "Gram card exists in the bot store")
+from bot.store import Store as _Store  # noqa: E402
+fresh = _Store(os.path.join(TMP, "catalog-check.db"))
+fresh_products = {p["title_fa"]: p for p in fresh.products(active_only=False)}
+ok(fresh_products["ممبر ۳ ماهه بدون ریزش"]["price_toman"] == 200000, "member product is priced 200,000")
+ok(fresh_products["کارت گرام"]["price_toman"] == 37000, "Gram card is priced 37,000")
+ok("ریزش" in (member["desc_fa"] or ""), "member product states the no-drop guarantee")
+ok("۳ ماه" in member["title_fa"], "member product is 3 months")
+
+print("\n── v1.6.0: PAYEXA auto-verify payments ──")
+class FakePexn:
+    def __init__(self):
+        self.created = []
+        self.verify_calls = 0
+        self.fail = None
+
+    def create_toman(self, amount, order_id, callback, description="", return_url="", metadata=None):
+        self.created.append({"amount": amount, "order_id": order_id, "callback": callback,
+                             "return_url": return_url, "metadata": metadata})
+        return {"payment_id": "C" * 32, "payment_url": "https://pay.pexn.ir/pay/C",
+                "telegram_url": "https://t.me/payexa_bot?start=pay_C",
+                "payable_amount_toman": amount - 4, "expires_at": "2027-01-01T10:00:00Z",
+                "card": {"number": "6219-86**-****-0000", "holder_name": "Shop"}}
+
+    def verify(self, payment_id, amount_rial=None):
+        from bot.pexn import PexnError
+        self.verify_calls += 1
+        if self.fail:
+            raise PexnError(self.fail, status=409)
+        return {"status": "paid", "payable_amount_toman": 1000,
+                "first_verification": self.verify_calls == 1}
+
+    def ping(self):
+        return {"wallet_fee_toman": 1000, "merchant_type": "personal", "testnet": False}
+
+
+fake = FakePexn()
+app.pexn_client = lambda: fake
+db.set_setting("pexn_enabled", "1")
+db.set_setting("pexn_api_key", "px_test_key")
+db.set_setting("site_url", "https://shop.test")
+db.set_setting("bot_username", "dxs_test_bot")
+app.bot_username = "dxs_test_bot"
+
+app.hits.clear()
+api.calls.clear()
+order_for(p_stars["id"], 1)
+oid = db.orders(user_id=USER)[0]["id"]
+app.handle_update({"callback_query": cb(USER, f"po:{oid}:pexn")})
+pay_text = api.texts()[-1]
+ok("تأیید خودکار" in pay_text or "پی‌اکسا" in pay_text, "PAYEXA payment screen is shown")
+ok("کارت مقصد" in pay_text, "the payment screen shows the card/precise amount")
+kb = api.last("sendMessage").get("kb") or {}
+urls = [b.get("url", "") for row in kb.get("inline_keyboard", []) for b in row]
+ok(any(u.startswith("https://t.me/payexa_bot") for u in urls), "a one-tap PAYEXA button is offered", str(urls))
+payment = db.payment_for_order(oid)
+ok(payment is not None and payment["status"] == "pending", "payment row stored as pending")
+ok(db.order(oid)["method"] == "pexn", "order method switched to pexn")
+ok(fake.created and fake.created[0]["callback"] == "https://shop.test/api/pay/pexn",
+   "callback URL passed to the gateway", str(fake.created[:1]))
+ok(fake.created[0]["amount"] == db.order(oid)["total"], "the exact order total is sent")
+
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"pay:check:{oid}")})
+ok(db.order(oid)["status"] == "approved", "first verification approves the order")
+ok(db.payment_for_order(oid)["status"] == "paid", "payment marked paid")
+ok(any("تأیید" in t or "فعال" in t for t in api.texts()), "the buyer is told the order is delivered")
+approved_msgs = [t for t in api.texts() if "تأیید" in t]
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"pay:check:{oid}")})
+ok(db.order(oid)["status"] == "approved", "double-check keeps the order approved")
+ok(len([t for t in api.texts() if "فعال‌سازی" in t or "تحویل" in t]) == 0, "delivery is not repeated")
+
+print("\n── v1.6.0: PAYEXA deep link and errors ──")
+api.calls.clear()
+order_for(p_stars["id"], 1)
+oid2 = db.orders(user_id=USER)[0]["id"]
+app.handle_update({"callback_query": cb(USER, f"po:{oid2}:pexn")})
+pid = db.payment_for_order(oid2)["payment_id"]
+fake.verify_calls = 0
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(USER, f"/start pay_{pid}")})
+ok(db.order(oid2)["status"] == "approved", "/start pay_<id> verifies the payment")
+
+fake.fail = "PAYMENT_NOT_PAID"
+api.calls.clear()
+order_for(p_stars["id"], 1)
+oid3 = db.orders(user_id=USER)[0]["id"]
+app.handle_update({"callback_query": cb(USER, f"po:{oid3}:pexn")})
+app.handle_update({"callback_query": cb(USER, f"pay:check:{oid3}")})
+ok(any("واریزی" in t for t in api.texts()), "unpaid verification shows a clear message")
+ok(db.order(oid3)["status"] == "pending", "order stays pending when unpaid")
+fake.fail = "PAYMENT_EXPIRED"
+app.handle_update({"callback_query": cb(USER, f"pay:check:{oid3}")})
+ok(any("مهلت" in t for t in api.texts()), "expired payment is explained")
+ok(db.payment_for_order(oid3)["status"] == "expired", "payment marked expired")
+fake.fail = None
+
+print("\n── v1.6.0: admin gateway screen + expiry worker ──")
+app.hits.clear()
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/pexn")})
+ok("پی‌اکسا" in api.texts()[-1], "admin can inspect the gateway")
+app.handle_update({"message": msg(ADMIN, "/pexn test")})
+ok(any("سالم" in t for t in api.texts()), "admin can test the connection")
+app.handle_update({"message": msg(ADMIN, "/pexn off")})
+ok(db.setting("pexn_enabled") == "0", "admin can switch it off from the bot")
+db.set_setting("pexn_enabled", "1")
+
+db.set_setting("order_ttl_min", "30")
+oid_old = db.create_order(code=db.new_code(), user_id=USER, product_id=p_stars["id"], title="قدیمی",
+                          qty=1, amount=1000, stars=0, total=1000, method="card", status="pending")
+db.x("UPDATE orders SET created_at='2020-01-01T00:00' WHERE id=?", (oid_old,))
+api.calls.clear()
+app.expire_orders()
+ok(db.order(oid_old)["status"] == "rejected", "stale unpaid orders expire")
+ok(any("لغو" in t for t in api.texts()), "the buyer is told about the expiry")
+
 print("\n── stats & export ──")
 s = db.stats()
 ok(s["users"] >= 4 and s["orders_all"] >= 4, "stats counters", str(s["orders_all"]))

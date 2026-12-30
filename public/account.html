@@ -111,7 +111,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
 .order .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
 .order .code{font-family:ui-monospace,Menlo,monospace;color:#bff3ff;font-size:.8rem}
 .order .title{font-weight:800;margin-top:4px}
-.methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}
 .methods label{margin:0;padding:12px 8px;border:1px solid var(--line);border-radius:14px;text-align:center;
   cursor:pointer;font-size:.8rem;color:var(--ink);transition:.18s}
 .methods input{display:none}
@@ -212,10 +212,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
         <div class="cart" id="cart-lines"></div>
         <div class="kv" style="border:0;margin-top:14px"><span>مبلغ کل</span><b id="cart-total">۰ تومان</b></div>
         <label>روش پرداخت</label>
-        <div class="methods">
+        <div class="methods" id="methods">
           <label><input type="radio" name="pay" value="card" checked><span>کارت‌به‌کارت</span></label>
           <label><input type="radio" name="pay" value="wallet"><span>کیف پول</span></label>
           <label><input type="radio" name="pay" value="crypto"><span>رمزارز</span></label>
+          <label id="pay-pexn" class="hidden"><input type="radio" name="pay" value="pexn"><span>تأیید خودکار</span></label>
         </div>
         <label>هدیه برای (اختیاری — نام کاربری یا آیدی)</label>
         <input id="gift" placeholder="@username یا 123456789">
@@ -232,6 +233,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
         <div class="kv"><span>کارت</span><b id="pay-card">—</b></div>
         <div class="kv"><span>صاحب حساب</span><b id="pay-holder">—</b></div>
         <p class="sub">پس از ثبت سفارش، رسید را در ربات برای مدیریت بفرستید؛ سفارش‌های کیف پول بلافاصله تأیید می‌شوند.</p>
+        <p class="sub" id="pexn-note"><b>تأیید خودکار (پی‌اکسا):</b> با این روش نیازی به ارسال رسید نیست؛ واریز
+          خودکار شناسایی و سفارش تأیید می‌شود.</p>
         <p class="sub">پرداخت با استارز تلگرام <b>غیرفعال</b> است.</p>
       </div>
     </div>
@@ -345,7 +348,8 @@ const errFa = {
   shop_offline: 'سرویس ربات در دسترس نیست؛ چند لحظه بعد دوباره تلاش کنید.',
   too_many_requests: 'تعداد درخواست‌ها زیاد است؛ کمی صبر کنید.',
   no_stock: 'موجودی این محصول کافی نیست.',
-  empty: 'سبد خرید خالی است.'
+  empty: 'سبد خرید خالی است.',
+  gateway_off: 'درگاه تأیید خودکار فعلاً خاموش است؛ روش دیگری را انتخاب کنید.'
 };
 const errText = (data) => errFa[data.error] || 'خطایی رخ داد؛ دوباره تلاش کنید.';
 
@@ -408,6 +412,12 @@ async function loadCatalog() {
   const out = await api('/catalog');
   if (!out.ok) { $('#products').innerHTML = '<p class="empty">فروشگاه در دسترس نیست.</p>'; return; }
   state.catalog = out;
+  if (out.gateways && out.gateways.pexn) {
+    $('#pay-pexn').classList.remove('hidden');
+  } else {
+    $('#pay-pexn').classList.add('hidden');
+    $('#pexn-note').classList.add('hidden');
+  }
   const cats = out.categories || [];
   state.activeCat = state.activeCat || (cats[0] && cats[0].id);
   $('#cats').innerHTML = cats.map((c) =>
@@ -495,7 +505,12 @@ $('#do-checkout').addEventListener('click', async () => {
   });
   btn.disabled = false;
   btn.textContent = 'ثبت سفارش';
-  if (!out.ok) return cartMsg(errText(out));
+  if (!out.ok) return cartMsg(out.hint || errText(out));
+  if (out.pexn && out.pay_url) {
+    cartMsg('در حال انتقال به درگاه پی‌اکسا…', 'ok');
+    window.location.href = out.pay_url;
+    return;
+  }
   state.cart = [];
   saveCart();
   renderCart();
