@@ -242,6 +242,11 @@ def url_btn(text: str, url: str, style: str | None = None, icon: str | None = No
     return out
 
 
+def copy_btn(text: str, value: str) -> dict:
+    """Bot API 9.4 — «کپی» بدون باز کردن لینک (مبلغ دقیق / شماره کارت)."""
+    return {"text": text[:64], "copy_text": {"text": str(value)[:256]}}
+
+
 def kb(*rows: list[dict]) -> dict:
     return {"inline_keyboard": [list(r) for r in rows if r]}
 
@@ -565,63 +570,31 @@ TEXTS.update({
 })
 
 
-# ───────────────────────────────────────────── v1.6.0 texts (PAYEXA + joins)
+# ───────────────────────────────── v1.7.0 texts (Aban gateway + 30 features)
 TEXTS.update({
     "on": {"fa": "روشن", "en": "on"},
     "off": {"fa": "خاموش", "en": "off"},
-    "pay_pexn": {"fa": "تأیید خودکار (پی‌اکسا)", "en": "Auto-verify (PAYEXA)"},
-    "pexn_off": {
+    "aban_off": {
         "fa": "پرداخت خودکار در حال حاضر خاموش است؛ لطفاً کارت‌به‌کارت را انتخاب کنید.",
         "en": "Auto-verify payments are disabled right now — please use card transfer."},
-    "pexn_no_key": {
-        "fa": "کلید API پی‌اکسا تنظیم نشده است. از مدیریت ربات (پنل /bot → تنظیمات) واردش کنید.",
-        "en": "PAYEXA API key is missing — set it in the bot panel settings."},
-    "pexn_no_callback": {
-        "fa": "نشانی کال‌بک تنظیم نشده است؛ در تنظیمات پنل، «آدرس سایت» یا «کال‌بک پی‌اکسا» را بگذارید.",
-        "en": "Callback URL is missing — set the site URL or the PAYEXA callback in the panel."},
-    "pexn_error": {
-        "fa": "❌ خطای درگاه پرداخت: {message}",
-        "en": "❌ Payment gateway error: {message}"},
-    "pexn_pay": {
-        "fa": "💳 <b>پرداخت با تأیید خودکار</b>\n\n"
-              "کد سفارش: <code>{code}</code>\n"
-              "مبلغ سفارش: <b>{amount}</b>\n"
-              "مبلغ دقیق واریز: <b>{payable} تومان</b>\n"
-              "کارت مقصد: <code>{card}</code>\n"
-              "به نام: {holder}\n\n"
-              "با دکمهٔ زیر پرداخت کنید؛ پی‌اکسا واریز را خودکار تشخیص می‌دهد و سفارش "
-              "<b>بدون ارسال رسید</b> تأیید می‌شود. مهلت: {minutes} دقیقه.",
-        "en": "💳 <b>Auto-verified payment</b>\n\nOrder <code>{code}</code>\n"
-              "Total: <b>{amount}</b>\nExact amount: <b>{payable} Toman</b>\n"
-              "Card: <code>{card}</code> ({holder})\n\nTap the button below; the transfer is matched "
-              "automatically and the order is approved without a receipt."},
-    "pexn_pay_btn": {"fa": "پرداخت امن پی‌اکسا", "en": "Pay with PAYEXA"},
-    "pexn_check_btn": {"fa": "بررسی پرداخت", "en": "Check payment"},
-    "pexn_pending": {
+    "aban_no_key": {
+        "fa": "کلید API آبان تنظیم نشده است. از مدیریت ربات (پنل /bot → تنظیمات) واردش کنید.",
+        "en": "AbanGateway API key is missing — set it in the bot panel settings."},
+    "aban_no_callback": {
+        "fa": "نشانی کال‌بک تنظیم نشده است؛ در تنظیمات پنل، «آدرس سایت» یا «کال‌بک آبان» را بگذارید.",
+        "en": "Callback URL is missing — set the site URL or the Aban callback in the panel."},
+    "aban_error": {"fa": "❌ خطای درگاه پرداخت: {message}", "en": "❌ Payment gateway error: {message}"},
+    "aban_pay_btn": {"fa": "پرداخت با تأیید خودکار (آبان)", "en": "Auto-verify payment (Aban)"},
+    "aban_check_btn": {"fa": "بررسی پرداخت", "en": "Check payment"},
+    "aban_pending": {
         "fa": "⏳ هنوز واریزی ثبت نشده است. چند لحظه بعد دوباره «بررسی پرداخت» را بزنید.",
         "en": "⏳ No transfer registered yet — try “Check payment” again in a moment."},
-    "pexn_expired": {
+    "aban_expired": {
         "fa": "⌛️ مهلت این پرداخت تمام شد. یک پرداخت تازه بسازید یا کارت‌به‌کارت کنید.",
         "en": "⌛️ This payment expired — create a new one or use a card transfer."},
-    "pexn_not_found": {"fa": "پرداختی برای این سفارش پیدا نشد.", "en": "No payment found for this order."},
-    "pexn_already": {"fa": "✅ این سفارش قبلاً تأیید شده است ({code}).", "en": "✅ This order was already delivered ({code})."},
-    "pexn_return_hint": {
-        "fa": "به ربات برگشتید ✅ اگر پرداخت انجام شده، با دکمهٔ زیر تأییدش کنید (سفارش {code}).",
-        "en": "Welcome back ✅ if you already paid, confirm it with the button below (order {code})."},
-    "pexn_toggled": {"fa": "درگاه پی‌اکسا {state} شد.", "en": "PAYEXA gateway is now {state}."},
-    "pexn_test_ok": {
-        "fa": "✅ اتصال پی‌اکسا سالم است.\nکارمزد هر پرداخت یک میلیون ریالی: <b>{fee} تومان</b>\n"
-              "نوع درگاه: {kind} · محیط آزمایشی: {testnet}",
-        "en": "✅ PAYEXA connection is healthy. Fee for 1,000,000 IRR: <b>{fee} Toman</b> · type {kind}."},
-    "pexn_admin": {
-        "fa": "💳 <b>درگاه پرداخت پی‌اکسا</b>\n\nوضعیت: {state}\nمحیط آزمایشی: {sandbox}\n"
-              "کلید API: {api_key}\nکال‌بک: <code>{callback}</code>\nپرداخت‌های موفق: {paid} از {total}",
-        "en": "💳 <b>PAYEXA gateway</b>\n\nState: {state}\nSandbox: {sandbox}\nKey: {key}\n"
-              "Callback: <code>{callback}</code>\nPaid: {paid}/{total}"},
-    "pexn_test_btn": {"fa": "تست اتصال", "en": "Test connection"},
-    "pexn_on_btn": {"fa": "روشن کردن", "en": "Enable"},
-    "pexn_off_btn": {"fa": "خاموش کردن", "en": "Disable"},
-    "adm_pexn_btn": {"fa": "درگاه پی‌اکسا", "en": "PAYEXA gateway"},
+    "aban_not_found": {"fa": "پرداختی برای این سفارش پیدا نشد.", "en": "No payment found for this order."},
+    "aban_already": {"fa": "✅ این سفارش قبلاً تأیید شده است ({code}).", "en": "✅ This order was already delivered ({code})."},
+    "aban_toggled": {"fa": "درگاه آبان {state} شد.", "en": "Aban gateway is now {state}."},
     "fixjoin_btn": {"fa": "عیب‌یابی عضویت اجباری", "en": "Fix forced join"},
     "order_expired": {
         "fa": "⌛️ سفارش <code>{code}</code> به‌خاطر عدم پرداخت لغو شد. هر زمان خواستید سفارش تازه ثبت کنید.",
@@ -630,4 +603,12 @@ TEXTS.update({
     "joindiag_set": {"fa": "تنظیم کانال", "en": "Set channel"},
     "joindiag_link": {"fa": "تنظیم لینک عضویت", "en": "Set join link"},
     "joindiag_off": {"fa": "خاموش/روشن عضویت اجباری", "en": "Toggle forced join"},
+    # v1.7.0 — member / Gram products
+    "member_target_prompt": {
+        "fa": "🎯 آیدی یا لینک کانال/گروه مقصد را بفرستید (مثال: <code>@mychannel</code> یا <code>https://t.me/+AbCd</code>).",
+        "en": "🎯 Send the target channel/group id or link."},
+    "member_target_bad": {
+        "fa": "❌ شناسایی نشد. آیدی مثل <code>@mychannel</code>، آیدی عددی <code>-100…</code> یا لینک <code>t.me/…</code> بفرستید.",
+        "en": "❌ Not recognised — send @name, a -100 id or a t.me link."},
+    "feature_toggle_hint": {"fa": "برای روشن/خاموش کردن روی هر امکان بزنید.", "en": "Tap a feature to toggle it."},
 })

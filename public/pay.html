@@ -26,6 +26,8 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;colo
 h1{font-size:1.25rem;margin:0 0 8px}
 p{color:var(--muted);font-size:.87rem;margin:0 0 10px}
 code{background:rgba(255,255,255,.08);padding:2px 8px;border-radius:7px;direction:ltr;display:inline-block;font-size:.82rem}
+.steps{text-align:right;margin:16px 0 0;padding:14px 16px;border-radius:16px;border:1px solid var(--line);
+ background:rgba(255,255,255,.03);font-size:.82rem;color:var(--muted)}
 .actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:18px}
 a.btn{padding:11px 18px;border-radius:13px;font-weight:800;font-size:.85rem;text-decoration:none}
 a.primary{background:linear-gradient(120deg,#4dd3ff,#5b8bff);color:#04121f}
@@ -37,26 +39,32 @@ a.ghost{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(
 <div class="card">
   <div class="icon pending" id="icon">⏳</div>
   <h1 id="title">در حال بررسی پرداخت…</h1>
-  <p id="desc">نتیجهٔ پرداخت شما از درگاه پی‌اکسا دریافت و به‌صورت خودکار تأیید می‌شود.</p>
+  <p id="desc">پرداخت شما با درگاه آبان گیت وی تأیید خودکار می‌شود.</p>
   <p id="code-line"></p>
+  <div class="steps" id="steps">
+    مبلغ را <b>دقیقاً</b> همان عددی که در ربات/صفحه پرداخت دیدید واریز کنید؛ چند ریال اختلاف،
+    تطبیق خودکار را ممکن می‌کند. پس از واریز نیازی به ارسال رسید نیست.
+  </div>
   <div class="actions">
     <a class="btn primary" href="/account">سفارش‌های من</a>
-    <a class="btn ghost" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">پشتیبانی تلگرام</a>
+    <a class="btn ghost" href="/track" id="track-link">پیگیری سفارش</a>
+    <a class="btn ghost" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">پشتیبانی</a>
   </div>
 </div>
-<div class="foot">DigitalXSh · تأیید خودکار پرداخت با پی‌اکسا</div>
+<div class="foot">DigitalXSh · تأیید خودکار پرداخت با آبان گیت وی</div>
 <script>
 'use strict';
 const q = new URLSearchParams(location.search);
 const state = (q.get('state') || 'pending').toLowerCase();
 const code = q.get('code') || '';
 const map = {
-  paid: ['paid', '✅', 'پرداخت با موفقیت انجام شد', 'سفارش شما تأیید شد و جزئیات تحویل به ربات/ایمیل شما ارسال می‌شود.'],
-  pending: ['pending', '⏳', 'در انتظار تأیید واریز', 'اگر همین حالا پرداخت کرده‌اید، چند لحظه بعد صفحه را تازه کنید؛ تشخیص واریز خودکار است.'],
+  paid: ['paid', '✅', 'پرداخت با موفقیت انجام شد', 'سفارش شما تأیید شد و جزئیات تحویل برای شما ارسال شد.'],
+  pending: ['pending', '⏳', 'در انتظار تأیید واریز', 'اگر همین حالا واریز کرده‌اید، چند لحظه بعد صفحه را تازه کنید؛ تطبیق خودکار است.'],
   expired: ['expired', '⌛️', 'مهلت پرداخت تمام شد', 'پرداختی ثبت نشد. می‌توانید سفارش تازه‌ای ثبت کنید یا کارت‌به‌کارت بزنید.'],
   canceled: ['canceled', '✖️', 'پرداخت لغو شد', 'اگر مبلغی کم شده باشد طبق روال بانکی بازمی‌گردد.'],
   invalid: ['invalid', '⚠️', 'لینک نامعتبر است', 'این نشانی مربوط به پرداخت نیست.'],
   payment_not_found: ['invalid', '⚠️', 'پرداخت پیدا نشد', 'شناسهٔ پرداخت در سامانه نیست.'],
+  bad_signature: ['invalid', '⚠️', 'درخواست معتبر نیست', 'امضای این اعلان تأیید نشد.'],
   gateway_off: ['invalid', '⚠️', 'درگاه موقتاً خاموش است', 'لطفاً کارت‌به‌کارت کنید یا بعداً تلاش کنید.']
 };
 const [cls, icon, title, desc] = map[state] || map.pending;
@@ -64,8 +72,27 @@ document.getElementById('icon').className = 'icon ' + cls;
 document.getElementById('icon').textContent = icon;
 document.getElementById('title').textContent = title;
 document.getElementById('desc').textContent = desc;
-if (code) document.getElementById('code-line').innerHTML = 'کد سفارش: <code>' + code + '</code>';
-if (state === 'pending') setTimeout(() => location.reload(), 8000);
+if (code) {
+  document.getElementById('code-line').innerHTML = 'کد سفارش: <code>' + code + '</code>';
+  document.getElementById('track-link').href = '/track?code=' + encodeURIComponent(code);
+}
+async function poll() {
+  if (!code) return;
+  try {
+    const r = await fetch('/api/shop/track?code=' + encodeURIComponent(code));
+    const out = await r.json();
+    const st = out && out.order && out.order.status;
+    if (st === 'approved') {
+      document.getElementById('icon').className = 'icon paid';
+      document.getElementById('icon').textContent = '✅';
+      document.getElementById('title').textContent = 'پرداخت تأیید شد';
+      document.getElementById('desc').textContent = 'سفارش شما تحویل شد. جزئیات در ربات/حساب شما است.';
+      return clearInterval(timer);
+    }
+  } catch (e) { /* keep polling */ }
+}
+const timer = setInterval(poll, 6000);
+poll();
 </script>
 </body>
 </html>

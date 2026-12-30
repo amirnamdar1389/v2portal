@@ -14,7 +14,7 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.6.0-5b8bff)](#تغییرات-نسخه-۱۶۰)
+[![Version](https://img.shields.io/badge/version-1.7.0-5b8bff)](#تغییرات-نسخه-۱۷۰)
 [![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
@@ -251,7 +251,8 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── assets/fonts/         # Vazirmatn + Manrope (self-host woff2)
 │   ├── assets/img/           # لوگو، فاوآیکون، تصویر OG، QR ربات
 │   ├── account.html          # 🛒 فروشگاه/حساب کاربری سایت (سبد، چک‌اوت، سفارش‌ها)
-│   ├── pay.html              # 💳 نتیجهٔ پرداخت پی‌اکسا
+│   ├── pay.html              # 💳 نتیجهٔ پرداخت آبان
+│   ├── track.html            # 🔎 پیگیری سفارش با کد
 │   ├── manage.html           # 🛠 پنل مدیریت فروش سایت (آمار، سفارش، محصول، کاربر، تنظیمات)
 │   ├── offline.html          # صفحه آفلاین PWA
 │   ├── manifest.webmanifest · sw.js · robots.txt · sitemap.xml
@@ -262,11 +263,13 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── app.py                 # روتر، جریان خرید، پرداخت‌ها، پنل ادمین
 │   ├── panel.py               # پنل وب /bot (setup + dashboard) + API مشترک سایت (/site/*)
 │   ├── site.py                # 🌐 پل سایت↔ربات: حساب‌ها (scrypt)، چک‌اوت، گزارش‌ها
-│   ├── pexn.py                # 💳 کلاینت پی‌اکسا: ایجاد/تأیید/استعلام/امضای وبهوک
+│   ├── aban.py                # 💳 کلاینت آبان گیت وی: فاکتور/تأیید/امضای وبهوک
+│   ├── features.py            # 🧩 موتور ۳۰ امکان اختصاصی
+│   ├── app_features.py        # 🧩 گلوگاه ربات: درگاه آبان + امکانات
 │   └── run.py                 # نقطه ورود سرویس digitalxsh-bot
 ├──          # 🧪 ۱۲۵ سنجه آفلاین ربات
-├── tests/test_site.py        # 🧪 ۵۴ سنجه حساب/سفارش/پنل سایت
-├── tests/test_pexn.py        # 🧪 ۲۸ سنجه درگاه پی‌اکسا
+├── tests/test_site.py        # 🧪 ۷۶ سنجه حساب/سفارش/پنل سایت
+├── tests/test_aban.py        # 🧪 ۴۵ سنجه درگاه آبان
 ├── BOT.md                    # 📘 راهنمای کامل ربات + ۵۰ قابلیت
 ├── install.sh                # نصب تک‌دستوری (Node + systemd + nginx + فایروال + تست)
 ├── update.sh · uninstall.sh · backup.sh · doctor.sh   # 🩺 عیب‌یابی 521
@@ -301,7 +304,8 @@ docker compose up -d --build
 | `POST /api/shop/register` · `/login` · `/botcode` · `/logout` | حساب سایت (scrypt + نشست HttpOnly؛ کد ۶ رقمی ربات) |
 | `GET /api/shop/me` · `/orders` · `POST /api/shop/checkout` | پروفایل، تاریخچهٔ سفارش و ثبت سفارش از سایت |
 | `POST /api/shop/admin/login` + `/api/shop/admin/*` | پنل مدیریت فروش (نشست HMAC، همان رمز پنل ربات) |
-| `GET/POST /api/pay/pexn` | کال‌بک پی‌اکسا (بازگشت خریدار + اعلان سرور‌به‌سرور) — تأیید سمت سرور با کلید API |
+| `GET/POST /api/pay/aban` | کال‌بک آبان گیت وی (بازگشت خریدار + وبهوک امضاشده) — تأیید سمت سرور |
+| `GET /track` + `/api/shop/track` | پیگیری سفارش با کد (بدون ورود) |
 | `GET /pay/result` | نتیجهٔ پرداخت (موفق/در انتظار/منقضی) |
 
 نمونه:
@@ -325,6 +329,24 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۱.۷.۰
+
+- **درگاه آبان گیت وی (تأیید خودکار کارت‌به‌کارت)**: `bot/aban.py` طبق مستندات رسمی — ساخت فاکتور،
+  تأیید یک‌بارمصرف، لغو، رمزارز و بررسی امضای وبهوک (`X-Signature`)؛ **پی‌اکسا کامل حذف شد**
+- ربات مبلغ **دقیق** واریز را با دکمه‌های «کپی کارت/کپی مبلغ» می‌دهد؛ بازگشت خریدار با
+  `/start pay_<invoice_id>`؛ کال‌بک `/api/pay/aban` در `server.js` (بازگشت خریدار + وبهوک امضاشده)
+- تب **«درگاه آبان»** در `/manage` با تست اتصال، کلید امضا و جدول پرداخت‌ها
+- **فروش ممبر: هر عدد ۲۰۰ تومان** (۳ ماهه، بدون ریزش) + پرسیدن و اعتبارسنجی **آیدی/لینک کانال یا گروه**
+  در ربات و سایت؛ کارت گرام ۳۷٬۰۰۰ تومان
+- **۳۰ امکان اختصاصی** با خاموش/روشن مستقل از پنل ربات (`/features`) و `/manage`:
+  تخفیف پلکانی، سطح مشتری، ساعت طلایی، اولین خرید، کش‌بک، پاداش شارژ، کوپن انبوه، کارت هدیه،
+  خرید هدیه، پورسانت دو سطحی، پیگیری سفارش، اعلان وضعیت، ارسال مجدد تحویل، مرجوعی، تحویل مرحله‌ای،
+  صف اولویت‌دار، تیکت، نظرسنجی، لیست انتظار، هشدار موجودی، گزارش روزانه، ضد اسپم، لیست سیاه،
+  لاگ ادمین، سقف خرید روزانه، پشتیبان نسخه‌دار، علاقه‌مندی، خرید سریع، جستجو و رصد ریزش ممبر
+- صفحهٔ تازهٔ **`/track`** برای پیگیری سفارش با کد (بدون ورود)
+- تست‌ها: `test_aban` **۴۵** (جدید) · `test_bot` **۲۴۴** · `test_site` **۷۶** · `test_panel` **۴۲** ·
+  `test_rates` ۲۵ · `test_runtime` ۱۶ · jsdom **۶۴** → مجموع **۵۱۲ سنجه**
 
 ## تغییرات نسخه ۱.۶.۰
 

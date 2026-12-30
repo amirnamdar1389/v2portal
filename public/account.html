@@ -216,8 +216,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
           <label><input type="radio" name="pay" value="card" checked><span>کارت‌به‌کارت</span></label>
           <label><input type="radio" name="pay" value="wallet"><span>کیف پول</span></label>
           <label><input type="radio" name="pay" value="crypto"><span>رمزارز</span></label>
-          <label id="pay-pexn" class="hidden"><input type="radio" name="pay" value="pexn"><span>تأیید خودکار</span></label>
+          <label id="pay-aban" class="hidden"><input type="radio" name="pay" value="aban"><span>تأیید خودکار (آبان)</span></label>
         </div>
+        <label id="target-label" class="hidden">🎯 آیدی یا لینک کانال/گروه (برای ممبر لازم است)</label>
+        <input id="target" class="hidden" placeholder="@mychannel یا https://t.me/+AbCdEf">
         <label>هدیه برای (اختیاری — نام کاربری یا آیدی)</label>
         <input id="gift" placeholder="@username یا 123456789">
         <label>توضیح سفارش (اختیاری)</label>
@@ -233,8 +235,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
         <div class="kv"><span>کارت</span><b id="pay-card">—</b></div>
         <div class="kv"><span>صاحب حساب</span><b id="pay-holder">—</b></div>
         <p class="sub">پس از ثبت سفارش، رسید را در ربات برای مدیریت بفرستید؛ سفارش‌های کیف پول بلافاصله تأیید می‌شوند.</p>
-        <p class="sub" id="pexn-note"><b>تأیید خودکار (پی‌اکسا):</b> با این روش نیازی به ارسال رسید نیست؛ واریز
-          خودکار شناسایی و سفارش تأیید می‌شود.</p>
+        <p class="sub" id="aban-note"><b>تأیید خودکار (آبان گیت وی):</b> با این روش نیازی به ارسال رسید نیست؛
+          مبلغ دقیق و شماره کارت به شما نشان داده می‌شود و واریز خودکار تشخیص داده می‌شود.</p>
+        <p class="sub"><a href="/track">🔎 پیگیری سفارش با کد</a></p>
         <p class="sub">پرداخت با استارز تلگرام <b>غیرفعال</b> است.</p>
       </div>
     </div>
@@ -258,6 +261,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
         <div class="kv"><span>نام</span><b id="a-name">—</b></div>
         <div class="kv"><span>نام کاربری تلگرام</span><b id="a-username">—</b></div>
         <div class="kv"><span>آیدی تلگرام</span><b id="a-tg">—</b></div>
+        <label style="margin-top:12px">🎁 کارت هدیه</label>
+        <div class="row"><input id="gift-code" placeholder="GC-XXXX-XXXX" style="flex:1">
+          <button class="btn sm" id="gift-redeem">استفاده</button></div>
         <div class="kv"><span>کیف پول</span><b id="a-wallet">—</b></div>
         <div class="row" style="margin-top:16px">
           <button class="btn ghost" id="do-logout">خروج از حساب</button>
@@ -400,6 +406,22 @@ $('#do-logout').addEventListener('click', async () => {
   toast('از حساب خارج شدید.');
 });
 $('#go-account').addEventListener('click', () => show(state.account ? 'profile' : 'auth'));
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-survey]');
+  if (!b) return;
+  const oid = Number(b.dataset.survey);
+  const score = Number(prompt('امتیاز ۱ تا ۵', '5') || 0);
+  if (!score) return;
+  const out = await api('/survey', { order_id: oid, score });
+  toast(out.ok ? '🙏 ممنون از نظر شما' : 'این سفارش قبلاً امتیاز گرفته است.');
+});
+$('#gift-redeem').addEventListener('click', async () => {
+  const code = $('#gift-code').value.trim();
+  if (!code) return toast('کد کارت هدیه را وارد کنید.');
+  const out = await api('/gift/redeem', { code });
+  toast(out.ok ? '🎁 ' + fa(out.amount) + ' تومان به کیف پول اضافه شد' : (out.hint || 'کد معتبر نیست'));
+  if (out.ok) { $('#gift-code').value = ''; loadAccount(); }
+});
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
   if (['cart', 'orders', 'profile'].includes(b.dataset.view) && !state.account) return show('auth');
   show(b.dataset.view);
@@ -412,11 +434,11 @@ async function loadCatalog() {
   const out = await api('/catalog');
   if (!out.ok) { $('#products').innerHTML = '<p class="empty">فروشگاه در دسترس نیست.</p>'; return; }
   state.catalog = out;
-  if (out.gateways && out.gateways.pexn) {
-    $('#pay-pexn').classList.remove('hidden');
+  if (out.gateways && out.gateways.aban) {
+    $('#pay-aban').classList.remove('hidden');
   } else {
-    $('#pay-pexn').classList.add('hidden');
-    $('#pexn-note').classList.add('hidden');
+    $('#pay-aban').classList.add('hidden');
+    $('#aban-note').classList.add('hidden');
   }
   const cats = out.categories || [];
   state.activeCat = state.activeCat || (cats[0] && cats[0].id);
@@ -440,8 +462,14 @@ function renderProducts() {
       <div class="meta">موجودی: ${fa(p.stock)} · تحویل: ${p.delivery || 'آنی'}</div>
       <div class="actions">
         <button class="btn sm" data-add="${p.id}">افزودن به سبد</button>
+        <button class="btn ghost sm" data-wish="${p.id}" title="علاقه‌مندی">❤️</button>
       </div>
     </article>`).join('') : '<p class="empty">در این دسته محصول موجودی نیست.</p>';
+  $$('[data-wish]').forEach((b) => b.addEventListener('click', async () => {
+    const out = await api('/wishlist', { id: Number(b.dataset.wish), toggle: true });
+    toast(out.ok ? (out.saved ? 'به علاقه‌مندی‌ها اضافه شد ❤️' : 'از علاقه‌مندی‌ها حذف شد')
+                 : (out.hint || 'برای ذخیرهٔ علاقه‌مندی باید حساب تلگرام وصل باشد.'));
+  }));
   $$('[data-add]').forEach((b) => b.addEventListener('click', () => {
     const id = Number(b.dataset.add);
     const line = state.cart.find((i) => i.id === id);
@@ -478,6 +506,9 @@ function renderCart() {
   }).join('');
   const total = state.cart.reduce((s, i) => s + ((productById(i.id)?.price || 0) * i.qty), 0);
   $('#cart-total').textContent = money(total);
+  const needsTarget = state.cart.some((i) => productById(i.id)?.requires_target);
+  $('#target').classList.toggle('hidden', !needsTarget);
+  $('#target-label').classList.toggle('hidden', !needsTarget);
   $$('[data-inc]').forEach((b) => b.addEventListener('click', () => {
     const l = state.cart.find((i) => i.id === Number(b.dataset.inc)); if (l) l.qty = Math.min(50, l.qty + 1);
     saveCart(); renderCart();
@@ -501,13 +532,16 @@ $('#do-checkout').addEventListener('click', async () => {
   btn.innerHTML = '<span class="spin"></span> در حال ثبت…';
   const method = ($$('input[name="pay"]').find((x) => x.checked) || {}).value || 'card';
   const out = await api('/checkout', {
-    items: state.cart, method, note: $('#note').value.trim(), recipient: $('#gift').value.trim()
+    items: state.cart, method, note: $('#note').value.trim(), recipient: $('#gift').value.trim(),
+    target: $('#target').value.trim()
   });
   btn.disabled = false;
   btn.textContent = 'ثبت سفارش';
   if (!out.ok) return cartMsg(out.hint || errText(out));
-  if (out.pexn && out.pay_url) {
-    cartMsg('در حال انتقال به درگاه پی‌اکسا…', 'ok');
+  if (out.aban && out.pay_url) {
+    cartMsg('در حال انتقال به درگاه آبان… (مبلغ دقیق: ' + fa(out.payable_toman || 0) + ' تومان)', 'ok');
+    try { sessionStorage.setItem('dxs_pay', JSON.stringify({ code: out.orders[0] && out.orders[0].code,
+      card: out.card, payable: out.payable_toman })); } catch (e) { /* ignore */ }
     window.location.href = out.pay_url;
     return;
   }
@@ -558,6 +592,10 @@ async function loadOrders() {
       <div class="row" style="justify-content:space-between;margin-top:6px">
         <span class="pill">${o.source === 'site' ? '🌐 سایت' : '🤖 ربات'}</span>
         <b>${money(o.total)}</b>
+      </div>
+      <div class="row" style="margin-top:8px;gap:8px">
+        ${o.status === 'approved' ? `<button class="btn ghost sm" data-survey="${o.id}">⭐️ ثبت رضایت</button>
+          <a class="btn ghost sm" href="/track?code=${o.code}">پیگیری</a>` : ''}
       </div>
     </div>`;
   }).join('');

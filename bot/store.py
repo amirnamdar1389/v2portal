@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS web_codes (
 CREATE TABLE IF NOT EXISTS payments (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   order_id     INTEGER NOT NULL,
-  provider     TEXT DEFAULT 'pexn',
+  provider     TEXT DEFAULT 'aban',
   payment_id   TEXT UNIQUE,
   amount       INTEGER DEFAULT 0,
   payable      INTEGER DEFAULT 0,
@@ -181,6 +181,54 @@ CREATE TABLE IF NOT EXISTS logs (
   created_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS waitlist (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  product_id INTEGER NOT NULL,
+  created_at TEXT,
+  notified   INTEGER DEFAULT 0,
+  UNIQUE (user_id, product_id)
+);
+
+CREATE TABLE IF NOT EXISTS gift_cards (
+  code       TEXT PRIMARY KEY,
+  amount     INTEGER NOT NULL,
+  created_by INTEGER,
+  used_by    INTEGER,
+  created_at TEXT,
+  used_at    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS survey (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id   INTEGER UNIQUE,
+  user_id    INTEGER NOT NULL,
+  score      INTEGER DEFAULT 5,
+  comment    TEXT,
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id   INTEGER,
+  action     TEXT,
+  detail     TEXT,
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS subs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL,
+  order_id    INTEGER DEFAULT 0,
+  product_id  INTEGER DEFAULT 0,
+  target      TEXT DEFAULT '',
+  seats       INTEGER DEFAULT 1,
+  expires_at  TEXT,
+  status      TEXT DEFAULT 'active',
+  reminded_at TEXT,
+  created_at  TEXT
+);
+
 CREATE TABLE IF NOT EXISTS broadcasts (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   admin_id   INTEGER,
@@ -222,14 +270,15 @@ DEFAULT_SETTINGS = {
     "emoji_premium": "1",
     "emoji_overrides": "{}",
     "emoji_strip_plain": "1",
-    # ── v1.6.0 ── PAYEXA auto-verify gateway + membership + catalog
-    "pexn_enabled": "0",
-    "pexn_api_key": "",
-    "pexn_sandbox": "0",
-    "pexn_callback_url": "",
-    "pexn_return_to_bot": "1",
-    "pexn_show_card": "1",
-    "pexn_min_toman": "50000",
+    # ── v1.7.0 ── AbanGateway auto-verify gateway + membership + catalog
+    "aban_enabled": "0",
+    "aban_api_key": "",
+    "aban_webhook_secret": "",
+    "aban_callback_url": "",
+    "aban_return_to_bot": "1",
+    "aban_show_card": "1",
+    "aban_min_toman": "1000",
+    "aban_expiry_min": "30",
     "channel_link": "",
     "force_join_cache": "120",
     "force_join_broken": "0",
@@ -252,6 +301,50 @@ DEFAULT_SETTINGS = {
     "web_login_ttl": "600",
     "quick_amounts": "50000,100000,200000,500000",
     "admin_ping_on_order": "1",
+    # ── v1.7.0 ── 30 امکانات اختصاصی (هر کدام قابل خاموش/روشن شدن)
+    "feat_qty_tiers": "1",
+    "feat_loyalty": "1",
+    "feat_golden_hour": "1",
+    "feat_first_order": "1",
+    "feat_cashback": "1",
+    "feat_wallet_bonus": "1",
+    "feat_coupon_bulk": "1",
+    "feat_gift_cards": "1",
+    "feat_gift_purchase": "1",
+    "feat_referral_pro": "1",
+    "feat_order_track": "1",
+    "feat_status_push": "1",
+    "feat_resend_delivery": "1",
+    "feat_refund_request": "1",
+    "feat_split_delivery": "1",
+    "feat_priority_queue": "1",
+    "feat_tickets": "1",
+    "feat_survey": "1",
+    "feat_waitlist": "1",
+    "feat_stock_alert": "1",
+    "feat_daily_digest": "1",
+    "feat_rate_limit": "1",
+    "feat_blacklist": "1",
+    "feat_audit_log": "1",
+    "feat_fraud_guard": "1",
+    "feat_backup_restore": "1",
+    "feat_wishlist": "1",
+    "feat_quick_buy": "1",
+    "feat_search": "1",
+    "feat_member_guard": "1",
+    # feature tuning
+    "qty_tier_rules": "3:2,5:4,10:7",
+    "golden_hour": "22-23",
+    "golden_hour_pct": "5",
+    "first_order_pct": "5",
+    "cashback_pct": "2",
+    "wallet_bonus_rules": "500000:3,1000000:6",
+    "fraud_daily_limit": "20",
+    "rate_limit_per_min": "40",
+    "digest_hour": "9",
+    "digest_last": "0",
+    "member_remind_days": "3",
+    "member_check_last": "0",
 }
 
 SEED_CATEGORIES = [
@@ -312,15 +405,19 @@ class Store:
     def _migrate(self) -> None:
         cols = {r["name"] for r in self.q("PRAGMA table_info(products)")}
         for name, decl in (("delivery_fa", "TEXT"), ("delivery_en", "TEXT"), ("emoji", "TEXT DEFAULT '🛍'"),
-                           ("price_mode", "TEXT DEFAULT 'fixed'"), ("price_value", "REAL DEFAULT 0")):
+                           ("price_mode", "TEXT DEFAULT 'fixed'"), ("price_value", "REAL DEFAULT 0"),
+                           ("requires_target", "INTEGER DEFAULT 0")):
             if name not in cols:
                 self.conn.execute(f"ALTER TABLE products ADD COLUMN {name} {decl}")
         ocols = {r["name"] for r in self.q("PRAGMA table_info(orders)")}
         for name, decl in (("gift", "INTEGER DEFAULT 0"), ("recipient", "TEXT"),
                            ("buyer_username", "TEXT"), ("source", "TEXT DEFAULT 'bot'"),
-                           ("account_id", "INTEGER DEFAULT 0")):
+                           ("account_id", "INTEGER DEFAULT 0"), ("target", "TEXT DEFAULT ''"),
+                           ("priority", "INTEGER DEFAULT 0"), ("parts", "INTEGER DEFAULT 1"),
+                           ("parts_done", "INTEGER DEFAULT 0")):
             if name not in ocols:
                 self.conn.execute(f"ALTER TABLE orders ADD COLUMN {name} {decl}")
+        self.conn.execute("DELETE FROM settings WHERE key LIKE 'pexn_%'")  # نصب‌های v1.6
         self.conn.commit()
 
     def q(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
@@ -399,7 +496,7 @@ class Store:
 
     # ─────────────────────────────────────────────── v1.6.0 PAYEXA payments
     def add_payment(self, order_id: int, payment_id: str, amount: int, payable: int = 0,
-                    payload: dict[str, Any] | str = "", provider: str = "pexn") -> int:
+                    payload: dict[str, Any] | str = "", provider: str = "aban") -> int:
         raw = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
         return self.x(
             """INSERT INTO payments(order_id,provider,payment_id,amount,payable,status,payload,created_at)
@@ -609,12 +706,11 @@ class Store:
         cats = {r["slug"]: r["id"] for r in self.q("SELECT id,slug FROM categories")}
         for cat_slug, emoji, title_fa, title_en, dfa, den, price, stock, delivery_fa, delivery_en in (
             ("members", "👥", "ممبر ۳ ماهه بدون ریزش", "3-month no-drop members",
-             "ممبر واقعی و فعال برای کانال/گروه شما — هر عدد ۲۰۰٬۰۰۰ تومان، ماندگاری ۳ ماه با تضمین بدون ریزش. "
-             "بعد از پرداخت، لینک کانال را برای پشتیبانی بفرستید.",
-             "Real, active members for your channel — 200,000 Toman each, guaranteed 3 months without drops.",
-             200_000, 500,
-             "لینک کانال را به پشتیبانی بدهید؛ ممبریج در بازهٔ کاری انجام و وضعیت هر مرحله به شما اعلام می‌شود.",
-             "Send your channel link to support; members are added in business hours."),
+             "ممبر واقعی و فعال برای کانال/گروه شما — هر عدد فقط ۲۰۰ تومان، ماندگاری ۳ ماه با تضمین بدون ریزش.",
+             "Real, active members for your channel — only 200 Toman each, guaranteed 3 months without drops.",
+             200, 500,
+             "آیدی یا لینک کانال/گروه شما ثبت شده و ممبریج در بازهٔ کاری انجام می‌شود.",
+             "Your channel id/link was recorded; members are added in business hours."),
             ("gramcard", "💳", "کارت گرام", "Gram card",
              "کارت گرام فعال با موجودی — هر اکانت ۳۷٬۰۰۰ تومان. تحویل همراه با راهنمای استفاده و پشتیبانی.",
              "Active Gram card — 37,000 Toman per account, delivered with a short guide.",
@@ -622,13 +718,25 @@ class Store:
              "بعد از پرداخت، اکانت/کارت گرام همراه راهنمای اتصال برای شما ارسال می‌شود.",
              "After payment the Gram card details and a short guide are sent to you."),
         ):
-            if self.one("SELECT 1 FROM products WHERE title_fa=? AND category_id=?",
-                        (title_fa, cats.get(cat_slug))):
+            existing = self.one("SELECT * FROM products WHERE title_fa=? AND category_id=?",
+                                (title_fa, cats.get(cat_slug)))
+            if existing:
+                if cat_slug == "members":
+                    # v1.7.0: قیمت هر عدد ۲۰۰ تومان است (نه ۲۰۰٬۰۰۰ تومان)
+                    fixes = {}
+                    if int(existing["price_toman"] or 0) != price:
+                        fixes["price_toman"] = price
+                    if not int(existing["requires_target"] or 0):
+                        fixes["requires_target"] = 1
+                    if fixes:
+                        self.update_product(existing["id"], **fixes)
+                        added["products"] += 1
                 continue
             self.add_product({
                 "category_id": cats.get(cat_slug), "emoji": emoji, "title_fa": title_fa,
                 "title_en": title_en, "desc_fa": dfa, "desc_en": den, "price_toman": price,
                 "price_stars": 0, "stock": stock, "delivery_fa": delivery_fa, "delivery_en": delivery_en,
+                "requires_target": 1 if cat_slug == "members" else 0,
             })
             added["products"] += 1
         return added
@@ -720,12 +828,13 @@ class Store:
     def add_product(self, data: dict) -> int:
         return self.x(
             """INSERT INTO products(category_id,emoji,title_fa,title_en,desc_fa,desc_en,
-               price_toman,price_stars,stock,delivery_fa,delivery_en,created_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+               price_toman,price_stars,stock,delivery_fa,delivery_en,requires_target,created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (data.get("category_id"), data.get("emoji", "🛍"), data.get("title_fa"), data.get("title_en", ""),
              data.get("desc_fa", ""), data.get("desc_en", ""), int(data.get("price_toman") or 0),
              int(data.get("price_stars") or 0), int(data.get("stock") or 0),
-             data.get("delivery_fa", ""), data.get("delivery_en", ""), now()),
+             data.get("delivery_fa", ""), data.get("delivery_en", ""),
+             int(data.get("requires_target") or 0), now()),
         )
 
     def update_product(self, pid: int, **fields: Any) -> None:
@@ -745,13 +854,16 @@ class Store:
     def create_order(self, **data: Any) -> int:
         oid = self.x(
             """INSERT INTO orders(code,user_id,product_id,title,qty,amount,stars,coupon,discount,total,
-               method,status,note,gift,recipient,buyer_username,source,account_id,created_at,updated_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               method,status,note,gift,recipient,buyer_username,source,account_id,target,priority,
+               parts,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (data["code"], data["user_id"], data["product_id"], data["title"], data["qty"], data["amount"],
              data["stars"], data.get("coupon"), data.get("discount", 0), data["total"], data["method"],
              data.get("status", "pending"), data.get("note", ""), int(data.get("gift") or 0),
              data.get("recipient") or "", data.get("buyer_username") or "",
-             data.get("source") or "bot", int(data.get("account_id") or 0), now(), now()),
+             data.get("source") or "bot", int(data.get("account_id") or 0),
+             data.get("target") or "", int(data.get("priority") or 0),
+             int(data.get("parts") or 1), now(), now()),
         )
         self.add_event(oid, data.get("status", "pending"), "order created")
         return oid

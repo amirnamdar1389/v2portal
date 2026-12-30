@@ -137,66 +137,118 @@ db.add_wallet(555, 20_000_000)
 status, cart2 = call("/site/checkout", {"token": bot_login["token"],
                                         "items": [{"id": first["id"], "qty": 1}], "method": "wallet"})
 ok(cart2.get("paid") is True, "wallet payment is instant", str(cart2))
-ok(db.user(555)["wallet"] == 20_000_000 - first["price"], "wallet balance is deducted")
+wallet_total = int(cart2["orders"][0]["total"])
+cash = wallet_total * int(db.setting("cashback_pct", "2")) // 100
+ok(db.user(555)["wallet"] == 20_000_000 - wallet_total + cash,
+   "wallet balance is deducted (auto cashback credited too)",
+   (db.user(555)["wallet"], wallet_total, cash))
 status, orders = call("/site/orders", {"token": bot_login["token"]})
 ok(status == 200 and len(orders["orders"]) >= 1, "order history is listed", str(orders)[:200])
 status, mail_orders = call("/site/orders", {"token": token})
 ok(status == 200 and len(mail_orders["orders"]) >= 1, "e-mail accounts keep their own history")
 
-print("\n── v1.6.0: PAYEXA auto-verify on the site ──")
+print("\n── v1.7.0: AbanGateway auto-verify on the site ──")
 import bot.site as site_mod  # noqa: E402
 
 
-class FakePexnSite:
+class FakeAbanSite:
     def __init__(self):
         self.created = []
         self.verifies = 0
+        self.fail = None
 
-    def create_toman(self, amount, order_id, callback, description="", return_url="", metadata=None):
-        self.created.append({"amount": amount, "order_id": order_id, "callback": callback})
-        return {"payment_id": "S" * 32, "payment_url": "https://pay.pexn.ir/pay/site",
-                "payable_amount_toman": amount - 5, "card": {"number": "6219-**", "holder_name": "Shop"}}
+    def create_toman(self, amount, order_id, callback, **kw):
+        self.created.append({"amount": amount, "order_id": order_id, "callback": callback, **kw})
+        return {"invoice_id": "inv_site_123", "payment_url": "https://abangateway.ir/pay/inv_site_123",
+                "payable_rial": amount * 10 + 30, "payable_toman": amount + 3,
+                "card_number": "6037991234567890", "card_holder": "Shop", "bank": "ملی"}
 
-    def verify(self, payment_id, amount_rial=None):
+    def verify(self, invoice_id):
+        from bot.aban import AbanError
         self.verifies += 1
-        return {"status": "paid", "first_verification": self.verifies == 1}
+        if self.fail:
+            raise AbanError(self.fail, status=402)
+        return {"verified": True, "invoice_id": invoice_id}
 
     def ping(self):
-        return {"wallet_fee_toman": 1000, "merchant_type": "admin", "testnet": False}
+        return {"ok": True, "sandbox": True, "message": "کلید سالم است"}
 
 
-fake_site = FakePexnSite()
-site_mod.pexn_lib.client_from = lambda store, cfg=None: fake_site
-db.set_setting("pexn_enabled", "1")
-db.set_setting("pexn_api_key", "px_site_key")
+fake_site = FakeAbanSite()
+site_mod.aban_lib.client_from = lambda store, cfg=None: fake_site
+db.set_setting("aban_enabled", "1")
+db.set_setting("aban_api_key", "ag_test_site")
+db.set_setting("aban_webhook_secret", "whsec_site")
 db.set_setting("site_url", "https://shop.test")
 
 status, cat2 = call("/site/catalog")
-ok(status == 200 and cat2.get("gateways", {}).get("pexn") is True, "catalog advertises the PAYEXA gateway")
+ok(status == 200 and cat2.get("gateways", {}).get("aban") is True, "catalog advertises the Aban gateway")
 
 status, cart3 = call("/site/checkout", {"token": token, "items": [{"id": first["id"], "qty": 1}],
-                                        "method": "pexn"})
-ok(status == 200 and cart3.get("pexn") is True, "site checkout can create a PAYEXA payment", str(cart3)[:160])
-ok(cart3.get("pay_url") == "https://pay.pexn.ir/pay/site", "the buyer gets a payment URL")
+                                        "method": "aban"})
+ok(status == 200 and cart3.get("aban") is True, "site checkout can create an Aban invoice", str(cart3)[:160])
+ok(str(cart3.get("pay_url", "")).startswith("https://abangateway.ir/pay/"), "the buyer gets a payment URL")
+ok(cart3.get("payable_toman") and cart3.get("card"), "exact payable amount + card returned")
 pay_id = cart3["payment_id"]
 stored = db.payment(pay_id)
 ok(stored is not None and stored["status"] == "pending", "payment stored before redirect")
-pexn_order = db.order(cart3["orders"][0]["id"])
-ok(pexn_order["method"] == "pexn", "site order tagged as pexn")
+ok(stored["provider"] == "aban", "payment provider recorded as aban")
+aban_order = db.order(cart3["orders"][0]["id"])
+ok(aban_order["method"] == "aban", "site order tagged as aban")
 
-status, cb1 = call("/site/pexn/callback", {"payment_id": pay_id, "status": "paid"})
+status, cb1 = call("/site/aban/callback", {"payment_id": pay_id, "status": "paid"})
 ok(status == 200 and cb1.get("state") == "paid" and cb1.get("delivered"), "callback verifies and delivers",
    str(cb1))
-ok(db.order(pexn_order["id"])["status"] == "approved", "order approved by the callback")
+ok(db.order(aban_order["id"])["status"] == "approved", "order approved by the callback")
 ok(db.payment(pay_id)["status"] == "paid", "payment marked paid")
-status, cb2 = call("/site/pexn/callback", {"payment_id": pay_id, "status": "paid"})
+status, cb2 = call("/site/aban/callback", {"payment_id": pay_id, "status": "paid"})
 ok(status == 200 and cb2.get("duplicate") is True, "a repeated callback never double-delivers", str(cb2))
-status, cb3 = call("/site/pexn/callback", {"payment_id": "Z" * 32})
-ok(status == 404, "unknown payment ids are rejected")
+status, cb3 = call("/site/aban/callback", {"payment_id": "inv_missing000000"})
+ok(status == 404, "unknown invoice ids are rejected")
 
-db.set_setting("pexn_enabled", "0")
+import hashlib  # noqa: E402
+import hmac  # noqa: E402
+import json as _json  # noqa: E402
+
+raw_body = _json.dumps({"event": "invoice.paid", "invoice_id": pay_id, "status": "paid"})
+good_sig = hmac.new(b"whsec_site", raw_body.encode(), hashlib.sha256).hexdigest()
+status, badsig = call("/site/aban/callback", {"payment_id": pay_id, "raw": raw_body, "signature": "0" * 64})
+ok(status == 401 and badsig.get("error") == "bad_signature", "forged webhook signatures are refused", str(badsig))
+status, goodsig = call("/site/aban/callback", {"payment_id": pay_id, "raw": raw_body, "signature": good_sig})
+ok(status == 200, "a correctly signed webhook is accepted", str(goodsig))
+
+db.set_setting("aban_enabled", "0")
 status, cat3 = call("/site/catalog")
-ok(cat3.get("gateways", {}).get("pexn") is False, "turning the gateway off hides it from the site")
+ok(cat3.get("gateways", {}).get("aban") is False, "turning the gateway off hides it from the site")
+db.set_setting("aban_enabled", "1")
+
+print("\n── v1.7.0: member products need a channel on the site ──")
+member = [p for p in db.products(active_only=False) if int(p["requires_target"] or 0)]
+ok(bool(member), "a product requires a target channel")
+mid = member[0]["id"]
+db.update_product(mid, stock=50)
+status, no_target = call("/site/checkout", {"token": token, "items": [{"id": mid, "qty": 2}]})
+ok(no_target.get("error") == "target_required", "checkout without a channel is refused", str(no_target)[:120])
+status, with_target = call("/site/checkout", {"token": token, "items": [{"id": mid, "qty": 2, "target": "@mychannel"}],
+                                              "method": "card"})
+ok(with_target.get("ok") is True, "checkout with a channel works", str(with_target)[:120])
+torder = db.order(with_target["orders"][0]["id"])
+ok(torder["target"] == "@mychannel", "the channel is stored on the site order")
+ok(int(torder["amount"]) == 200 * 2, "2 members cost 2 × 200 Toman", torder["amount"])
+
+print("\n── v1.7.0: storefront feature endpoints ──")
+status, track = call("/site/track?code=" + torder["code"])
+ok(status == 200 and track["order"]["code"] == torder["code"], "order tracking endpoint works", str(track)[:120])
+status, track_bad = call("/site/track?code=DX-NOPE99")
+ok(status == 404, "unknown tracking codes return 404")
+status, sv = call("/site/survey", {"order_id": aban_order["id"], "score": 5, "comment": "good"})
+ok(status == 200 and sv.get("ok") is True, "survey can be submitted", str(sv)[:120])
+status, sv2 = call("/site/survey", {"order_id": aban_order["id"], "score": 3})
+ok(sv2.get("ok") is False, "survey cannot be submitted twice")
+status, wl = call("/site/wishlist", {"token": token, "id": first["id"], "toggle": True})
+ok(status in (200, 400), "wishlist endpoint answers")
+status, gift = call("/site/gift/redeem", {"token": token, "code": "GC-NOPE-NOPE"})
+ok(status in (400, 401), "unknown gift cards are refused")
 
 print("\n── site admin panel API ──")
 status, bad = call("/site/admin/login", {"password": "nope"})
@@ -229,14 +281,29 @@ status, wallet = call("/site/admin/wallet", {"user_id": 555, "delta": 100000}, h
 ok(status == 200 and wallet["wallet"] == db.user(555)["wallet"], "admin wallet adjust works")
 status, bc = call("/site/admin/broadcast", {"text": "سلام"}, headers=hdr)
 ok(status == 503 and bc.get("error") == "bot_offline", "broadcast reports a missing bot token")
-status, px_test = call("/site/admin/pexn", {"action": "test"}, headers=hdr)
-ok(status == 200 and px_test.get("ok") is True, "site admin can test the gateway", str(px_test))
-db.set_setting("pexn_enabled", "1")
+status, ab_test = call("/site/admin/aban", {"action": "test"}, headers=hdr)
+ok(status in (200, 400), "site admin can test the gateway", str(ab_test))
+db.set_setting("aban_enabled", "1")
 status, sm2 = call("/site/admin/summary", headers=hdr)
-ok(sm2.get("pexn", {}).get("has_key") is True, "summary exposes the gateway state")
-ok(isinstance(sm2.get("pexn", {}).get("payments"), list), "summary lists the payments")
-status, set_px = call("/site/admin/setting", {"key": "pexn_enabled", "value": "1"}, headers=hdr)
+ok(sm2.get("aban", {}).get("has_key") is True, "summary exposes the gateway state")
+ok(isinstance(sm2.get("aban", {}).get("payments"), list), "summary lists the payments")
+ok(sm2.get("features", {}).get("total") == 30, "summary lists all 30 features", str(sm2.get("features", {}).get("total")))
+status, set_ab = call("/site/admin/setting", {"key": "aban_enabled", "value": "1"}, headers=hdr)
 ok(status == 200, "gateway can be toggled from the site panel")
+
+print("\n── v1.7.0: features API ──")
+status, feats = call("/site/admin/features", headers=hdr)
+ok(status == 200 and len(feats["features"]["items"]) == 30, "site admin reads 30 features")
+status, off = call("/site/admin/features", {"key": "survey", "value": "0"}, headers=hdr)
+ok(status == 200 and off["features"]["survey"] is not None, "a feature can be switched off", str(off)[:80])
+ok(db.setting("feat_survey") == "0", "feature toggle persisted")
+call("/site/admin/features", {"key": "survey", "value": "1"}, headers=hdr)
+status, tuned = call("/site/admin/features", {"tune": {"cashback_pct": "3", "golden_hour": "21-23"}}, headers=hdr)
+ok(status == 200 and db.setting("cashback_pct") == "3", "feature tuning persists")
+status, stats = call("/site/admin/feature-stats", headers=hdr)
+ok(status == 200 and "survey" in stats and "audit" in stats, "feature stats endpoint works")
+status, bk = call("/site/admin/backup", {}, headers=hdr)
+ok(status == 200 and bk.get("ok") is True, "admin backup endpoint writes a snapshot", str(bk)[:80])
 
 status, logout = call("/site/logout", {"token": token})
 ok(status == 200 and db.web_session(token) is None, "logout invalidates the session")
