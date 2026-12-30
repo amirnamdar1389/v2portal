@@ -229,6 +229,18 @@ BOTEOF
       [[ "$BOT_JSON" == *'"stars_pay_enabled": false'* ]] \
         && ok "درگاه استارز غیرفعال است" \
         || warn "درگاه استارز روشن است — اگر نمی‌خواهید، در پنل /bot خاموشش کنید"
+      # v1.7.0 — AbanGateway (auto-verified card-to-card) state
+      if [[ "$BOT_JSON" == *'"aban_enabled": true'* ]]; then
+        [[ "$BOT_JSON" == *'"aban_key": true'* ]] \
+          && ok "درگاه آبان روشن و کلید API ثبت شده است" \
+          || warn "درگاه آبان روشن است ولی کلید API خالی است — پنل /bot → تنظیمات"
+        [[ "$BOT_JSON" == *'"aban_secret": true'* ]] \
+          || warn "کلید امضای وبهوک آبان خالی است — اعلان‌های بدون امضا پذیرفته نمی‌شوند"
+      else
+        ok "درگاه آبان خاموش است (کارت‌به‌کارت دستی)"
+      fi
+      FEAT_ON="$(sed -n 's/.*"features_enabled": \([0-9]*\).*/\1/p' <<<"$BOT_JSON")"
+      [[ -n "$FEAT_ON" ]] && ok "امکانات اختصاصی فعال: ${FEAT_ON} از ۳۰"
     else
       warn "ربات هنوز ساخته نشده — آدرس /bot را باز کنید و توکن + آیدی مدیر را وارد کنید"
     fi

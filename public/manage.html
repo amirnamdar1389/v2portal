@@ -104,7 +104,8 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <button data-tab="users">کاربران</button>
       <button data-tab="coupons">کدهای تخفیف</button>
       <button data-tab="settings">تنظیمات</button>
-      <button data-tab="pexn">درگاه پی‌اکسا</button>
+      <button data-tab="aban">درگاه آبان</button>
+      <button data-tab="features">۳۰ امکان اختصاصی</button>
       <button data-tab="broadcast">پیام همگانی</button>
     </div>
 
@@ -179,30 +180,61 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div class="msg" id="set-msg"></div>
     </div>
 
-    <div id="tab-pexn" class="card hidden">
-      <div class="row"><h2 style="margin:0">درگاه پرداخت پی‌اکسا (تأیید خودکار)</h2>
-        <span class="spacer"></span><span id="px-state" class="pill">—</span></div>
-      <p class="sub">کلید API فقط روی سرور ذخیره می‌شود. با فعال بودن این درگاه، مشتری می‌تواند بدون ارسال رسید
-        پرداخت کند و سفارش خودکار تأیید می‌شود. نشانی کال‌بک باید در پنل پی‌اکسا تأیید شده باشد.</p>
+    <div id="tab-aban" class="card hidden">
+      <div class="row"><h2 style="margin:0">درگاه پرداخت آبان گیت وی (تأیید خودکار)</h2>
+        <span class="spacer"></span><span id="ab-state" class="pill">—</span></div>
+      <p class="sub">کارت‌به‌کارت با تأیید خودکار از روی پیامک بانک. خریدار مبلغ <b>دقیق</b> را واریز
+        می‌کند و سفارش بدون ارسال رسید تأیید می‌شود. کلید API و کلید امضا فقط روی سرور ذخیره می‌شوند.</p>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
         <div><label>وضعیت درگاه</label>
-          <select id="px-enabled"><option value="0">خاموش</option><option value="1">روشن</option></select></div>
-        <div><label>محیط</label>
-          <select id="px-sandbox"><option value="0">پرداخت واقعی</option><option value="1">sandbox (آزمایشی)</option></select></div>
-        <div><label>کلید API</label><input id="px-key" type="password" autocomplete="off" placeholder="px_…"></div>
-        <div><label>نشانی کال‌بک (خالی = آدرس سایت + /api/pay/pexn)</label><input id="px-callback" placeholder="https://…/api/pay/pexn"></div>
+          <select id="ab-enabled"><option value="0">خاموش</option><option value="1">روشن</option></select></div>
+        <div><label>کلید API (ag_live_… / ag_test_…)</label>
+          <input id="ab-key" type="password" autocomplete="off" placeholder="ag_live_…"></div>
+        <div><label>کلید امضای وبهوک</label>
+          <input id="ab-secret" type="password" autocomplete="off" placeholder="whsec_…"></div>
+        <div><label>نشانی کال‌بک (خالی = آدرس سایت + /api/pay/aban)</label>
+          <input id="ab-callback" placeholder="https://…/api/pay/aban"></div>
+        <div><label>مهلت فاکتور (دقیقه)</label><input id="ab-expiry" placeholder="30"></div>
         <div><label>بازگشت خریدار به ربات</label>
-          <select id="px-return"><option value="1">بله</option><option value="0">نه</option></select></div>
-        <div><label>مهلت پرداخت سفارش (دقیقه)</label><input id="px-ttl" placeholder="45"></div>
+          <select id="ab-return"><option value="1">بله</option><option value="0">نه</option></select></div>
       </div>
       <div class="row" style="margin-top:14px">
-        <button class="btn" id="px-save">ذخیره</button>
-        <button class="btn ghost" id="px-test">تست اتصال</button>
+        <button class="btn" id="ab-save">ذخیره</button>
+        <button class="btn ghost" id="ab-test">تست اتصال</button>
+        <a class="btn ghost" href="https://abangateway.ir/docs" target="_blank" rel="noopener">مستندات آبان</a>
       </div>
-      <div class="msg" id="px-msg"></div>
+      <div class="msg" id="ab-msg"></div>
       <h3 style="margin-top:22px">آخرین پرداخت‌ها</h3>
       <table><thead><tr><th>شناسه</th><th>سفارش</th><th>مبلغ</th><th>وضعیت</th><th>زمان</th><th></th></tr></thead>
-        <tbody id="px-body"></tbody></table>
+        <tbody id="ab-body"></tbody></table>
+    </div>
+
+    <div id="tab-features" class="card hidden">
+      <div class="row"><h2 style="margin:0">۳۰ امکان اختصاصی</h2><span class="spacer"></span>
+        <span id="ft-count" class="pill">—</span></div>
+      <p class="sub">هر امکان مستقل خاموش/روشن می‌شود. تنظیم درصدها و ساعت‌ها در همان ردیف است.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <div><label>تخفیف تعداد (۳:۲،۵:۴،۱۰:۷)</label><input id="ft-qty" class="mono"></div>
+        <div><label>ساعت طلایی (۲۲-۲۳)</label><input id="ft-hour" class="mono"></div>
+        <div><label>درصد ساعت طلایی</label><input id="ft-hourpct" class="mono"></div>
+        <div><label>درصد اولین خرید</label><input id="ft-first" class="mono"></div>
+        <div><label>درصد کش‌بک</label><input id="ft-cash" class="mono"></div>
+        <div><label>پاداش شارژ (۵۰۰۰۰۰:۳،۱۰۰۰۰۰۰:۶)</label><input id="ft-wallet" class="mono"></div>
+        <div><label>سقف سفارش روزانه</label><input id="ft-fraud" class="mono"></div>
+        <div><label>سقف پیام در دقیقه</label><input id="ft-rate" class="mono"></div>
+        <div><label>ساعت گزارش روزانه</label><input id="ft-digest" class="mono"></div>
+        <div><label>یادآوری ممبر (روز قبل)</label><input id="ft-remind" class="mono"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn ghost" id="ft-save">ذخیرهٔ تنظیمات</button>
+        <button class="btn ghost" id="ft-backup">💾 پشتیبان‌گیری</button></div>
+      <div class="msg" id="ft-msg"></div>
+      <div id="ft-list" style="margin-top:16px"></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:18px">
+        <div><h3>⭐️ رضایت مشتری</h3><div id="ft-survey" class="sub">—</div></div>
+        <div><h3>🆘 تیکت‌های باز</h3><div id="ft-tickets" class="sub">—</div></div>
+        <div><h3>🧾 لاگ ادمین</h3><div id="ft-audit" class="sub" style="max-height:180px;overflow:auto">—</div></div>
+        <div><h3>💾 پشتیبان‌ها</h3><div id="ft-backups" class="sub">—</div></div>
+      </div>
     </div>
 
     <div id="tab-broadcast" class="card hidden">
@@ -260,7 +292,7 @@ $('#logout').addEventListener('click', async () => {
 
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'pexn', 'broadcast']) {
+  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'aban', 'features', 'broadcast']) {
     $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   }
 }));
@@ -334,30 +366,68 @@ function renderSummary(data) {
     const el = $('#st-' + key);
     if (el && document.activeElement !== el) el.value = st[key] ?? '';
   }
-  const px = data.pexn || {};
-  const pxState = $('#px-state');
-  if (pxState) {
-    const gateways = px.gateways || {};
-    pxState.textContent = px.enabled ? (px.sandbox ? 'روشن · sandbox' : 'روشن ✅') : 'خاموش';
-    pxState.className = 'pill ' + (px.enabled ? 'ok' : 'warn');
-    if (document.activeElement !== $('#px-enabled')) $('#px-enabled').value = px.enabled ? '1' : '0';
-    if (document.activeElement !== $('#px-sandbox')) $('#px-sandbox').value = px.sandbox ? '1' : '0';
-    if (document.activeElement !== $('#px-callback')) $('#px-callback').value = px.callback || '';
-    if (document.activeElement !== $('#px-return')) $('#px-return').value = (st.pexn_return_to_bot ?? '1');
-    if (document.activeElement !== $('#px-ttl')) $('#px-ttl').value = st.order_ttl_min || '45';
-    $('#px-key').placeholder = px.has_key ? 'کلید ذخیره شده — برای تغییر بنویسید' : 'px_…';
-    $('#px-body').innerHTML = (px.payments || []).map((pay) => `
-      <tr><td class="mono">${String(pay.payment_id).slice(0, 10)}…</td>
+  const ab = data.aban || {};
+  const abState = $('#ab-state');
+  if (abState) {
+    abState.textContent = ab.enabled ? (ab.sandbox ? 'روشن · تستی' : 'روشن ✅') : 'خاموش';
+    abState.className = 'pill ' + (ab.enabled ? 'ok' : 'warn');
+    if (document.activeElement !== $('#ab-enabled')) $('#ab-enabled').value = ab.enabled ? '1' : '0';
+    if (document.activeElement !== $('#ab-callback')) $('#ab-callback').value = ab.callback || '';
+    if (document.activeElement !== $('#ab-expiry')) $('#ab-expiry').value = st.aban_expiry_min || '30';
+    if (document.activeElement !== $('#ab-return')) $('#ab-return').value = st.aban_return_to_bot ?? '1';
+    $('#ab-key').placeholder = ab.has_key ? 'کلید ذخیره شده — برای تغییر بنویسید' : 'ag_live_…';
+    $('#ab-secret').placeholder = ab.has_secret ? 'کلید امضا ذخیره شده' : 'whsec_…';
+    $('#ab-body').innerHTML = (ab.payments || []).map((pay) => `
+      <tr><td class="mono">${String(pay.payment_id).slice(0, 14)}…</td>
         <td class="mono">#${pay.order_id}</td><td>${money(pay.amount)}</td>
         <td><span class="pill ${pay.status === 'paid' ? 'ok' : pay.status === 'expired' ? 'bad' : 'warn'}">${pay.status}</span></td>
         <td>${pay.created_at || '—'}</td>
-        <td><button class="btn ghost sm" data-px="${pay.payment_id}">استعلام</button></td></tr>`).join('')
+        <td><button class="btn ghost sm" data-ab="${pay.payment_id}">استعلام</button></td></tr>`).join('')
       || '<tr><td colspan="6" class="sub">پرداختی ثبت نشده.</td></tr>';
-    $$('[data-px]').forEach((b) => b.addEventListener('click', async () => {
-      const out = await api('/admin/pexn', { payment_id: b.dataset.px });
+    $$('[data-ab]').forEach((b) => b.addEventListener('click', async () => {
+      const out = await api('/admin/aban', { payment_id: b.dataset.ab });
       toast(out.ok ? 'وضعیت: ' + (out.state || '—') : 'استعلام ناموفق');
       loadSummary();
     }));
+  }
+  const ft = data.features || {};
+  if ($('#ft-count')) {
+    $('#ft-count').textContent = `${fa(ft.enabled ?? 0)} از ${fa(ft.total ?? 30)} فعال`;
+    $('#ft-count').className = 'pill ' + ((ft.enabled || 0) >= 20 ? 'ok' : 'warn');
+    if (document.activeElement.tagName === 'BODY' || !document.querySelector('#ft-qty:focus')) {
+      $('#ft-qty').value = st.qty_tier_rules || '3:2,5:4,10:7';
+      $('#ft-hour').value = st.golden_hour || '22-23';
+      $('#ft-hourpct').value = st.golden_hour_pct || '5';
+      $('#ft-first').value = st.first_order_pct || '5';
+      $('#ft-cash').value = st.cashback_pct || '2';
+      $('#ft-wallet').value = st.wallet_bonus_rules || '500000:3,1000000:6';
+      $('#ft-fraud').value = st.fraud_daily_limit || '20';
+      $('#ft-rate').value = st.rate_limit_per_min || '25';
+      $('#ft-digest').value = st.digest_hour || '9';
+      $('#ft-remind').value = st.member_remind_days || '3';
+    }
+    const groups = {};
+    (ft.items || []).forEach((f) => { (groups[f.group] = groups[f.group] || []).push(f); });
+    $('#ft-list').innerHTML = Object.keys(groups).map((g) => `
+      <h3 style="margin:14px 0 6px">${g}</h3>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
+        ${groups[g].map((f) => `
+          <label class="row" style="gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px">
+            <input type="checkbox" data-feat="${f.key}" ${f.enabled ? 'checked' : ''}>
+            <span><b>${fa(f.n)}. ${f.title}</b><br><span class="sub">${f.desc}</span></span>
+          </label>`).join('')}
+      </div>`).join('');
+    $$('[data-feat]').forEach((c) => c.addEventListener('change', async () => {
+      await api('/admin/features', { key: c.dataset.feat, value: c.checked ? '1' : '0' });
+      loadSummary();
+    }));
+    const sv = ft.survey || {};
+    $('#ft-survey').textContent = sv.count ? `میانگین ${sv.avg} از ۵ · ${fa(sv.count)} نظر` : 'هنوز نظری ثبت نشده.';
+    $('#ft-tickets').textContent = `${fa(ft.open_tickets || 0)} تیکت باز`;
+    $('#ft-audit').innerHTML = (ft.audit || []).map((a) =>
+      `<div>${a.created_at.slice(0, 16)} · <b>${a.action}</b> ${a.detail || ''}</div>`).join('') || '—';
+    $('#ft-backups').innerHTML = (ft.backups || []).map((b) =>
+      `<div>${b.name} · ${Math.round(b.size / 1024)} KB</div>`).join('') || '—';
   }
   $('#conn').textContent = 'متصل ✅';
   $('#conn').className = 'pill ok';
@@ -419,29 +489,45 @@ $('#st-save').addEventListener('click', async () => {
   msg('#set-msg', ok ? '✅ تنظیمات ذخیره شد.' : 'برخی مقادیر ذخیره نشد.', ok ? 'ok' : 'err');
   toast(ok ? 'ذخیره شد ✅' : 'خطا در ذخیره');
 });
-$('#px-save').addEventListener('click', async () => {
+$('#ab-save').addEventListener('click', async () => {
   const pairs = [
-    ['pexn_enabled', $('#px-enabled').value],
-    ['pexn_sandbox', $('#px-sandbox').value],
-    ['pexn_callback_url', $('#px-callback').value.trim()],
-    ['pexn_return_to_bot', $('#px-return').value],
-    ['order_ttl_min', $('#px-ttl').value.trim() || '45']
+    ['aban_enabled', $('#ab-enabled').value],
+    ['aban_callback_url', $('#ab-callback').value.trim()],
+    ['aban_expiry_min', $('#ab-expiry').value.trim() || '30'],
+    ['aban_return_to_bot', $('#ab-return').value]
   ];
-  const key = $('#px-key').value.trim();
-  if (key) pairs.push(['pexn_api_key', key]);
+  if ($('#ab-key').value.trim()) pairs.push(['aban_api_key', $('#ab-key').value.trim()]);
+  if ($('#ab-secret').value.trim()) pairs.push(['aban_webhook_secret', $('#ab-secret').value.trim()]);
   let ok = true;
   for (const [k, v] of pairs) {
     const out = await api('/admin/setting', { key: k, value: v });
     if (!out.ok) ok = false;
   }
-  msg('#px-msg', ok ? '✅ تنظیمات درگاه ذخیره شد.' : 'برخی مقادیر ذخیره نشد.', ok ? 'ok' : 'err');
-  if (ok) { $('#px-key').value = ''; loadSummary(); }
+  msg('#ab-msg', ok ? '✅ تنظیمات درگاه آبان ذخیره شد.' : 'برخی مقادیر ذخیره نشد.', ok ? 'ok' : 'err');
+  if (ok) { $('#ab-key').value = ''; $('#ab-secret').value = ''; loadSummary(); }
 });
-$('#px-test').addEventListener('click', async () => {
-  msg('#px-msg', 'در حال تست اتصال…', 'ok');
-  const out = await api('/admin/pexn', { action: 'test' });
-  if (out.ok) msg('#px-msg', `✅ اتصال سالم است · کارمزد یک میلیون ریال: ${fa(out.fee || 0)} تومان · نوع: ${out.kind || '—'}`, 'ok');
-  else msg('#px-msg', '❌ ' + (out.hint || out.error || 'خطا در اتصال'), 'err');
+$('#ab-test').addEventListener('click', async () => {
+  msg('#ab-msg', 'در حال تست اتصال…', 'ok');
+  const out = await api('/admin/aban', { action: 'test' });
+  if (out.ok) msg('#ab-msg', `✅ اتصال سالم است · حالت: ${out.sandbox ? 'تستی (ag_test_)' : 'واقعی'} · کال‌بک: ${out.callback || '—'}`, 'ok');
+  else msg('#ab-msg', '❌ ' + (out.hint || out.error || 'خطا در اتصال'), 'err');
+});
+$('#ft-save').addEventListener('click', async () => {
+  const tune = {
+    qty_tier_rules: $('#ft-qty').value.trim(), golden_hour: $('#ft-hour').value.trim(),
+    golden_hour_pct: $('#ft-hourpct').value.trim(), first_order_pct: $('#ft-first').value.trim(),
+    cashback_pct: $('#ft-cash').value.trim(), wallet_bonus_rules: $('#ft-wallet').value.trim(),
+    fraud_daily_limit: $('#ft-fraud').value.trim(), rate_limit_per_min: $('#ft-rate').value.trim(),
+    digest_hour: $('#ft-digest').value.trim(), member_remind_days: $('#ft-remind').value.trim()
+  };
+  const out = await api('/admin/features', { tune });
+  msg('#ft-msg', out.ok ? '✅ تنظیمات امکانات ذخیره شد.' : 'ذخیره نشد.', out.ok ? 'ok' : 'err');
+  loadSummary();
+});
+$('#ft-backup').addEventListener('click', async () => {
+  const out = await api('/admin/backup', {});
+  msg('#ft-msg', out.ok ? '💾 پشتیبان ساخته شد.' : 'پشتیبان‌گیری خاموش است.', out.ok ? 'ok' : 'err');
+  loadSummary();
 });
 
 $('#bc-send').addEventListener('click', async () => {

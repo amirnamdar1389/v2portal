@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -504,9 +504,14 @@ const server = http.createServer(async (req, res) => {
   });
 
   try {
-    // ---- v1.6.0 PAYEXA: buyer return + server-to-server notification ----
-    if (pathname === '/api/pay/pexn') {
-      return await handlePexnReturn(req, res);
+    // ---- v1.7.0 AbanGateway: buyer return + server-to-server webhook ----
+    if (pathname === '/api/pay/aban') {
+      return await handleAbanHook(req, res);
+    }
+    if (pathname === '/track') {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      return await serveStatic(req, res, '/track.html');
     }
     if (pathname === '/pay/result') {
       res.setHeader('Cache-Control', 'no-store');
@@ -1167,12 +1172,12 @@ async function readLeads(limit) {
 }
 
 /* ==================================================================== */
-/*  v1.6.0 — PAYEXA auto-verify gateway (pexn.ir)                       */
-/*  The bot service verifies every payment with the API key; this route */
-/*  only relays the buyer's return and the server-to-server webhook.    */
+/*  AbanGateway (abangateway.ir) — auto-verified card-to-card payments.  */
+/*  The Python service verifies every invoice with the API key; this     */
+/*  route only relays the buyer's return and the signed webhook.        */
 /* ==================================================================== */
 
-async function handlePexnReturn(req, res) {
+async function handleAbanHook(req, res) {
   const url = new URL(req.url, 'http://localhost');
   let body = {};
   let raw = '';
@@ -1184,25 +1189,32 @@ async function handlePexnReturn(req, res) {
       body = {};
     }
   }
-  const paymentId = String(url.searchParams.get('payment_id') || body.payment_id || '').slice(0, 80);
-  const orderRef = String(url.searchParams.get('order_id') || body.order_id || '').slice(0, 100);
+  const paymentId = String(url.searchParams.get('invoice_id') || body.invoice_id ||
+    url.searchParams.get('payment_id') || body.payment_id || '').slice(0, 80);
+  const orderRef = String(url.searchParams.get('order_id') || body.order_id || '').slice(0, 128);
   const status = String(url.searchParams.get('status') || body.status || '').slice(0, 20);
+  const event = String(req.headers['x-event'] || body.event || '').slice(0, 40);
 
   if (!paymentId && !orderRef) {
-    if (req.method === 'POST') return sendText(res, 400, 'missing payment_id');
+    if (req.method === 'POST') return sendText(res, 400, 'missing invoice_id');
     return res.writeHead(303, { Location: '/pay/result?state=invalid' }).end();
   }
+  if (event && event.startsWith('invoice.') && !event.endsWith('paid')) {
+    // invoice.expired / invoice.cancelled — nothing to deliver, just acknowledge
+    return sendJson(res, 200, { ok: true, ignored: event }, req);
+  }
 
-  const out = await shopCall('/site/pexn/callback', {
+  const out = await shopCall('/site/aban/callback', {
     payment_id: paymentId,
     order_id: orderRef,
     status,
     raw,
-    signature: String(req.headers['x-payexa-signature'] || ''),
-    event: String(req.headers['x-payexa-event'] || '')
+    signature: String(req.headers['x-signature'] || ''),
+    event,
+    delivery: String(req.headers['x-delivery-id'] || ''),
   });
 
-  // server-to-server webhook: PAYEXA retries until it sees a 2xx
+  // server-to-server webhook: AbanGateway retries until it sees a 2xx
   if (req.method === 'POST') {
     return sendJson(res, out.status === 200 ? 200 : out.status, out.json, req);
   }
@@ -1301,6 +1313,14 @@ async function handleShop(req, res, pathname) {
     const out = await shopCall('/site/health');
     return sendJson(res, out.status, out.json, req);
   }
+  if (sub === '/track') {
+    const code = new URL(req.url, 'http://local').searchParams.get('code') || '';
+    if (!rateLimit(`shop-track:${ip}`, 40, 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+    }
+    const out = await shopCall(`/site/track?code=${encodeURIComponent(clean(code, 40))}`);
+    return sendJson(res, out.status, out.json, req);
+  }
 
   // ── auth ──────────────────────────────────────────────────────────
   if (sub === '/register' || sub === '/login') {
@@ -1337,6 +1357,24 @@ async function handleShop(req, res, pathname) {
     return sendJson(res, 200, { ok: true }, req);
   }
 
+  // ── v1.7.0 feature endpoints (wishlist / survey / gift card / ticket) ──
+  if (sub === '/survey') {
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    const out = await shopCall('/site/survey', {
+      order_id: Number(data.order_id) || 0,
+      score: Number(data.score) || 5,
+      comment: clean(data.comment, 400),
+    });
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/wishlist' || sub === '/gift/redeem' || sub === '/ticket') {
+    const token = jar[SHOP_COOKIE] || '';
+    if (!token) return sendJson(res, 401, { ok: false, error: 'login_required' }, req);
+    const payload = Object.assign({ token }, data);
+    const out = await shopCall(`/site${sub}`, isPost ? payload : Object.assign(payload, {}));
+    return sendJson(res, out.status, out.json, req);
+  }
+
   // ── session-aware user area ───────────────────────────────────────
   if (sub === '/me' || sub === '/orders' || sub === '/checkout') {
     const token = jar[SHOP_COOKIE] || '';
@@ -1349,9 +1387,11 @@ async function handleShop(req, res, pathname) {
         id: Number(i.id) || 0,
         qty: Math.max(1, Math.min(50, Number(i.qty) || 1)),
       }));
-      payload.method = ['card', 'wallet', 'crypto'].includes(data.method) ? data.method : 'card';
+      payload.method = ['card', 'wallet', 'crypto', 'aban'].includes(data.method) ? data.method : 'card';
       payload.note = clean(data.note, 200);
       payload.recipient = clean(data.recipient, 60);
+      payload.target = clean(data.target, 120);
+      if (payload.target) payload.items[0].target = payload.target;
       if (!rateLimit(`shop-checkout:${ip}`, 20, 60_000)) {
         return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
       }

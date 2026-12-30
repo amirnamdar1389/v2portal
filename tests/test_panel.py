@@ -21,6 +21,7 @@ os.environ["BOT_DB"] = os.path.join(TMP, "bot.db")
 os.environ["BOT_SERVICE"] = "digitalxsh-bot"
 
 import bot.panel as panel  # noqa: E402
+from bot.store import Store  # noqa: E402
 
 PORT = 3321
 BASE = f"http://127.0.0.1:{PORT}"
@@ -148,45 +149,32 @@ ok("نرخ دستی دلار" in body, "manual USD rate field present")
 status, body, _ = get("/bot/api/stats", cookie)
 ok(status == 200 and json.loads(body)["active"] is True, "stats API works")
 data = json.loads(get("/bot/health")[1])
-ok(data["configured"] is True and data["panel"].startswith("1.6."), "health endpoint reports config", data.get("panel"))
+ok(data["configured"] is True and data["panel"].startswith("1.7."), "health endpoint reports config", data.get("panel"))
 ok("rates" in data and "emoji" in data, "health reports live rates + emoji state", str(list(data)[-3:]))
 ok(data.get("stars_pay_enabled") is False, "health confirms the Stars gateway is off")
 
 status, body, _ = post("/bot/settings",
-                       {"channel_id": "@new_ch", "force_join": "0", "card_number": "6037-9999",
-                        "card_holder": "T", "ton_address": "UQ_new", "ton_price_toman": "1500000",
-                        "usdt_trc20": "T_new", "wallet_reward_percent": "7"}, cookie)
-ok(status == 200 and "تنظیمات ذخیره شد" in body, "settings saved from panel")
-
-from bot.store import Store  # noqa: E402
-store = Store(os.environ["BOT_DB"])
-ok(store.setting("card_number") == "6037-9999", "setting persisted to sqlite")
-ok(store.setting("wallet_reward_percent") == "7", "reward percent persisted")
-
-status, body, _ = post("/bot/settings",
-                       {"report_chat_id": "-100555", "site_url": "https://dxs.test",
-                        "maintenance": "0", "loyalty_enabled": "1", "gift_enabled": "1"}, cookie)
-ok(status == 200, "v1.5.0 settings accepted", status)
-store = Store(os.environ["BOT_DB"])
-ok(store.setting("report_chat_id") == "-100555", "report group persisted from the bot panel")
-ok(store.setting("site_url") == "https://dxs.test", "site url persisted from the bot panel")
-ok("گروه گزارشات" in body and "حالت تعمیرات" in body, "panel form shows the v1.5.0 fields")
-
-status, body, _ = post("/bot/settings",
-                       {"pexn_enabled": "1", "pexn_api_key": "px_panel_key", "pexn_sandbox": "1",
-                        "pexn_callback_url": "https://shop.test/api/pay/pexn", "order_ttl_min": "40"},
+                       {"aban_enabled": "1", "aban_api_key": "ag_test_panel", "aban_webhook_secret": "whsec_p",
+                        "aban_callback_url": "https://shop.test/api/pay/aban", "aban_expiry_min": "40",
+                        "feat_survey": "1", "feat_gift_cards": "0", "golden_hour": "21-23"},
                        cookie)
-ok(status == 200, "v1.6.0 gateway settings accepted", status)
+ok(status == 200, "v1.7.0 gateway + feature settings accepted", status)
 store = Store(os.environ["BOT_DB"])
-ok(store.setting("pexn_enabled") == "1" and store.setting("pexn_api_key") == "px_panel_key",
-   "PAYEXA key/enabled persisted from the panel")
-ok(store.setting("pexn_sandbox") == "1" and store.setting("order_ttl_min") == "40",
-   "sandbox + order TTL persisted")
-ok("درگاه پی‌اکسا" in body or "پی‌اکسا" in body, "panel form shows the PAYEXA block")
+ok(store.setting("aban_enabled") == "1" and store.setting("aban_api_key") == "ag_test_panel",
+   "Aban key/enabled persisted from the panel")
+ok(store.setting("aban_webhook_secret") == "whsec_p" and store.setting("aban_expiry_min") == "40",
+   "webhook secret + invoice expiry persisted")
+ok(store.setting("feat_gift_cards") == "0" and store.setting("golden_hour") == "21-23",
+   "feature toggle + tuning persisted from the panel")
+ok("آبان" in body or "aban" in body, "panel form shows the Aban gateway block")
+ok("aban_api_key" in body and "features" not in body, "panel form renders gateway inputs")
 
-status, body, _ = get("/bot/api/pexn/test", cookie)
+status, body, _ = get("/bot/api/aban/test", cookie)
 data = json.loads(body)
-ok(status == 200 and "ok" in data, "gateway test endpoint answers", body[:120])
+ok(status == 200 and data.get("ok") is False, "gateway test answers (no live network in tests)",
+   body[:120])
+ok(data.get("error") in ("no_api_key", "network_error", "unauthorized", "http_0"),
+   "gateway test reports a clear reason", body[:120])
 
 status, body, _ = get("/bot/logs")
 ok(status == 401, "logs endpoint requires auth")

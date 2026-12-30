@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060c">
+<meta name="robots" content="noindex">
+<title>پیگیری سفارش · دیجیتال ایکس‌ش</title>
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-800-normal.woff2') format('woff2');font-weight:800;font-display:swap}
+:root{--ink:#eaf1ff;--muted:#9fb0cc;--line:rgba(255,255,255,.1);--ok:#3ddc97;--warn:#ffc857}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:32px 18px;color:var(--ink);line-height:2;
+ font-family:Vazirmatn,system-ui,Tahoma,sans-serif;
+ background:radial-gradient(60% 45% at 85% -10%,rgba(91,139,255,.28),transparent 70%),
+ radial-gradient(45% 40% at 5% 20%,rgba(77,211,255,.14),transparent 70%),#05060c}
+.wrap{max-width:620px;margin:0 auto}
+.card{padding:26px;border-radius:24px;border:1px solid var(--line);
+ background:linear-gradient(165deg,rgba(255,255,255,.07),rgba(255,255,255,.02));backdrop-filter:blur(18px)}
+h1{font-size:1.2rem;margin:0 0 6px}
+p,li{color:var(--muted);font-size:.86rem}
+form{display:flex;gap:8px;margin:16px 0}
+input{flex:1;padding:12px 14px;border-radius:13px;border:1px solid var(--line);
+ background:rgba(255,255,255,.05);color:var(--ink);font-family:inherit;direction:ltr}
+button{padding:12px 18px;border:0;border-radius:13px;font-weight:800;cursor:pointer;font-family:inherit;
+ background:linear-gradient(120deg,#4dd3ff,#5b8bff);color:#04121f}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:800}
+.pill.ok{background:rgba(61,220,151,.18);color:var(--ok)}
+.pill.warn{background:rgba(255,200,87,.18);color:var(--warn)}
+.timeline{margin:14px 0 0;padding:0;list-style:none}
+.timeline li{padding:8px 12px;margin-bottom:6px;border-radius:12px;background:rgba(255,255,255,.04);
+ font-size:.8rem;color:var(--muted)}
+code{background:rgba(255,255,255,.08);padding:1px 7px;border-radius:6px;direction:ltr}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>پیگیری سفارش</h1>
+    <p>کد سفارش (مثل <code>DX-ABC123</code>) را وارد کنید تا وضعیت و مراحل تحویل را ببینید.</p>
+    <form id="f"><input id="code" placeholder="DX-…" autocomplete="off"><button>پیگیری</button></form>
+    <div id="out"></div>
+  </div>
+</div>
+<script>
+'use strict';
+const q = new URLSearchParams(location.search);
+if (q.get('code')) document.getElementById('code').value = q.get('code');
+const labels = {pending: 'در انتظار پرداخت', review: 'در حال بررسی', approved: 'تأیید و تحویل',
+  rejected: 'رد شده', refund: 'درخواست مرجوعی', canceled: 'لغو شده'};
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+async function go(code) {
+  const out = document.getElementById('out');
+  if (!code) return;
+  out.innerHTML = '<p>در حال دریافت…</p>';
+  try {
+    const r = await fetch('/api/shop/track?code=' + encodeURIComponent(code));
+    const data = await r.json();
+    if (!data.ok) { out.innerHTML = '<p>سفارشی با این کد پیدا نشد.</p>'; return; }
+    const o = data.order;
+    const cls = o.status === 'approved' ? 'ok' : 'warn';
+    out.innerHTML = `<p>وضعیت: <span class="pill ${cls}">${esc(labels[o.status] || o.status)}</span></p>
+      <p>محصول: ${esc(o.title)} × ${o.qty} · مبلغ: ${Number(o.total).toLocaleString('fa-IR')} تومان</p>
+      ${o.parts > 1 ? `<p>تحویل: ${o.parts_done} از ${o.parts} مرحله</p>` : ''}
+      <ul class="timeline">${(o.timeline || []).slice(-6).map((t) =>
+        `<li>${esc(labels[t.status] || t.status)} — ${esc(t.note || '')}</li>`).join('')}</ul>`;
+  } catch (e) { out.innerHTML = '<p>ارتباط برقرار نشد؛ دوباره تلاش کنید.</p>'; }
+}
+document.getElementById('f').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = document.getElementById('code').value.trim().toUpperCase();
+  history.replaceState(null, '', '/track?code=' + encodeURIComponent(code));
+  go(code);
+});
+if (q.get('code')) go(q.get('code').trim().toUpperCase());
+</script>
+</body>
+</html>

@@ -22,7 +22,8 @@ import time
 from typing import Any
 
 from . import emoji as emoji_lib
-from . import pexn as pexn_lib
+from . import aban as aban_lib
+from . import features as feat_lib
 from . import ui
 from .api import Api, TelegramError
 
@@ -163,6 +164,7 @@ def product_public(store: Any, product: sqlite3.Row) -> dict[str, Any]:
         "stock": int(product["stock"] or 0),
         "desc": product["desc_fa"] or "",
         "delivery": product["delivery_fa"] or "",
+        "requires_target": int(product["requires_target"] or 0),
     }
 
 
@@ -176,16 +178,28 @@ def orders_for(store: Any, account: sqlite3.Row, limit: int = 30) -> list[sqlite
 
 def gateways(store: Any) -> dict[str, bool]:
     """Which payment methods the storefront may offer right now."""
-    pexn_on = (store.setting("pexn_enabled", "0") == "1"
-               and bool((store.setting("pexn_api_key", "") or "").strip())
-               and bool(pexn_lib.callback_base(store)))
-    return {"card": True, "wallet": True, "crypto": True, "pexn": pexn_on}
+    ok, _why, _ = aban_lib.ready(store)
+    return {"card": True, "wallet": True, "crypto": True, "aban": ok}
 
 
 def delivery_text(store: Any, order: sqlite3.Row) -> str:
     product = store.product(order["product_id"]) if order["product_id"] else None
     text = (product["delivery_fa"] if product and product["delivery_fa"] else "") or order["title"]
     return text
+
+
+def after_delivery(store: Any, order: sqlite3.Row, api: Api | None = None) -> None:
+    """v1.7.0 hooks shared by bot + site: cashback, subscription, survey invite."""
+    try:
+        cash = feat_lib.cashback_amount(store, int(order["total"] or 0))
+        if cash and order["user_id"]:
+            store.add_wallet(int(order["user_id"]), cash)
+        feat_lib.register_sub(store, order)
+        if api and order["user_id"] and feat_lib.enabled(store, "survey"):
+            api.send_message(int(order["user_id"]),
+                             f"⭐️ از خریدتان راضی بودید؟ (سفارش {order['code']})")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("after_delivery hooks: %s", exc)
 
 
 def deliver_order(store: Any, cfg: dict[str, Any] | None, order: sqlite3.Row,
@@ -213,14 +227,16 @@ def deliver_order(store: Any, cfg: dict[str, Any] | None, order: sqlite3.Row,
                                  + "\n👤 خریدار: " + buyer_line(store, order))
             except TelegramError:
                 pass
-    store.add_event(order["id"], "approved", f"pexn {payment_id[:10]}")
+    store.add_event(order["id"], "approved", f"aban {payment_id[:12]}")
+    after_delivery(store, order, api)
     return True
 
 
-def deliver_pexn_payment(store: Any, cfg: dict[str, Any] | None, payment_id: str = "",
-                         order_ref: str = "", raw_status: str = "") -> dict[str, Any]:
-    """Verify a PAYEXA payment server-side and deliver the order exactly once."""
-    client = pexn_lib.client_from(store, cfg)
+def deliver_aban_payment(store: Any, cfg: dict[str, Any] | None, payment_id: str = "",
+                         order_ref: str = "", raw_status: str = "",
+                         signature: str = "", raw_body: bytes | str = "") -> dict[str, Any]:
+    """Verify an AbanGateway invoice server-side and deliver the order exactly once."""
+    client = aban_lib.client_from(store, cfg)
     if not client:
         return {"ok": False, "error": "gateway_off", "status": 503}
     payment = store.payment(payment_id) if payment_id else None
@@ -236,28 +252,39 @@ def deliver_pexn_payment(store: Any, cfg: dict[str, Any] | None, payment_id: str
         order = store.order(payment["order_id"])
         return {"ok": True, "state": "paid", "duplicate": True,
                 "code": order["code"] if order else ""}
+    # امضای وبهوک (اگر ارسال شده باشد) قبل از هر کاری بررسی می‌شود
+    if signature:
+        secret = (store.setting("aban_webhook_secret", "") or "").strip()
+        if secret and not aban_lib.verify_signature(raw_body, signature, secret):
+            return {"ok": False, "error": "bad_signature", "status": 401}
     try:
         data = client.verify(payment["payment_id"])
-    except pexn_lib.PexnError as exc:
-        if exc.code == "PAYMENT_NOT_PAID":
+    except aban_lib.AbanError as exc:
+        if exc.code == "not_yet_paid":
             store.set_payment_status(payment["payment_id"], "pending")
             return {"ok": True, "state": "pending", "hint": exc.hint}
-        if exc.code == "PAYMENT_EXPIRED":
+        if exc.code in ("invoice_expired", "invoice_not_payable"):
             store.set_payment_status(payment["payment_id"], "expired")
             return {"ok": True, "state": "expired", "hint": exc.hint}
-        log.warning("pexn verify (%s): %s", payment["payment_id"], exc)
+        if exc.code == "already_verified":
+            order = store.order(payment["order_id"])
+            if order and order["status"] != "approved":
+                deliver_order(store, cfg, order, payment["payment_id"])
+                return {"ok": True, "state": "paid", "code": order["code"], "delivered": True}
+            return {"ok": True, "state": "paid", "duplicate": True,
+                    "code": order["code"] if order else ""}
+        log.warning("aban verify (%s): %s", payment["payment_id"], exc)
         return {"ok": False, "error": exc.code, "hint": exc.hint, "status": 502}
-    if str(data.get("status")) != "paid":
+    except Exception as exc:  # noqa: BLE001
+        log.warning("aban verify crashed (%s): %s", payment_id, exc)
+        return {"ok": False, "error": "network_error", "status": 502}
+    if not data.get("verified"):
         return {"ok": True, "state": str(data.get("status") or "pending"), "hint": "هنوز پرداخت نشده"}
     order = store.order(payment["order_id"])
     if not order:
         return {"ok": False, "error": "order_missing", "status": 404}
-    if data.get("first_verification"):
-        deliver_order(store, cfg, order, payment["payment_id"])
-        return {"ok": True, "state": "paid", "code": order["code"], "delivered": True}
-    if order["status"] != "approved":
-        deliver_order(store, cfg, order, payment["payment_id"])
-    return {"ok": True, "state": "paid", "code": order["code"], "delivered": False}
+    delivered = deliver_order(store, cfg, order, payment["payment_id"])
+    return {"ok": True, "state": "paid", "code": order["code"], "delivered": bool(delivered)}
 
 
 def catalog(store: Any) -> dict[str, Any]:
@@ -275,9 +302,9 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
     """Create one order per cart line — same rows the bot uses."""
     if not items:
         return {"ok": False, "error": "empty"}
-    if method not in ("card", "wallet", "crypto", "pexn"):
+    if method not in ("card", "wallet", "crypto", "aban"):
         method = "card"
-    if method == "pexn" and not gateways(store)["pexn"]:
+    if method == "aban" and not gateways(store)["aban"]:
         return {"ok": False, "error": "gateway_off"}
     astro = (cfg or {}).get("bot_username") or ""
     created: list[dict[str, Any]] = []
@@ -292,6 +319,9 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
         buyer_username = buyer["username"] or ""
         buyer_name = buyer["first_name"] or ""
 
+    target = str((items[0] or {}).get("target") or "") if items else ""
+    if target and len(target) > 120:
+        target = target[:120]
     for item in items[:20]:
         try:
             pid = int(item.get("id"))
@@ -301,40 +331,56 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
         product = store.product(pid)
         if not product or int(product["stock"] or 0) < qty:
             continue
+        if int(product["requires_target"] or 0) and not target:
+            return {"ok": False, "error": "target_required", "hint": "آیدی یا لینک کانال/گروه را وارد کنید."}
+        if feat_lib.enabled(store, "blacklist") and tg_id and feat_lib.blacklisted(store, tg_id):
+            return {"ok": False, "error": "blocked"}
+        if feat_lib.enabled(store, "fraud_guard") and tg_id:
+            allowed, count, cap = feat_lib.fraud_ok(store, tg_id)
+            if not allowed:
+                return {"ok": False, "error": "daily_limit", "hint": f"سقف خرید روزانه ({cap}) پر شده است."}
         unit = price_of(store, product)
         amount = unit * qty
         title = product["title_fa"]
+        promo = feat_lib.price_breakdown(store, tg_id, amount, qty)
+        discount = promo["discount"]
         oid = store.create_order(
             code=store.new_code(), user_id=tg_id or 0, product_id=pid, title=title, qty=qty,
-            amount=amount, stars=0, total=amount, method=method, status="pending",
-            note=(note or "")[:200], coupon=None, discount=0,
+            amount=amount, stars=0, total=max(0, amount - discount), method=method, status="pending",
+            note=(note or "")[:160], coupon=None, discount=discount,
             gift=1 if recipient else 0, recipient=recipient, buyer_username=buyer_username,
             source="site", account_id=int(account["id"] or 0),
+            target=target, priority=feat_lib.priority_of(store, tg_id, amount),
         )
         order = store.order(oid)
-        created.append({"id": oid, "code": order["code"], "title": title, "qty": qty, "total": amount})
+        created.append({"id": oid, "code": order["code"], "title": title, "qty": qty,
+                        "total": int(order["total"]), "discount": discount})
         notify_new_order(store, cfg, api, order, "site")
 
     if not created:
         return {"ok": False, "error": "no_stock"}
-    if method == "pexn":
-        client = pexn_lib.client_from(store, cfg)
-        callback = pexn_lib.callback_base(store, cfg)
+    if method == "aban":
+        client = aban_lib.client_from(store, cfg)
+        callback = aban_lib.callback_base(store, cfg)
         first = store.order(created[0]["id"])
         try:
             data = client.create_toman(first["total"], first["code"], callback,
+                                       return_url=aban_lib.return_url(store, cfg),
                                        description=f"سفارش {first['code']} · {first['title']}",
-                                       metadata={"order_id": first["id"], "account": account["id"]})
-        except pexn_lib.PexnError as exc:
-            log.warning("site pexn create failed: %s", exc)
+                                       metadata={"order_id": first["id"], "code": first["code"]},
+                                       expiry_minutes=int(store.setting("aban_expiry_min", "30") or 30))
+        except aban_lib.AbanError as exc:
+            log.warning("site aban create failed: %s", exc)
             return {"ok": False, "error": exc.code, "hint": exc.hint}
-        store.add_payment(first["id"], str(data.get("payment_id") or ""), first["total"],
-                          int(data.get("payable_amount_toman") or 0), data)
-        store.x("UPDATE orders SET method='pexn' WHERE id=?", (first["id"],))
-        return {"ok": True, "paid": False, "pexn": True, "orders": created,
+        payable = aban_lib.Aban.payable_toman(data)
+        store.add_payment(first["id"], str(data.get("invoice_id") or ""), first["total"],
+                          payable, data, provider="aban")
+        store.x("UPDATE orders SET method='aban' WHERE id=?", (first["id"],))
+        card, holder, bank = aban_lib.Aban.card_of(data)
+        return {"ok": True, "paid": False, "aban": True, "orders": created,
                 "total": sum(c["total"] for c in created),
-                "pay_url": data.get("payment_url"), "payment_id": data.get("payment_id"),
-                "payable_toman": data.get("payable_amount_toman")}
+                "pay_url": data.get("payment_url"), "payment_id": data.get("invoice_id"),
+                "payable_toman": payable, "card": card, "holder": holder, "bank": bank}
     if method == "wallet" and tg_id:
         total = sum(c["total"] for c in created)
         wallet = int((buyer["wallet"] if buyer else 0) or 0)
@@ -344,6 +390,7 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
                 store.set_order_status(c["id"], "approved")
                 order = store.order(c["id"])
                 report_order(store, cfg, api, order, "paid")
+                after_delivery(store, order, api)
             return {"ok": True, "paid": True, "orders": created, "total": total}
         return {"ok": True, "paid": False, "wallet_short": True, "orders": created,
                 "total": total, "wallet": wallet}

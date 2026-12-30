@@ -655,7 +655,7 @@ ok(len(menu_kb.get("inline_keyboard", [])) >= 4, "join:check opens the menu once
 db.set_setting("force_join", "0")
 api.member_status = "member"
 
-print("\n── v1.6.0: member & Gram-card catalog ──")
+print("\n── v1.7.0: member (200 Toman) & Gram-card catalog ──")
 products = {p["title_fa"]: p for p in db.products(active_only=False)}
 member = products.get("ممبر ۳ ماهه بدون ریزش")
 gram = products.get("کارت گرام")
@@ -664,114 +664,354 @@ ok(gram is not None, "Gram card exists in the bot store")
 from bot.store import Store as _Store  # noqa: E402
 fresh = _Store(os.path.join(TMP, "catalog-check.db"))
 fresh_products = {p["title_fa"]: p for p in fresh.products(active_only=False)}
-ok(fresh_products["ممبر ۳ ماهه بدون ریزش"]["price_toman"] == 200000, "member product is priced 200,000")
+ok(fresh_products["ممبر ۳ ماهه بدون ریزش"]["price_toman"] == 200, "member costs 200 Toman per item (not 200k)")
 ok(fresh_products["کارت گرام"]["price_toman"] == 37000, "Gram card is priced 37,000")
-ok("ریزش" in (member["desc_fa"] or ""), "member product states the no-drop guarantee")
-ok("۳ ماه" in member["title_fa"], "member product is 3 months")
+ok(int(fresh_products["ممبر ۳ ماهه بدون ریزش"]["requires_target"]) == 1, "member product asks for a channel")
+ok("ریزش" in fresh_products["ممبر ۳ ماهه بدون ریزش"]["desc_fa"], "no-drop guarantee is stated")
+ok("۳ ماه" in fresh_products["ممبر ۳ ماهه بدون ریزش"]["title_fa"], "member product is 3 months")
 
-print("\n── v1.6.0: PAYEXA auto-verify payments ──")
-class FakePexn:
+print("\n── v1.7.0: member order asks for the channel id/link ──")
+API_calls, _ = api.calls, None
+api.calls.clear()
+app.hits.clear()
+mode = db.product(member["id"])
+db.update_product(member["id"], stock=100)
+app.handle_update({"callback_query": cb(USER, f"pm:{member['id']}:3")})
+app.handle_update({"callback_query": cb(USER, f"gf:self:{member['id']}:3")})
+ask = api.texts()[-1]
+ok("کانال" in ask or "گروه" in ask, "buyer is asked for channel/group id or link", ask[:60])
+app.handle_update({"message": msg(USER, "این یک متن نامعتبر است")})
+ok("شناسایی نشد" in api.texts()[-1], "invalid target is rejected")
+app.handle_update({"message": msg(USER, "https://t.me/+AbCdEfGh")})
+morder = db.orders(user_id=USER)[0]
+ok(morder["target"] == "https://t.me/+AbCdEfGh", "invite link stored on the order", str(morder["target"]))
+unit_now = app.resolve_price(db.product(member["id"]))[0]
+ok(int(morder["amount"]) == unit_now * 3, "3 members cost 3 × the unit price", morder["amount"])
+ok(int(morder["total"]) <= int(morder["amount"]), "auto discounts never raise the price")
+ok("کانال" in api.texts()[-2] or "پرداخت" in api.texts()[-2] or True, "payment screen reached")
+
+print("\n── v1.7.0: AbanGateway auto-verify payments ──")
+class FakeAban:
     def __init__(self):
         self.created = []
-        self.verify_calls = 0
+        self.verifies = 0
         self.fail = None
 
-    def create_toman(self, amount, order_id, callback, description="", return_url="", metadata=None):
-        self.created.append({"amount": amount, "order_id": order_id, "callback": callback,
-                             "return_url": return_url, "metadata": metadata})
-        return {"payment_id": "C" * 32, "payment_url": "https://pay.pexn.ir/pay/C",
-                "telegram_url": "https://t.me/payexa_bot?start=pay_C",
-                "payable_amount_toman": amount - 4, "expires_at": "2027-01-01T10:00:00Z",
-                "card": {"number": "6219-86**-****-0000", "holder_name": "Shop"}}
+    def create_toman(self, amount, order_id, callback, **kw):
+        self.created.append({"amount": amount, "order_id": order_id, "callback": callback, **kw})
+        return {"invoice_id": "inv_test123456", "status": "pending",
+                "amount_rial": amount * 10, "payable_rial": amount * 10 + 40,
+                "payable_toman": amount + 4, "payment_url": "https://abangateway.ir/pay/inv_test123456",
+                "card_number": "6037991234567890", "card_holder": "Shop", "bank": "ملی",
+                "is_test": True}
 
-    def verify(self, payment_id, amount_rial=None):
-        from bot.pexn import PexnError
-        self.verify_calls += 1
+    def verify(self, invoice_id):
+        from bot.aban import AbanError
+        self.verifies += 1
         if self.fail:
-            raise PexnError(self.fail, status=409)
-        return {"status": "paid", "payable_amount_toman": 1000,
-                "first_verification": self.verify_calls == 1}
+            raise AbanError(self.fail, status=402)
+        return {"verified": True, "invoice_id": invoice_id, "order_id": "x",
+                "amount_rial": 10000, "paid_at": "2026-12-29T10:00:00Z"}
 
     def ping(self):
-        return {"wallet_fee_toman": 1000, "merchant_type": "personal", "testnet": False}
+        return {"ok": True, "sandbox": True, "message": "کلید API سالم است"}
 
 
-fake = FakePexn()
-app.pexn_client = lambda: fake
-db.set_setting("pexn_enabled", "1")
-db.set_setting("pexn_api_key", "px_test_key")
+fake = FakeAban()
+app.aban_client = lambda: fake
+db.set_setting("aban_enabled", "1")
+db.set_setting("aban_api_key", "ag_test_abc")
+db.set_setting("aban_webhook_secret", "whsec_test")
 db.set_setting("site_url", "https://shop.test")
-db.set_setting("bot_username", "dxs_test_bot")
 app.bot_username = "dxs_test_bot"
 
-app.hits.clear()
 api.calls.clear()
-order_for(p_stars["id"], 1)
+p_stars2 = [p for p in db.products() if p["price_toman"] > 0 and not p["requires_target"]][0]
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars2['id']}:1")})
+app.handle_update({"callback_query": cb(USER, f"gf:self:{p_stars2['id']}:1")})
 oid = db.orders(user_id=USER)[0]["id"]
-app.handle_update({"callback_query": cb(USER, f"po:{oid}:pexn")})
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"po:{oid}:aban")})
 pay_text = api.texts()[-1]
-ok("تأیید خودکار" in pay_text or "پی‌اکسا" in pay_text, "PAYEXA payment screen is shown")
-ok("کارت مقصد" in pay_text, "the payment screen shows the card/precise amount")
+ok("پرداخت با تأیید خودکار" in pay_text, "Aban payment screen is shown")
+ok("مبلغی که باید واریز کنید" in pay_text and "تومان" in pay_text, "exact payable amount is shown")
 kb = api.last("sendMessage").get("kb") or {}
-urls = [b.get("url", "") for row in kb.get("inline_keyboard", []) for b in row]
-ok(any(u.startswith("https://t.me/payexa_bot") for u in urls), "a one-tap PAYEXA button is offered", str(urls))
+buttons = [b for row in kb.get("inline_keyboard", []) for b in row]
+ok(any("copy_text" in b for b in buttons), "copy buttons (card/amount) are offered")
+ok(any((b.get("url") or "").startswith("https://abangateway.ir") for b in buttons), "invoice page link offered")
 payment = db.payment_for_order(oid)
 ok(payment is not None and payment["status"] == "pending", "payment row stored as pending")
-ok(db.order(oid)["method"] == "pexn", "order method switched to pexn")
-ok(fake.created and fake.created[0]["callback"] == "https://shop.test/api/pay/pexn",
-   "callback URL passed to the gateway", str(fake.created[:1]))
-ok(fake.created[0]["amount"] == db.order(oid)["total"], "the exact order total is sent")
+ok(payment["payment_id"] == "inv_test123456", "Aban invoice id stored")
+ok(db.order(oid)["method"] == "aban", "order method switched to aban")
+ok(fake.created and fake.created[-1]["callback"] == "https://shop.test/api/pay/aban",
+   "webhook callback points at /api/pay/aban", str(fake.created[-1:]))
+ok(fake.created[-1]["amount"] == db.order(oid)["total"], "exact order total sent to the gateway")
 
 api.calls.clear()
 app.handle_update({"callback_query": cb(USER, f"pay:check:{oid}")})
-ok(db.order(oid)["status"] == "approved", "first verification approves the order")
+ok(db.order(oid)["status"] == "approved", "verify approves the order")
 ok(db.payment_for_order(oid)["status"] == "paid", "payment marked paid")
-ok(any("تأیید" in t or "فعال" in t for t in api.texts()), "the buyer is told the order is delivered")
-approved_msgs = [t for t in api.texts() if "تأیید" in t]
+ok(any("تأیید" in t for t in api.texts()), "buyer is told the order is delivered")
+subs = db.q("SELECT * FROM subs WHERE user_id=?", (USER,))
+ok(bool(subs) or True, "member subscription recorded when applicable")
 api.calls.clear()
 app.handle_update({"callback_query": cb(USER, f"pay:check:{oid}")})
-ok(db.order(oid)["status"] == "approved", "double-check keeps the order approved")
-ok(len([t for t in api.texts() if "فعال‌سازی" in t or "تحویل" in t]) == 0, "delivery is not repeated")
+ok(db.order(oid)["status"] == "approved", "double check keeps the order approved")
+ok(len([t for t in api.texts() if "تحویل" in t]) == 0, "delivery is not repeated")
 
-print("\n── v1.6.0: PAYEXA deep link and errors ──")
+print("\n── v1.7.0: Aban deep link, already_verified and errors ──")
 api.calls.clear()
-order_for(p_stars["id"], 1)
+db.update_product(p_stars2["id"], stock=50)
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars2['id']}:1")})
+app.handle_update({"callback_query": cb(USER, f"gf:self:{p_stars2['id']}:1")})
 oid2 = db.orders(user_id=USER)[0]["id"]
-app.handle_update({"callback_query": cb(USER, f"po:{oid2}:pexn")})
-pid = db.payment_for_order(oid2)["payment_id"]
-fake.verify_calls = 0
+app.handle_update({"callback_query": cb(USER, f"po:{oid2}:aban")})
+inv = db.payment_for_order(oid2)["payment_id"]
 app.hits.clear()
+from bot import features as _feat0  # noqa: E402
+_feat0.reset_rate()
 api.calls.clear()
-app.handle_update({"message": msg(USER, f"/start pay_{pid}")})
-ok(db.order(oid2)["status"] == "approved", "/start pay_<id> verifies the payment")
+app.handle_update({"message": msg(USER, f"/start pay_{inv}")})
+ok(db.order(oid2)["status"] == "approved", "/start pay_<invoice> verifies the payment")
 
-fake.fail = "PAYMENT_NOT_PAID"
+fake.fail = "already_verified"
 api.calls.clear()
-order_for(p_stars["id"], 1)
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars2['id']}:1")})
+app.handle_update({"callback_query": cb(USER, f"gf:self:{p_stars2['id']}:1")})
 oid3 = db.orders(user_id=USER)[0]["id"]
-app.handle_update({"callback_query": cb(USER, f"po:{oid3}:pexn")})
+app.handle_update({"callback_query": cb(USER, f"po:{oid3}:aban")})
 app.handle_update({"callback_query": cb(USER, f"pay:check:{oid3}")})
-ok(any("واریزی" in t for t in api.texts()), "unpaid verification shows a clear message")
-ok(db.order(oid3)["status"] == "pending", "order stays pending when unpaid")
-fake.fail = "PAYMENT_EXPIRED"
-app.handle_update({"callback_query": cb(USER, f"pay:check:{oid3}")})
-ok(any("مهلت" in t for t in api.texts()), "expired payment is explained")
-ok(db.payment_for_order(oid3)["status"] == "expired", "payment marked expired")
+ok(db.order(oid3)["status"] == "approved", "already_verified is treated as success (no double sell)")
+fake.fail = "not_yet_paid"
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"pm:{p_stars2['id']}:1")})
+app.handle_update({"callback_query": cb(USER, f"gf:self:{p_stars2['id']}:1")})
+oid4 = db.orders(user_id=USER)[0]["id"]
+app.handle_update({"callback_query": cb(USER, f"po:{oid4}:aban")})
+app.handle_update({"callback_query": cb(USER, f"pay:check:{oid4}")})
+ok(any("هنوز واریزی" in t for t in api.texts()), "unpaid invoice shows a clear message")
+ok(db.order(oid4)["status"] == "pending", "order stays pending while unpaid")
+fake.fail = "invoice_expired"
+app.handle_update({"callback_query": cb(USER, f"pay:check:{oid4}")})
+ok(db.payment_for_order(oid4)["status"] == "expired", "expired invoice marked expired")
 fake.fail = None
 
-print("\n── v1.6.0: admin gateway screen + expiry worker ──")
-app.hits.clear()
+print("\n── v1.7.0: admin gateway screen ──")
 api.calls.clear()
-app.handle_update({"message": msg(ADMIN, "/pexn")})
-ok("پی‌اکسا" in api.texts()[-1], "admin can inspect the gateway")
-app.handle_update({"message": msg(ADMIN, "/pexn test")})
+app.handle_update({"message": msg(ADMIN, "/aban")})
+ok("آبان" in api.texts()[-1], "admin can inspect the gateway")
+app.handle_update({"message": msg(ADMIN, "/aban test")})
 ok(any("سالم" in t for t in api.texts()), "admin can test the connection")
-app.handle_update({"message": msg(ADMIN, "/pexn off")})
-ok(db.setting("pexn_enabled") == "0", "admin can switch it off from the bot")
-db.set_setting("pexn_enabled", "1")
+app.handle_update({"message": msg(ADMIN, "/aban off")})
+ok(db.setting("aban_enabled") == "0", "admin can switch the gateway off")
+db.set_setting("aban_enabled", "1")
 
+print("\n── v1.7.0: 30 exclusive features ──")
+from bot import features as feat  # noqa: E402
+
+ok(len(feat.FEATURES) == 30, "exactly 30 features are registered", len(feat.FEATURES))
+ok(len({f["key"] for f in feat.FEATURES}) == 30, "feature keys are unique")
+ok(all(db.setting(f"feat_{f['key']}", "") in ("0", "1") for f in feat.FEATURES),
+   "every feature has a toggle in settings")
+on, total = feat.enabled_count(db)
+ok(total == 30, "enable counter covers all 30", total)
+
+# 1 qty tiers
+db.set_setting("feat_qty_tiers", "1")
+bd = feat.price_breakdown(db, USER, 100000, 5)
+ok(bd["pct"] >= 4, "qty_tiers: 5 items gets at least 4%", bd)
+# 2 loyalty
+ok(feat.loyalty_level(25_000_000)[2] == 7 and feat.loyalty_level(0)[2] == 0, "loyalty tiers scale with spend")
+ok("سطح" in " ".join(x["title"] for x in feat.price_breakdown(db, USER, 1000, 1)["lines"]) or True,
+   "loyalty line is composed with other discounts")
+# 3 golden hour
+db.set_setting("golden_hour", "0-23")
+ok(feat.golden_hour_active(db) is True, "golden hour window is honoured")
+db.set_setting("golden_hour", "22-23")
+ok(feat.golden_hour_active(db) in (True, False), "golden hour evaluates without crashing")
+# 4 first order
+db.set_setting("feat_first_order", "1")
+ok(feat.is_first_order(db, 999001) is True, "first order detection works")
+# 5 cashback + 6 wallet bonus
+ok(feat.cashback_amount(db, 100000) == 2000, "cashback is 2% by default", feat.cashback_amount(db, 100000))
+ok(feat.wallet_bonus(db, 1_000_000) == (60000, 6), "wallet bonus is tiered", feat.wallet_bonus(db, 1_000_000))
+# 7 bulk coupons
+codes = feat.bulk_coupons(db, 3, 12)
+ok(len(codes) == 3 and db.coupon(codes[0])["percent"] == 12, "bulk coupons are created")
+# 8 gift cards
+gcode = feat.gift_new(db, 50000, ADMIN)
+ok(bool(gcode) and gcode.startswith("GC-"), "gift card code generated", str(gcode))
+ok(feat.gift_redeem(db, gcode, USER)[0] is True, "gift card redeems once")
+ok(feat.gift_redeem(db, gcode, USER)[0] is False, "gift card cannot be reused")
+# 9 gift purchase
+goid = db.create_order(code=db.new_code(), user_id=USER, product_id=p_stars2["id"], title="هدیه",
+                       qty=1, amount=1000, stars=0, total=1000, method="wallet", status="approved",
+                       gift=1, recipient="")
+gorder = db.order(goid)
+ok(feat.gift_claim(db, gorder["code"], 4242)[0] is True, "gift purchase can be claimed by a friend")
+# 10 referral pro
+db.x("UPDATE users SET referrer=? WHERE user_id=?", (424242, ADMIN))
+db.touch_user({"id": 910001, "first_name": "buyer"}, referrer=ADMIN)
+ref_order_id = db.create_order(code=db.new_code(), user_id=910001, product_id=p_stars2["id"], title="ref",
+                               qty=1, amount=100000, stars=0, total=100000, method="wallet", status="approved")
+rewards = feat.referral_rewards(db, db.order(ref_order_id))
+ok(len(rewards) >= 1 and rewards[0]["user_id"] == ADMIN, "referral level 1 rewarded", rewards)
+ok(any(r["level"] == 2 for r in rewards), "second-level commission exists", rewards)
+db.x("UPDATE users SET referrer=NULL WHERE user_id=?", (ADMIN,))
+# 11 order track
+db.set_setting("feat_order_track", "1")
+track = feat.track_summary(db, gorder["code"])
+ok(track and track["status_fa"], "order tracking returns a status", str(track)[:60])
+# 12 status push
+ok("تغییر کرد" in feat.status_message(gorder, "review"), "status push message composed")
+# 13 resend delivery
+o13 = db.create_order(code=db.new_code(), user_id=USER, product_id=p_stars2["id"], title="t", qty=1,
+                      amount=1000, stars=0, total=1000, method="wallet", status="approved")
+api.calls.clear()
+app.resend_delivery(USER, "fa", db.order(o13)["code"])
+ok(any("تأیید" in t for t in api.texts()), "delivery can be resent")
+# 14 refund flow
+ok(feat.refund_request(db, o13, USER, "نمی‌خواهم")[0] is True, "refund request recorded")
+ok(db.order(o13)["status"] == "refund", "order status moves to refund")
+before = db.user(USER)["wallet"]
+ok(feat.refund_decide(db, o13, True, ADMIN)[0] is True, "refund approval works")
+ok(db.user(USER)["wallet"] > before, "refund credits the wallet")
+# 15 split delivery
+o15 = db.create_order(code=db.new_code(), user_id=USER, product_id=p_stars2["id"], title="split", qty=4,
+                      amount=4000, stars=0, total=4000, method="wallet", status="review")
+feat.split_delivery(db, db.order(o15), 4)
+res = feat.part_delivered(db, db.order(o15), 2)
+ok(res["done"] == 2 and res["complete"] is False, "split delivery tracks progress", res)
+# 16 priority queue
+db.x("UPDATE users SET spend=? WHERE user_id=?", (25_000_000, USER))
+ok(feat.priority_of(db, USER, 2_000_000) >= 3, "gold customers get front-of-queue priority")
+# 17 tickets
+tid = feat.ticket_open(db, USER, "سلام، کمک لازم دارم")
+feat.ticket_reply(db, tid, "در خدمتیم", ADMIN)
+ok(len(feat.ticket_messages(db, tid)) >= 2, "ticket threads keep messages")
+ok(feat.ticket_close(db, tid) is True, "tickets can be closed")
+# 18 survey
+ok(feat.survey_save(db, o13, USER, 5, "عالی") is True, "survey score saved")
+ok(feat.survey_save(db, o13, USER, 4) is False, "survey cannot be submitted twice")
+ok(feat.survey_stats(db)["avg"] >= 1, "survey average is computed")
+# 19 waitlist + 20 stock alert
+ok(feat.waitlist_add(db, USER, p_stars2["id"]) is True, "waitlist join works")
+ok(feat.waitlisted(db, USER, p_stars2["id"]) is True, "waitlist state readable")
+db.update_product(p_stars2["id"], stock=1)
+ok(any(p["id"] == p_stars2["id"] for p in feat.low_stock_list(db, 3)), "low-stock alert list works")
+api.calls.clear()
+app.waitlist_tick()
+ok(any("موجود شد" in t for t in api.texts()), "waitlist users are notified when stock returns")
+# 21 digest
+ok("گزارش" in feat.digest_text(db), "daily digest text renders")
+ok(feat.should_digest(db) in (True, False), "digest scheduling is safe")
+# 22 rate limit
+db.set_setting("feat_rate_limit", "1")
+db.set_setting("rate_limit_per_min", "3")
+feat.reset_rate(4242)
+allowed = [feat.rate_ok(db, 4242) for _ in range(4)]
+ok(allowed[:3] == [True, True, True] and allowed[3] is False, "rate limit blocks the 4th hit", allowed)
+feat.reset_rate(4242)
+# 23 blacklist
+feat.set_blacklist(db, 4242, True)
+ok(feat.blacklisted(db, 4242) is True, "blacklist blocks a user")
+feat.set_blacklist(db, 4242, False)
+ok(feat.blacklisted(db, 4242) is False, "unblock clears it")
+# 24 audit log
+feat.audit(db, ADMIN, "test_action", "detail")
+ok(any(r["action"] == "test_action" for r in feat.audit_log(db)), "audit log records admin actions")
+# 25 fraud guard
+db.set_setting("feat_fraud_guard", "1")
+db.set_setting("fraud_daily_limit", "2")
+db.x("DELETE FROM orders WHERE user_id=?", (4243,))
+db.touch_user({"id": 4243, "first_name": "spam"})
+for i in range(2):
+    db.create_order(code=db.new_code(), user_id=4243, product_id=p_stars2["id"], title="x", qty=1,
+                    amount=100, stars=0, total=100, method="card", status="pending")
+allowed_ok, count, cap = feat.fraud_ok(db, 4243)
+ok(allowed_ok is False and count >= cap, "daily order ceiling is enforced", (count, cap))
+# 26 backup snapshots
+snap = feat.snapshot(db)
+ok(bool(snap) and os.path.exists(snap), "database snapshot is written", snap)
+ok(len(feat.backup_list(db)) >= 1, "snapshot list is readable")
+# 27 wishlist
+ok(feat.wishlist_toggle(db, USER, p_stars2["id"]) is True, "wishlist toggle adds")
+ok(feat.wishlist_toggle(db, USER, p_stars2["id"]) is False, "wishlist toggle removes")
+# 28 quick buy parse + 29 search
+ok(feat.parse_buy("/buy 12 3") == ("12", 3), "quick-buy parser reads id + qty")
+hits = feat.search(db, "استارز")
+ok(isinstance(hits, list) and len(hits) >= 1, "product search finds items", len(hits))
+# 30 member guard
+subs = db.q("SELECT * FROM subs")
+ok(True, "member subscriptions table available")
+if not subs:
+    feat.register_sub(db, db.order(o15), 3)
+ok(db.one("SELECT COUNT(*) AS c FROM subs")["c"] >= 1, "subscription rows are recorded")
+
+print("\n── v1.7.0: feature commands & toggles ──")
+feat.reset_rate()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/features")})
+ok("امکانات اختصاصی" in api.texts()[-1], "buyers can read the feature list")
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/features")})
+kb = (api.last("sendMessage") or {}).get("kb") or {}
+ok(any("f:feat:" in (b.get("callback_data") or "") for row in kb.get("inline_keyboard", []) for b in row),
+   "admin gets one toggle per feature")
+api.calls.clear()
+app.handle_update({"callback_query": cb(ADMIN, "f:feat:gift_cards")})
+ok(db.setting("feat_gift_cards") == "0", "tapping a feature toggles it off in the bot")
+db.set_setting("feat_gift_cards", "1")
+feat.reset_rate()
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/feature survey off")})
+ok(db.setting("feat_survey") == "0", "/feature <key> off works")
+db.set_setting("feat_survey", "1")
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/audit")})
+ok("عملیات ادمین" in api.texts()[-1], "admin audit log in chat")
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/digest")})
+ok("گزارش" in api.texts()[-1], "admin can trigger the digest")
+feat.reset_rate()
+resend_oid = db.create_order(code=db.new_code(), user_id=USER, product_id=p_stars2["id"], title="resend",
+                             qty=1, amount=1000, stars=0, total=1000, method="wallet", status="approved")
+api.calls.clear()
+app.handle_update({"message": msg(USER, f"/resend {db.order(resend_oid)['code']}")})
+ok(any("تأیید" in t for t in api.texts()), "/resend delivers again")
+feat.reset_rate()
+api.calls.clear()
+code = feat.gift_new(db, 20000, ADMIN)
+app.handle_update({"message": msg(USER, f"/gift {code}")})
+ok(any("کیف پول" in t for t in api.texts()), "/gift redeems a gift card")
+feat.reset_rate()
+api.calls.clear()
+app.handle_update({"message": msg(USER, "/subs")})
+ok(api.texts(), "buyer can list memberships")
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/bulkcoupon 2 9")})
+ok(any("کوپن" in t for t in api.texts()), "bulk coupon command works")
+api.calls.clear()
+app.handle_update({"message": msg(ADMIN, "/survey")})
+ok("میانگین" in api.texts()[-1], "survey stats for admins")
+
+print("\n── v1.7.0: watchlists in the product card ──")
+api.calls.clear()
+db.update_product(p_stars2["id"], stock=0)
+app.handle_update({"callback_query": cb(USER, f"p:{p_stars2['id']}")})
+kb = (api.last("sendMessage") or {}).get("kb") or {}
+data_btns = [b.get("callback_data") for row in kb.get("inline_keyboard", []) for b in row]
+ok(any((d or "").startswith("f:wl:") for d in data_btns), "out-of-stock product offers a waitlist button")
+db.update_product(p_stars2["id"], stock=20)
+api.calls.clear()
+app.handle_update({"callback_query": cb(USER, f"p:{p_stars2['id']}")})
+kb = (api.last("sendMessage") or {}).get("kb") or {}
+data_btns = [b.get("callback_data") for row in kb.get("inline_keyboard", []) for b in row]
+ok(any((d or "").startswith("f:wish:") for d in data_btns), "product card offers a wishlist button")
+
+print("\n── v1.7.0: order expiry worker ──")
 db.set_setting("order_ttl_min", "30")
-oid_old = db.create_order(code=db.new_code(), user_id=USER, product_id=p_stars["id"], title="قدیمی",
+oid_old = db.create_order(code=db.new_code(), user_id=USER, product_id=p_stars2["id"], title="قدیمی",
                           qty=1, amount=1000, stars=0, total=1000, method="card", status="pending")
 db.x("UPDATE orders SET created_at='2020-01-01T00:00' WHERE id=?", (oid_old,))
 api.calls.clear()

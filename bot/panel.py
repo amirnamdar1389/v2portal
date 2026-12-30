@@ -32,7 +32,8 @@ from urllib.parse import parse_qs, urlparse
 from .api import Api, TelegramError
 from . import __version__
 from . import emoji as emoji_lib
-from . import pexn as pexn_lib
+from . import aban as aban_lib
+from . import features as feat_lib
 from . import site as site_lib
 from . import ui
 from .rates import Rates
@@ -640,26 +641,31 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
         <input name="stars_markup_percent" value="{html.escape(settings.get('stars_markup_percent','12'))}" class="mono"></div>
       <div class="field"><label>مارک‌آپ گرام (٪)</label>
         <input name="ton_markup_percent" value="{html.escape(settings.get('ton_markup_percent','3'))}" class="mono"></div>
-      <div class="field"><label>درگاه پی‌اکسا (تأیید خودکار)</label>
-        <select name="pexn_enabled">
-          <option value="0" {'selected' if settings.get('pexn_enabled','0')=='0' else ''}>خاموش</option>
-          <option value="1" {'selected' if settings.get('pexn_enabled')=='1' else ''}>روشن</option>
+      <div class="field"><label>درگاه آبان گیت وی (تأیید خودکار)</label>
+        <select name="aban_enabled">
+          <option value="0" {'selected' if settings.get('aban_enabled','0')=='0' else ''}>خاموش</option>
+          <option value="1" {'selected' if settings.get('aban_enabled')=='1' else ''}>روشن</option>
         </select></div>
-      <div class="field"><label>کلید API پی‌اکسا</label>
-        <input name="pexn_api_key" type="password" autocomplete="off" class="mono"
-               value="{html.escape(settings.get('pexn_api_key',''))}" placeholder="px_…"></div>
-      <div class="field"><label>محیط آزمایشی پی‌اکسا (sandbox)</label>
-        <select name="pexn_sandbox">
-          <option value="0" {'selected' if settings.get('pexn_sandbox','0')=='0' else ''}>پرداخت واقعی</option>
-          <option value="1" {'selected' if settings.get('pexn_sandbox')=='1' else ''}>sandbox.pexn.ir</option>
-        </select></div>
-      <div class="field"><label>نشانی کال‌بک (خالی = آدرس سایت + /api/pay/pexn)</label>
-        <input name="pexn_callback_url" class="mono" placeholder="https://your-site.ir/api/pay/pexn"
-               value="{html.escape(settings.get('pexn_callback_url',''))}"></div>
+      <div class="field"><label>کلید API آبان (ag_live_… / ag_test_…)</label>
+        <input name="aban_api_key" type="password" autocomplete="off" class="mono"
+               value="{html.escape(settings.get('aban_api_key',''))}" placeholder="ag_live_…"></div>
+      <div class="field"><label>کلید امضای وبهوک آبان</label>
+        <input name="aban_webhook_secret" type="password" autocomplete="off" class="mono"
+               value="{html.escape(settings.get('aban_webhook_secret',''))}" placeholder="whsec_…"></div>
+      <div class="field"><label>نشانی کال‌بک (خالی = آدرس سایت + /api/pay/aban)</label>
+        <input name="aban_callback_url" class="mono" placeholder="https://your-site.ir/api/pay/aban"
+               value="{html.escape(settings.get('aban_callback_url',''))}"></div>
       <div class="field"><label>بازگشت خریدار به ربات</label>
-        <select name="pexn_return_to_bot">
-          <option value="1" {'selected' if settings.get('pexn_return_to_bot','1')=='1' else ''}>بله</option>
-          <option value="0" {'selected' if settings.get('pexn_return_to_bot')=='0' else ''}>نه</option>
+        <select name="aban_return_to_bot">
+          <option value="1" {'selected' if settings.get('aban_return_to_bot','1')=='1' else ''}>بله</option>
+          <option value="0" {'selected' if settings.get('aban_return_to_bot')=='0' else ''}>نه</option>
+        </select></div>
+      <div class="field"><label>مهلت فاکتور آبان (دقیقه)</label>
+        <input name="aban_expiry_min" class="mono" value="{html.escape(settings.get('aban_expiry_min','30'))}"></div>
+      <div class="field"><label>نمایش شماره کارت در چت</label>
+        <select name="aban_show_card">
+          <option value="1" {'selected' if settings.get('aban_show_card','1')=='1' else ''}>بله</option>
+          <option value="0" {'selected' if settings.get('aban_show_card')=='0' else ''}>نه</option>
         </select></div>
       <div class="field"><label>لینک عضویت کانال (برای کانال خصوصی)</label>
         <input name="channel_link" class="mono" placeholder="https://t.me/+xxxx"
@@ -825,23 +831,22 @@ class PanelHandler(BaseHTTPRequestHandler):
             result = diagnose(cfg, store, ping_admin=form.get("ping") == "1")
             return self._send(200, json.dumps(result, ensure_ascii=False), "application/json")
 
-        if path == "/bot/api/pexn/test":
+        if path == "/bot/api/aban/test":
             if not self._authed():
                 return self._send(401, json.dumps({"error": "unauthorized"}), "application/json")
             store = open_store()
-            client = pexn_lib.client_from(store, load_config() or {}) if store else None
+            client = aban_lib.client_from(store, load_config() or {}) if store else None
             if not client:
                 return self._send(400, json.dumps({"ok": False, "error": "no_api_key",
-                                                   "hint": "کلید API پی‌اکسا تنظیم نشده است."},
+                                                   "hint": "کلید API آبان تنظیم نشده است."},
                                                   ensure_ascii=False), "application/json")
             try:
                 data = client.ping()
                 payload = {"ok": True, "sandbox": client.sandbox, "base": client.base,
-                           "merchant_type": data.get("merchant_type"),
-                           "wallet_fee_toman": data.get("wallet_fee_toman"),
-                           "limits": data.get("limits"), "testnet": data.get("testnet")}
+                           "callback": aban_lib.callback_base(store, load_config() or {}),
+                           "message": data.get("message")}
                 return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json")
-            except pexn_lib.PexnError as exc:
+            except aban_lib.AbanError as exc:
                 return self._send(200, json.dumps({"ok": False, "error": exc.code, "hint": exc.hint},
                                                   ensure_ascii=False), "application/json")
 
@@ -872,6 +877,10 @@ class PanelHandler(BaseHTTPRequestHandler):
                 "emoji": {"enabled": (store.setting("emoji_premium", "1") == "1") if store else False,
                           "ids": len(emoji_lib.CATALOG)},
                 "stars_pay_enabled": (store.setting("stars_pay_enabled", "0") == "1") if store else False,
+                "aban_enabled": (store.setting("aban_enabled", "0") == "1") if store else False,
+                "aban_key": bool((store.setting("aban_api_key", "") or "").strip()) if store else False,
+                "aban_secret": bool((store.setting("aban_webhook_secret", "") or "").strip()) if store else False,
+                "features_enabled": feat_lib.enabled_count(store)[0] if store else 0,
             }
             return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json")
         return self._send(404, layout("404", '<div class="card"><h2>صفحه پیدا نشد</h2>'
@@ -909,8 +918,21 @@ class PanelHandler(BaseHTTPRequestHandler):
                             "stars_markup_percent", "ton_markup_percent", "emoji_premium",
                             "emoji_overrides", "report_chat_id", "site_url", "maintenance",
                             "loyalty_enabled", "gift_enabled", "low_stock_threshold",
-                            "pexn_enabled", "pexn_api_key", "pexn_sandbox", "pexn_callback_url",
-                            "pexn_return_to_bot", "channel_link", "order_ttl_min",
+                            "aban_enabled", "aban_api_key", "aban_webhook_secret", "aban_callback_url",
+                            "aban_return_to_bot", "aban_expiry_min", "aban_show_card",
+                            "channel_link", "order_ttl_min", "golden_hour", "golden_hour_pct",
+                            "first_order_pct", "cashback_pct", "qty_tier_rules", "wallet_bonus_rules",
+                            "fraud_daily_limit", "rate_limit_per_min", "digest_hour",
+                            "member_remind_days",
+                            "feat_qty_tiers", "feat_loyalty", "feat_golden_hour", "feat_first_order",
+                            "feat_cashback", "feat_wallet_bonus", "feat_coupon_bulk", "feat_gift_cards",
+                            "feat_gift_purchase", "feat_referral_pro", "feat_order_track",
+                            "feat_status_push", "feat_resend_delivery", "feat_refund_request",
+                            "feat_split_delivery", "feat_priority_queue", "feat_tickets",
+                            "feat_survey", "feat_waitlist", "feat_stock_alert", "feat_daily_digest",
+                            "feat_rate_limit", "feat_blacklist", "feat_audit_log", "feat_fraud_guard",
+                            "feat_backup_restore", "feat_wishlist", "feat_quick_buy", "feat_search",
+                            "feat_member_guard",
                             "force_join_cache", "auto_backup_hours"):
                     if key in form:
                         store.set_setting(key, form[key].strip())
@@ -1006,24 +1028,25 @@ class PanelHandler(BaseHTTPRequestHandler):
         if not store:
             return self._json(503, {"ok": False, "error": "db_unavailable"})
 
-        if path == "/site/pexn/callback":
-            # Node forwards the browser GET / the server-to-server POST here.
+        if path == "/site/aban/callback":
+            # Node forwards the browser return and the server-to-server webhook here.
             raw = data.get("raw") or ""
             signature = str(data.get("signature") or "")
-            client = pexn_lib.client_from(store, cfg)
-            if client and raw and signature:
-                ok_sig = pexn_lib.verify_signature(raw.encode("utf-8"), signature, client.api_key)
-                if not ok_sig:
-                    store.log(0, "pexn_badsig", str(data.get("payment_id") or "")[:32])
+            secret = str(data.get("secret") or "") or store.setting("aban_webhook_secret", "")
+            if raw and signature and secret:
+                if not aban_lib.verify_signature(raw, signature, secret):
+                    store.log(0, "aban_badsig", str(data.get("payment_id") or "")[:32])
                     return self._json(401, {"ok": False, "error": "bad_signature"})
-            result = site_lib.deliver_pexn_payment(
+            result = site_lib.deliver_aban_payment(
                 store, cfg,
                 payment_id=str(data.get("payment_id") or ""),
                 order_ref=str(data.get("order_id") or ""),
                 raw_status=str(data.get("status") or ""),
+                signature=signature, raw_body=raw,
             )
             status = int(result.pop("status", 200))
-            store.log(0, "pexn_callback", f"{data.get('payment_id')} {result.get('state') or result.get('error')}")
+            store.log(0, "aban_callback",
+                      f"{data.get('payment_id')} {result.get('state') or result.get('error')}")
             return self._json(status, result)
 
         if path == "/site/catalog":
@@ -1113,6 +1136,71 @@ class PanelHandler(BaseHTTPRequestHandler):
             return self._json(200 if result.get("ok") else 400, result)
 
         # ── admin ────────────────────────────────────────────────────────
+        # ── storefront features (public / logged-in)
+        if path == "/site/track":
+            code = str(query.get("code", [""])[0] or data.get("code") or "").strip()
+            if not code:
+                return self._json(400, {"ok": False, "error": "code_required"})
+            if not feat_lib.enabled(store, "order_track"):
+                return self._json(404, {"ok": False, "error": "track_off"})
+            info = feat_lib.track_summary(store, code)
+            if not info:
+                return self._json(404, {"ok": False, "error": "not_found"})
+            return self._json(200, {"ok": True, "order": info})
+
+        if path == "/site/wishlist":
+            account = self._account_from(data, query)[1]
+            if not account:
+                return self._json(401, {"ok": False, "error": "login_required"})
+            tg = int(account["telegram_id"] or 0)
+            if not tg:
+                return self._json(400, {"ok": False, "error": "telegram_required",
+                                        "hint": "برای علاقه‌مندی‌ها، حساب تلگرام را وصل کنید."})
+            try:
+                pid = int(data.get("id"))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_id"})
+            if "toggle" in data or "id" in data:
+                on = feat_lib.wishlist_toggle(store, tg, pid)
+                return self._json(200, {"ok": True, "saved": on})
+            items = [{"id": f["product_id"]} for f in feat_lib.wishlist_of(store, tg)]
+            return self._json(200, {"ok": True, "items": items})
+
+        if path == "/site/survey":
+            try:
+                oid, score = int(data.get("order_id")), int(data.get("score"))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_numbers"})
+            order = store.order(oid)
+            if not order:
+                return self._json(404, {"ok": False, "error": "order_not_found"})
+            ok = feat_lib.survey_save(store, oid, int(order["user_id"]), score,
+                                      str(data.get("comment") or ""))
+            return self._json(200, {"ok": ok, "stats": feat_lib.survey_stats(store)})
+
+        if path == "/site/gift/redeem":
+            account = self._account_from(data, query)[1]
+            if not account:
+                return self._json(401, {"ok": False, "error": "login_required"})
+            tg = int(account["telegram_id"] or 0)
+            if not tg:
+                return self._json(400, {"ok": False, "error": "telegram_required"})
+            ok, amount, hint = feat_lib.gift_redeem(store, str(data.get("code") or ""), tg)
+            return self._json(200 if ok else 400, {"ok": ok, "amount": amount, "hint": hint})
+
+        if path == "/site/ticket":
+            account = self._account_from(data, query)[1]
+            if not account:
+                return self._json(401, {"ok": False, "error": "login_required"})
+            if data.get("text"):
+                tg = int(account["telegram_id"] or 0) or -int(account["id"] or 1)
+                tid = feat_lib.ticket_open(store, tg, str(data["text"])[:2000])
+                return self._json(200, {"ok": True, "id": tid})
+            tg = int(account["telegram_id"] or 0)
+            rows = store.q("SELECT id,status,created_at FROM tickets WHERE user_id=? ORDER BY id DESC LIMIT 10",
+                           (tg,))
+            return self._json(200, {"ok": True, "tickets": [dict(r) for r in rows]})
+
         if path == "/site/admin/login":
             password = str(data.get("password") or "")
             if not cfg:
@@ -1154,12 +1242,16 @@ class PanelHandler(BaseHTTPRequestHandler):
                 "settings": {k: store.setting(k, "") for k in
                              ("site_url", "report_chat_id", "maintenance", "card_number",
                               "card_holder", "stars_pay_enabled", "loyalty_enabled", "gift_enabled",
-                              "order_ttl_min", "low_stock_threshold", "pexn_callback_url",
-                              "pexn_return_to_bot", "channel_id", "channel_link")},
-                "pexn": {"enabled": store.setting("pexn_enabled", "0") == "1",
-                         "sandbox": store.setting("pexn_sandbox", "0") == "1",
-                         "has_key": bool(store.setting("pexn_api_key", "")),
-                         "callback": pexn_lib.callback_base(store, cfg),
+                              "order_ttl_min", "low_stock_threshold", "aban_callback_url",
+                              "aban_return_to_bot", "aban_expiry_min", "channel_id", "channel_link",
+                              "golden_hour", "golden_hour_pct", "first_order_pct", "cashback_pct",
+                              "wallet_bonus_rules", "qty_tier_rules", "fraud_daily_limit",
+                              "rate_limit_per_min", "digest_hour", "member_remind_days")},
+                "aban": {"enabled": store.setting("aban_enabled", "0") == "1",
+                         "sandbox": (store.setting("aban_api_key", "") or "").startswith("ag_test_"),
+                         "has_key": bool(store.setting("aban_api_key", "")),
+                         "has_secret": bool(store.setting("aban_webhook_secret", "")),
+                         "callback": aban_lib.callback_base(store, cfg),
                          "gateways": site_lib.gateways(store),
                          "stats": store.payment_stats(),
                          "payments": [{"payment_id": p["payment_id"], "order_id": p["order_id"],
@@ -1167,6 +1259,7 @@ class PanelHandler(BaseHTTPRequestHandler):
                                        "status": p["status"],
                                        "created_at": str(p["created_at"] or "")[:16]}
                                       for p in store.payments(20)]},
+                "features": feat_lib.summary(store),
                 "rates": rates_snapshot(store),
             })
 
@@ -1222,22 +1315,82 @@ class PanelHandler(BaseHTTPRequestHandler):
                     pass
             return self._json(200, {"ok": True})
 
-        if path == "/site/admin/pexn":
-            client = pexn_lib.client_from(store, cfg)
+        if path == "/site/admin/aban":
+            client = aban_lib.client_from(store, cfg)
             if not client:
                 return self._json(400, {"ok": False, "error": "no_api_key"})
             if data.get("action") == "test":
                 try:
                     info = client.ping()
-                    return self._json(200, {"ok": True, "fee": info.get("wallet_fee_toman"),
-                                            "kind": info.get("merchant_type"),
-                                            "testnet": info.get("testnet")})
-                except pexn_lib.PexnError as exc:
+                    return self._json(200, {"ok": True, "sandbox": info.get("sandbox"),
+                                            "callback": aban_lib.callback_base(store, cfg),
+                                            "message": info.get("message")})
+                except aban_lib.AbanError as exc:
                     return self._json(200, {"ok": False, "error": exc.code, "hint": exc.hint})
+                except Exception as exc:  # noqa: BLE001
+                    return self._json(200, {"ok": False, "error": "network_error", "hint": str(exc)})
+            if data.get("action") == "simulate" and client.sandbox:
+                result = site_lib.deliver_aban_payment(
+                    store, cfg, payment_id=str(data.get("payment_id") or ""))
+                return self._json(int(result.pop("status", 200)), result)
             order_ref = str(data.get("order_id") or "")
-            result = site_lib.deliver_pexn_payment(store, cfg, payment_id=str(data.get("payment_id") or ""),
+            result = site_lib.deliver_aban_payment(store, cfg, payment_id=str(data.get("payment_id") or ""),
                                                    order_ref=order_ref)
             return self._json(int(result.pop("status", 200)), result)
+
+        # ═══════════ v1.7.0 — 30 exclusive features (site admin + storefront)
+        if path == "/site/admin/features":
+            if data.get("key"):
+                key = str(data["key"])
+                on = str(data.get("value", "1")) in ("1", "on", "true")
+                ok = feat_lib.set_feature(store, key, on)
+                feat_lib.audit(store, 0, "feature_toggle", f"{key}={int(on)}")
+                return self._json(200 if ok else 400,
+                                  {"ok": ok, "features": feat_lib.summary(store)})
+            if data.get("tune"):
+                allowed = {"golden_hour", "golden_hour_pct", "first_order_pct", "cashback_pct",
+                           "wallet_bonus_rules", "qty_tier_rules", "fraud_daily_limit",
+                           "rate_limit_per_min", "digest_hour", "member_remind_days"}
+                for key, value in (data.get("tune") or {}).items():
+                    if key in allowed:
+                        store.set_setting(key, str(value)[:120])
+                return self._json(200, {"ok": True, "features": feat_lib.summary(store)})
+            return self._json(200, {"ok": True, "features": feat_lib.summary(store)})
+
+        if path == "/site/admin/feature-stats":
+            return self._json(200, {
+                "ok": True,
+                "survey": feat_lib.survey_stats(store),
+                "audit": [dict(r) for r in feat_lib.audit_log(store, 40)],
+                "tickets": [{"id": t["id"], "user_id": t["user_id"], "status": t["status"],
+                             "created_at": t["created_at"]} for t in feat_lib.ticket_list(store, 20, "")],
+                "backups": feat_lib.backup_list(store)[:8],
+                "low_stock": [{"id": p["id"], "title": p["title_fa"], "stock": p["stock"]}
+                              for p in feat_lib.low_stock_list(store)],
+            })
+
+        if path == "/site/admin/ticket-reply":
+            try:
+                tid = int(data.get("id"))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_id"})
+            body = str(data.get("text") or "").strip()
+            if not body:
+                return self._json(400, {"ok": False, "error": "empty"})
+            feat_lib.ticket_reply(store, tid, body, 0)
+            ticket = store.ticket(tid)
+            api = site_lib.api_for(cfg)
+            if ticket and api:
+                try:
+                    api.send_message(int(ticket["user_id"]), f"🎫 پاسخ پشتیبانی:\n\n{body}")
+                except TelegramError:
+                    pass
+            return self._json(200, {"ok": True})
+
+        if path == "/site/admin/backup":
+            path_out = feat_lib.snapshot(store) if feat_lib.enabled(store, "backup_restore") else ""
+            feat_lib.audit(store, 0, "snapshot", os.path.basename(path_out or ""))
+            return self._json(200, {"ok": bool(path_out), "backups": feat_lib.backup_list(store)[:8]})
 
         if path == "/site/admin/users":
             q = (query.get("q", [""])[0] or "").strip()
@@ -1281,9 +1434,11 @@ class PanelHandler(BaseHTTPRequestHandler):
             key = str(data.get("key") or "")
             allowed = {"site_url", "report_chat_id", "maintenance", "card_number", "card_holder",
                        "loyalty_enabled", "gift_enabled", "low_stock_threshold", "web_login_ttl",
-                       "quick_amounts", "min_topup", "maintenance_text", "pexn_enabled",
-                       "pexn_api_key", "pexn_sandbox", "pexn_callback_url", "pexn_return_to_bot",
-                       "channel_id", "channel_link", "order_ttl_min"}
+                       "quick_amounts", "min_topup", "maintenance_text", "aban_enabled",
+                       "aban_api_key", "aban_webhook_secret", "aban_callback_url",
+                       "aban_return_to_bot", "aban_expiry_min", "aban_show_card",
+                       "channel_id", "channel_link", "order_ttl_min"} | {
+                           f"feat_{k}" for k in feat_lib.BY_KEY}
             if key not in allowed:
                 return self._json(400, {"ok": False, "error": "not_allowed"})
             store.set_setting(key, str(data.get("value") or "")[:400])
