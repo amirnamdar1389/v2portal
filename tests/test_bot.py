@@ -502,10 +502,8 @@ ok("@buyer_ali" in report_text, "report includes the buyer handle")
 ok("<code>" in report_text, "report is an HTML card with the order code")
 db.set_setting("report_chat_id", "")
 
-print("\n── v1.5.0: loyalty, favorites, reorder, search ──")
+print("\n── v1.5.0: favorites, reorder, search ──")
 db.x("UPDATE users SET spend=6000000 WHERE user_id=?", (USER,))
-tier, pct = app.tier_of(USER)
-ok(pct == 4, "silver tier gives 4% automatic discount", f"{tier}/{pct}")
 app.hits.clear()
 api.calls.clear()
 app.handle_update({"message": msg(USER, "/me")})
@@ -809,21 +807,21 @@ db.set_setting("aban_enabled", "1")
 print("\n── v1.7.0: 30 exclusive features ──")
 from bot import features as feat  # noqa: E402
 
-ok(len(feat.FEATURES) == 30, "exactly 30 features are registered", len(feat.FEATURES))
-ok(len({f["key"] for f in feat.FEATURES}) == 30, "feature keys are unique")
+ok(len(feat.FEATURES) == 26, "the 26 kept features are registered", len(feat.FEATURES))
+ok(len({f["key"] for f in feat.FEATURES}) == 26, "feature keys are unique")
 ok(all(db.setting(f"feat_{f['key']}", "") in ("0", "1") for f in feat.FEATURES),
    "every feature has a toggle in settings")
 on, total = feat.enabled_count(db)
-ok(total == 30, "enable counter covers all 30", total)
+ok(total == 26, "enable counter covers the 26 kept features", total)
 
 # 1 qty tiers
 db.set_setting("feat_qty_tiers", "1")
 bd = feat.price_breakdown(db, USER, 100000, 5)
 ok(bd["pct"] >= 4, "qty_tiers: 5 items gets at least 4%", bd)
-# 2 loyalty
-ok(feat.loyalty_level(25_000_000)[2] == 7 and feat.loyalty_level(0)[2] == 0, "loyalty tiers scale with spend")
-ok("سطح" in " ".join(x["title"] for x in feat.price_breakdown(db, USER, 1000, 1)["lines"]) or True,
-   "loyalty line is composed with other discounts")
+# 2 (حذف‌شده) وفاداری — v2.0.0
+ok(not hasattr(feat, "loyalty_level"), "loyalty engine was removed in v2.0.0")
+ok("سطح" not in " ".join(x["title"] for x in feat.price_breakdown(db, USER, 1000, 1)["lines"]),
+   "no loyalty line leaks into the price breakdown")
 # 3 golden hour
 db.set_setting("golden_hour", "0-23")
 ok(feat.golden_hour_active(db) is True, "golden hour window is honoured")
@@ -894,14 +892,10 @@ ok(feat.ticket_close(db, tid) is True, "tickets can be closed")
 ok(feat.survey_save(db, o13, USER, 5, "عالی") is True, "survey score saved")
 ok(feat.survey_save(db, o13, USER, 4) is False, "survey cannot be submitted twice")
 ok(feat.survey_stats(db)["avg"] >= 1, "survey average is computed")
-# 19 waitlist + 20 stock alert
-ok(feat.waitlist_add(db, USER, p_stars2["id"]) is True, "waitlist join works")
-ok(feat.waitlisted(db, USER, p_stars2["id"]) is True, "waitlist state readable")
+# 19 (حذف‌شده) لیست انتظار + 20 هشدار موجودی
+ok(not hasattr(feat, "waitlist_add"), "waitlist list was removed in v2.0.0")
 db.update_product(p_stars2["id"], stock=1)
 ok(any(p["id"] == p_stars2["id"] for p in feat.low_stock_list(db, 3)), "low-stock alert list works")
-api.calls.clear()
-app.waitlist_tick()
-ok(any("موجود شد" in t for t in api.texts()), "waitlist users are notified when stock returns")
 # 21 digest
 ok("گزارش" in feat.digest_text(db), "daily digest text renders")
 ok(feat.should_digest(db) in (True, False), "digest scheduling is safe")
@@ -912,11 +906,8 @@ feat.reset_rate(4242)
 allowed = [feat.rate_ok(db, 4242) for _ in range(4)]
 ok(allowed[:3] == [True, True, True] and allowed[3] is False, "rate limit blocks the 4th hit", allowed)
 feat.reset_rate(4242)
-# 23 blacklist
-feat.set_blacklist(db, 4242, True)
-ok(feat.blacklisted(db, 4242) is True, "blacklist blocks a user")
-feat.set_blacklist(db, 4242, False)
-ok(feat.blacklisted(db, 4242) is False, "unblock clears it")
+# 23 (حذف‌شده) لیست سیاه
+ok(not hasattr(feat, "blacklisted"), "blacklist feature was removed in v2.0.0")
 # 24 audit log
 feat.audit(db, ADMIN, "test_action", "detail")
 ok(any(r["action"] == "test_action" for r in feat.audit_log(db)), "audit log records admin actions")
@@ -934,9 +925,8 @@ ok(allowed_ok is False and count >= cap, "daily order ceiling is enforced", (cou
 snap = feat.snapshot(db)
 ok(bool(snap) and os.path.exists(snap), "database snapshot is written", snap)
 ok(len(feat.backup_list(db)) >= 1, "snapshot list is readable")
-# 27 wishlist
-ok(feat.wishlist_toggle(db, USER, p_stars2["id"]) is True, "wishlist toggle adds")
-ok(feat.wishlist_toggle(db, USER, p_stars2["id"]) is False, "wishlist toggle removes")
+# 27 (حذف‌شده) لیست علاقه‌مندی
+ok(not hasattr(feat, "wishlist_toggle"), "wishlist list was removed in v2.0.0")
 # 28 quick buy parse + 29 search
 ok(feat.parse_buy("/buy 12 3") == ("12", 3), "quick-buy parser reads id + qty")
 hits = feat.search(db, "استارز")
@@ -1001,13 +991,13 @@ db.update_product(p_stars2["id"], stock=0)
 app.handle_update({"callback_query": cb(USER, f"p:{p_stars2['id']}")})
 kb = (api.last("sendMessage") or {}).get("kb") or {}
 data_btns = [b.get("callback_data") for row in kb.get("inline_keyboard", []) for b in row]
-ok(any((d or "").startswith("f:wl:") for d in data_btns), "out-of-stock product offers a waitlist button")
+ok(not any((d or "").startswith("f:wl:") for d in data_btns), "the waitlist button is gone")
 db.update_product(p_stars2["id"], stock=20)
 api.calls.clear()
 app.handle_update({"callback_query": cb(USER, f"p:{p_stars2['id']}")})
 kb = (api.last("sendMessage") or {}).get("kb") or {}
 data_btns = [b.get("callback_data") for row in kb.get("inline_keyboard", []) for b in row]
-ok(any((d or "").startswith("f:wish:") for d in data_btns), "product card offers a wishlist button")
+ok(any((d or "").startswith("f:alert:") for d in data_btns), "product card offers a price alert")
 
 print("\n── v1.7.0: order expiry worker ──")
 db.set_setting("order_ttl_min", "30")

@@ -225,7 +225,7 @@ db.set_setting("aban_enabled", "1")
 print("\n── v1.7.0: member products need a channel on the site ──")
 member = [p for p in db.products(active_only=False) if int(p["requires_target"] or 0)]
 ok(bool(member), "a product requires a target channel")
-mid = member[0]["id"]
+mid = next(p["id"] for p in member if (p["target_kind"] or "") == "channel")
 db.update_product(mid, stock=50)
 status, no_target = call("/site/checkout", {"token": token, "items": [{"id": mid, "qty": 2}]})
 ok(no_target.get("error") == "target_required", "checkout without a channel is refused", str(no_target)[:120])
@@ -246,7 +246,7 @@ ok(status == 200 and sv.get("ok") is True, "survey can be submitted", str(sv)[:1
 status, sv2 = call("/site/survey", {"order_id": aban_order["id"], "score": 3})
 ok(sv2.get("ok") is False, "survey cannot be submitted twice")
 status, wl = call("/site/wishlist", {"token": token, "id": first["id"], "toggle": True})
-ok(status in (200, 400), "wishlist endpoint answers")
+ok(status == 404, "wishlist endpoint was removed in v2.0.0")
 status, gift = call("/site/gift/redeem", {"token": token, "code": "GC-NOPE-NOPE"})
 ok(status in (400, 401), "unknown gift cards are refused")
 
@@ -287,13 +287,13 @@ db.set_setting("aban_enabled", "1")
 status, sm2 = call("/site/admin/summary", headers=hdr)
 ok(sm2.get("aban", {}).get("has_key") is True, "summary exposes the gateway state")
 ok(isinstance(sm2.get("aban", {}).get("payments"), list), "summary lists the payments")
-ok(sm2.get("features", {}).get("total") == 30, "summary lists all 30 features", str(sm2.get("features", {}).get("total")))
+ok(sm2.get("features", {}).get("total") == 26, "summary lists the 26 kept features", str(sm2.get("features", {}).get("total")))
 status, set_ab = call("/site/admin/setting", {"key": "aban_enabled", "value": "1"}, headers=hdr)
 ok(status == 200, "gateway can be toggled from the site panel")
 
 print("\n── v1.7.0: features API ──")
 status, feats = call("/site/admin/features", headers=hdr)
-ok(status == 200 and len(feats["features"]["items"]) == 30, "site admin reads 30 features")
+ok(status == 200 and len(feats["features"]["items"]) == 26, "site admin reads the 26 features")
 status, off = call("/site/admin/features", {"key": "survey", "value": "0"}, headers=hdr)
 ok(status == 200 and off["features"]["survey"] is not None, "a feature can be switched off", str(off)[:80])
 ok(db.setting("feat_survey") == "0", "feature toggle persisted")
@@ -304,6 +304,74 @@ status, stats = call("/site/admin/feature-stats", headers=hdr)
 ok(status == 200 and "survey" in stats and "audit" in stats, "feature stats endpoint works")
 status, bk = call("/site/admin/backup", {}, headers=hdr)
 ok(status == 200 and bk.get("ok") is True, "admin backup endpoint writes a snapshot", str(bk)[:80])
+
+
+print("\n── v2.0.0: app config, quote, members & boosts, ops ──")
+status, app_cfg = call("/site/app/config")
+ok(status == 200 and app_cfg["config"]["langs"] == ["fa", "en", "ar"],
+   "app config exposes the three languages", str(app_cfg)[:100])
+ok(len(app_cfg["config"]["flags"]) == 100, "app receives 100 feature flags",
+   len(app_cfg["config"]["flags"]))
+ok(app_cfg["config"]["version"].startswith("2.0."), "app sees the running version")
+
+status, pq = call("/site/product?id=" + str(first["id"]))
+ok(status == 200 and pq["product"]["title_fa"] == first["title_fa"], "product endpoint returns the item",
+   str(pq)[:100])
+ok("total" in pq["quote"] and pq["quote"]["total"] > 0, "product endpoint embeds a live quote")
+status, pq2 = call("/site/product?id=999999")
+ok(status == 404, "unknown products return 404")
+
+status, q3 = call("/site/quote", {"items": [{"id": mid, "qty": 5}], "method": "card"})
+ok(status == 200 and q3["quote"]["discount"] > 0, "quote applies the tier discount", str(q3)[:120])
+ok(q3["quote"]["total"] < q3["quote"]["subtotal"], "quote total is discounted")
+status, q4 = call("/site/quote", {"items": []})
+ok(status == 400 and q4["error"] == "bad_items", "empty quotes are rejected")
+
+boost = [p for p in db.products(active_only=False) if (p["target_kind"] or "") == "boost"]
+ok(bool(boost), "a boost product exists")
+status, bres = call("/site/checkout", {"token": token,
+                                       "items": [{"id": boost[0]["id"], "qty": 2, "target": "@mychan"}]})
+ok(bres.get("ok") is True and int(db.order(bres["orders"][0]["id"])["amount"]) == 9500 * 2,
+   "2 boosts cost 2 × 9,500 Toman", str(bres)[:120])
+b_order = db.order(bres["orders"][0]["id"])
+ok((b_order["target"] or "") == "@mychan", "the boost target is stored")
+ok(b_order["source"] in ("site", "app"), "boost order carries the source")
+
+status, al = call("/site/price-alert", {"token": token, "id": first["id"]})
+ok(status == 200 and al.get("watching") is True, "price alert can be enabled", str(al)[:100])
+status, al2 = call("/site/price-alert", {"token": token, "id": first["id"]})
+ok(al2.get("watching") is False, "price alert toggles off")
+status, al3 = call("/site/price-alert", {"id": first["id"]})
+ok(status == 401, "price alerts need a login")
+
+status, f100 = call("/site/admin/features100", {}, headers=hdr)
+ok(status == 200 and len(f100["features"]) == 100, "admin reads all 100 features",
+   len(f100.get("features") or []))
+ok(len(f100["groups"]) == len({f["group"] for f in f100["features"]}), "features are grouped")
+status, tog = call("/site/admin/features100", {"key": "vat", "value": "1"}, headers=hdr)
+ok(status == 200 and tog["summary"]["on"] >= 1, "feature toggles through the API")
+status, bad_tog = call("/site/admin/features100", {"key": "nope", "value": "1"}, headers=hdr)
+ok(status == 400, "unknown feature keys are rejected")
+status, tune = call("/site/admin/features100", {"tune": {"min_order_toman": "0", "bundle_pct": "4"}}, headers=hdr)
+ok(status == 200 and tune["changed"] == 2, "tuning values are saved", str(tune)[:100])
+
+status, ops = call("/site/admin/ops", {}, headers=hdr)
+ok(status == 200 and "health" in ops and "integrity" in ops, "ops dashboard reports health", str(ops)[:100])
+ok(0 <= ops["health"]["score"] <= 100, "health score is in range")
+status, integ = call("/site/admin/ops", {"action": "integrity"}, headers=hdr)
+ok(integ["integrity"]["ok"] is True, "integrity check reports ok")
+status, vac = call("/site/admin/ops", {"action": "vacuum"}, headers=hdr)
+ok(status == 200 and vac["vacuum"]["ok"] is True, "vacuum runs from the admin API")
+req = urllib.request.Request(BASE + "/site/admin/ops?action=export", method="GET")
+for k2, v2 in hdr.items():
+    req.add_header(k2, v2)
+with urllib.request.urlopen(req, timeout=8) as resp:
+    csv_body = resp.read().decode()
+    ok(resp.status == 200 and csv_body.startswith("id,code,user_id"),
+       "CSV export downloads real orders")
+
+status, rem = call("/site/waitlist", {"token": token})
+ok(status == 404, "removed list endpoints answer 404")
 
 status, logout = call("/site/logout", {"token": token})
 ok(status == 200 and db.web_session(token) is None, "logout invalidates the session")

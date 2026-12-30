@@ -14,7 +14,7 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.7.0-5b8bff)](#تغییرات-نسخه-۱۷۰)
+[![Version](https://img.shields.io/badge/version-2.0.0-5b8bff)](#تغییرات-نسخه-۲۰۰)
 [![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
@@ -22,7 +22,27 @@
 
 ---
 
-## 🤖 ربات تلگرام (نسخه ۱.۳.۰)
+## 🚀 نسخه ۲.۰.۰ — چه چیزی تازه است؟
+
+| | |
+|---|---|
+| ✨ **۱۰۰ امکان جدید** | موتور `bot/features100.py` با ۸ گروه (قیمت‌گذاری، سبد، سفارش، اعلان، امنیت، سئو، اپ، عملیات) — از `/features100`، صفحهٔ **`/bot/features`** و تب «۱۰۰ امکانات» در `/manage` روشن/خاموش می‌شود |
+| 👥 **ممبر و بوست** | ممبر ۳ ماهه **۲۰۰ تومان هر عدد**، ممبر گروه ۲۰۰ ت، **بوست کانال ۹٬۵۰۰ ت**، کارت گرام ۳۷٬۰۰۰ ت — با ثبت آیدی/لینک کانال روی سفارش |
+| 📱 **اپلیکیشن `/app`** | PWA سه‌زبانه با صفحهٔ لودینگ، ناوبری پایین، سبد ذخیره‌شده، پرداخت، سفارش‌ها و پشتیبانی — متصل به همان API ربات |
+| 🔎 **سئو** | وبلاگ ۶ مقاله‌ای، RSS، `sitemap.xml` با ۹۲ آدرس، JSON-LD کامل، `hreflang` و بازرس سئوی خودکار |
+| 🧹 **حذف‌ها** | باشگاه وفاداری و همهٔ «لیست‌ها» (انتظار/علاقه‌مندی/لیست سیاه) پاک شدند — جای علاقه‌مندی، **هشدار کاهش قیمت** آمد |
+
+```bash
+# آپدیت به نسخه ۲.۰.۰
+bash <(curl -fsSL https://raw.githubusercontent.com/amirnamdar1389/v2portal/main/update.sh)
+```
+
+مسیرهای تازه: `/app` · `/blog` · `/rss.xml` · `/bot/features` · `/site/quote` · `/site/app/config` ·
+`/site/admin/features100` · `/site/admin/ops`
+
+---
+
+## 🤖 ربات تلگرام (نسخه ۲.۰.۰)
 
 ربات فروش و پشتیبانی با **۵۰ قابلیت**، نوشته‌شده با **پایتون** و بدون وابستگی بیرونی:
 
@@ -80,7 +100,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/amirnamdar1389/v2portal/main
 
 ---
 
-## جدول قیمت‌ها (نسخه ۱.۲.۰)
+## جدول قیمت‌ها (نسخه ۲.۰.۰)
 
 > قیمت‌ها در `public/assets/js/config.js` هستند؛ برای تغییر فقط همان فایل را ویرایش کنید.
 
@@ -93,7 +113,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/amirnamdar1389/v2portal/main
 | 💎 تلگرام پریمیوم | ۳ ماهه | ۳٬۸۰۰٬۰۰۰ |
 | 💎 تلگرام پریمیوم | **۶ ماهه** ✅ بهترین ارزش | **۴٬۹۵۰٬۰۰۰** |
 | 💎 تلگرام پریمیوم | ۱۲ ماهه | ۹٬۰۰۰٬۰۰۰ |
-| 🎁 گرام · 🚀 بوست · 📱 نمبر مجازی · 👥 ممبر | متغیر | **قیمت توافقی — در ربات** |
+| 👥 **ممبر کانال** | هر عدد | **۲۰۰** (۳ ماه، بدون ریزش) |
+| 👥 ممبر گروه | هر عدد | **۲۰۰** |
+| 🚀 **بوست کانال** | هر عدد | **۹٬۵۰۰** |
+| 🎁 کارت گرام | هر اکانت | ۳۷٬۰۰۰ |
+| 📱 نمبر مجازی | متغیر | **قیمت توافقی — در ربات** |
+
+> ممبر و بوست فقط با **آیدی/لینک کانال** تحویل می‌شود؛ همین مقدار روی سفارش ذخیره می‌شود
+> (`@channel`، `-100…`، `t.me/…`). کاتالوگ در `bot/store.py` ساخته و به سایت و اپ داده می‌شود.
 
 **تخفیف‌ها:** حجمی خودکار (۳+ = ۵٪، ۵+ = ۱۰٪) · کدها: `DIGITAL10` (۱۰٪) · `STARS5` (۵٪) · `PREMIUM15` (۱۵٪) — همه در `config.js` قابل تغییر.
 سوییچ **تومان/دلار** با نرخ `usdRate` (پیش‌فرض ۲۰۵٬۰۰۰).
@@ -254,6 +281,8 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── pay.html              # 💳 نتیجهٔ پرداخت آبان
 │   ├── track.html            # 🔎 پیگیری سفارش با کد
 │   ├── manage.html           # 🛠 پنل مدیریت فروش سایت (آمار، سفارش، محصول، کاربر، تنظیمات)
+│   ├── app/                  # 📱 اپلیکیشن اختصاصی: index.html · app.css · app.js · i18n.js · sw.js · manifest
+│   ├── blog/                 # 📝 وبلاگ سئو: index.html + ۶ مقالهٔ فارسی
 │   ├── offline.html          # صفحه آفلاین PWA
 │   ├── manifest.webmanifest · sw.js · robots.txt · sitemap.xml
 ├── bot/                       # 🤖 ربات تلگرام (پایتون، stdlib-only)
@@ -264,11 +293,15 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── panel.py               # پنل وب /bot (setup + dashboard) + API مشترک سایت (/site/*)
 │   ├── site.py                # 🌐 پل سایت↔ربات: حساب‌ها (scrypt)، چک‌اوت، گزارش‌ها
 │   ├── aban.py                # 💳 کلاینت آبان گیت وی: فاکتور/تأیید/امضای وبهوک
+│   ├── features100.py         # ✨ موتور ۱۰۰ امکان جدید (قیمت، سبد، سفارش، امنیت، سئو، اپ، عملیات)
 │   ├── features.py            # 🧩 موتور ۳۰ امکان اختصاصی
 │   ├── app_features.py        # 🧩 گلوگاه ربات: درگاه آبان + امکانات
 │   └── run.py                 # نقطه ورود سرویس digitalxsh-bot
 ├──          # 🧪 ۱۲۵ سنجه آفلاین ربات
-├── tests/test_site.py        # 🧪 ۷۶ سنجه حساب/سفارش/پنل سایت
+├── tests/test_site.py        # 🧪 ۱۰۳ سنجه حساب/سفارش/پنل سایت
+├── tests/test_features100.py # 🧪 ۹۱ سنجه موتور ۱۰۰ امکان
+├── tools/gen_content.py      # 🔎 ساخت وبلاگ + بازرسی سئو (--check)
+├── tools/make_icons.py       # 🖼 ساخت آیکون‌های اپ و تصویر OG
 ├── tests/test_aban.py        # 🧪 ۴۵ سنجه درگاه آبان
 ├── BOT.md                    # 📘 راهنمای کامل ربات + ۵۰ قابلیت
 ├── install.sh                # نصب تک‌دستوری (Node + systemd + nginx + فایروال + تست)
@@ -295,7 +328,14 @@ docker compose up -d --build
 |---|---|
 | `GET /healthz` · `GET /api/health` | وضعیت، نسخه، uptime، حافظه، نود |
 | `POST /api/lead` | ثبت لید سفارش (JSON: `lang, service, plan, qty, phone, note`) — ریت‌لیمیت ۸ در ۱۰ دقیقه |
-| `GET /sitemap.xml` | سایت‌مپ داینامیک با `hreflang` |
+| `GET /sitemap.xml` · `GET /rss.xml` | سایت‌مپ داینامیک (۹۲ آدرس) و خوراک RSS وبلاگ |
+| `GET /app` · `GET /app/*` | اپلیکیشن PWA اختصاصی (اسپلش، فروشگاه، سبد، پرداخت، سفارش‌ها) |
+| `GET /blog` · `/blog/<slug>` | وبلاگ سئو با `Article`/`Breadcrumb` JSON-LD |
+| `GET /site/app/config` | تنظیمات و ۱۰۰ فلگ امکان برای اپ |
+| `POST /site/quote` · `GET /site/product?id=` | پیش‌فاکتور سروری و جزئیات محصول |
+| `POST /site/price-alert` | فعال/غیرفعال هشدار کاهش قیمت |
+| `GET/POST /site/admin/features100` | خواندن/تغییر ۱۰۰ امکان (`{key,value}` یا `{tune:{…}}`) |
+| `GET/POST /site/admin/ops` | `export` (CSV سفارش‌ها) · `integrity` · `vacuum` · `logs` · `health` |
 | `GET /fa/premium` · `/en/stars` · `/ar/gifts` … | صفحه اختصاصی هر سرویس (متا + JSON-LD) |
 | `GET /admin?token=…` | پنل لیدها (آمار + جدول) · `/admin/leads.csv?token=…` خروجی CSV |
 | `GET /account` | فروشگاه + سبد خرید + سفارش‌های سایت + پروفایل (ورود با ایمیل/رمز یا کد ربات) |
@@ -329,6 +369,18 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۲.۰.۰
+
+- **۱۰۰ امکان تازه** (`bot/features100.py`) در ۸ گروه، با صفحهٔ `/bot/features`، دستور `/features100`،
+  تب «۱۰۰ امکانات» در `/manage`، و API `/site/admin/features100` + `/site/admin/ops`
+- **فروش ممبر و بوست کانال**: ممبر ۲۰۰ ت/عدد، بوست ۹٬۵۰۰ ت/عدد، با ثبت و اعتبارسنجی آیدی کانال
+- **اپلیکیشن `/app`**: PWA سه‌زبانه، صفحهٔ لودینگ، ناوبری پایین، سبد ذخیره‌شده، پرداخت و سفارش‌ها
+- **سئو**: وبلاگ ۶ مقاله‌ای، RSS، sitemap با `/app/` و مقاله‌ها، JSON-LD سازمان/محصول/FAQ/Article،
+  `hreflang` و بازرس `tools/gen_content.py --check`
+- **حذف** باشگاه وفاداری و لیست‌ها (انتظار/علاقه‌مندی/لیست سیاه)
+- تست‌ها: `test_bot` ۲۳۹ · `test_site` ۱۰۳ · `test_panel` ۴۶ · `test_features100` ۹۱ ·
+  `frontend_qa.js` ۱۰۴ سنجه
 
 ## تغییرات نسخه ۱.۷.۰
 

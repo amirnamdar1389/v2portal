@@ -149,7 +149,7 @@ ok("نرخ دستی دلار" in body, "manual USD rate field present")
 status, body, _ = get("/bot/api/stats", cookie)
 ok(status == 200 and json.loads(body)["active"] is True, "stats API works")
 data = json.loads(get("/bot/health")[1])
-ok(data["configured"] is True and data["panel"].startswith("1.7."), "health endpoint reports config", data.get("panel"))
+ok(data["configured"] is True and data["panel"].startswith("2.0."), "health endpoint reports config", data.get("panel"))
 ok("rates" in data and "emoji" in data, "health reports live rates + emoji state", str(list(data)[-3:]))
 ok(data.get("stars_pay_enabled") is False, "health confirms the Stars gateway is off")
 
@@ -167,7 +167,7 @@ ok(store.setting("aban_webhook_secret") == "whsec_p" and store.setting("aban_exp
 ok(store.setting("feat_gift_cards") == "0" and store.setting("golden_hour") == "21-23",
    "feature toggle + tuning persisted from the panel")
 ok("آبان" in body or "aban" in body, "panel form shows the Aban gateway block")
-ok("aban_api_key" in body and "features" not in body, "panel form renders gateway inputs")
+ok("aban_api_key" in body and "aban_webhook_secret" in body, "panel form renders gateway inputs")
 
 status, body, _ = get("/bot/api/aban/test", cookie)
 data = json.loads(body)
@@ -185,6 +185,15 @@ status, body, _ = get("/bot/nope")
 ok(status == 404, "unknown page → 404 page")
 status, body, _ = post("/bot/api/action", {"act": "explode"}, cookie)
 ok(status == 500 and "ok" in body, "invalid service action rejected politely")
+
+
+status, body, _ = get("/bot/features", cookie)
+ok(status == 200 and "۱۰۰ امکانات" in body, "100-feature page renders")
+ok("f2row" in body and body.count("data-key=") >= 90, "feature page lists every toggle")
+ok("data-ops" in body, "feature page exposes ops tools")
+
+status, body, _ = get("/bot")
+ok("/app/" in body, "dashboard links the web app")
 
 httpd.shutdown()
 

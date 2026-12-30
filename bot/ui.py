@@ -432,16 +432,6 @@ TEXTS.update({
     "gift_line": {"fa": "🎁 هدیه برای: <b>{recipient}</b> — تیم ما قبل از تحویل با او هماهنگ می‌کند.",
                   "en": "🎁 Gift for <b>{recipient}</b> — we coordinate before delivery."},
 
-    "loyalty_applied": {"fa": "✨ تخفیف وفاداری: {percent}٪ (~{amount}) کم شد.",
-                        "en": "✨ Loyalty discount: {percent}% (~{amount}) applied."},
-    "loyalty_title": {
-        "fa": "<b>🏅 سطح وفاداری شما</b>\n\nخرید کل: {spend}\nسطح: {tier}\nتخفیف خودکار بعدی: {percent}٪\n\n"
-              "برنزی از ۱ میلیون · نقره‌ای از ۵ میلیون · طلایی از ۲۰ میلیون تومان",
-        "en": "<b>🏅 Your loyalty tier</b>\n\nTotal spend: {spend}\nTier: {tier}\nNext auto discount: {percent}%\n\n"
-              "Bronze from 1M · Silver from 5M · Gold from 20M Toman"},
-    "tier_bronze": {"fa": "🥉 برنزی", "en": "🥉 Bronze"},
-    "tier_silver": {"fa": "🥈 نقره‌ای", "en": "🥈 Silver"},
-    "tier_gold": {"fa": "🥇 طلایی", "en": "🥇 Gold"},
 
     "me_card": {
         "fa": "<b>🪪 کارت من</b>\n\n👤 {name}\n🆔 <code>{uid}</code>\n💳 کیف پول: {wallet}\n"
@@ -571,6 +561,12 @@ TEXTS.update({
 
 
 # ───────────────────────────────── v1.7.0 texts (Aban gateway + 30 features)
+TEXTS.update({    "discount_line": {"fa": "🎯 تخفیف: {percent}٪ (~{amount}) کم شد.",
+        "en": "🎯 Discount: {percent}% (~{amount}) off."},
+    "features100_btn": {"fa": "✨ امکانات فروشگاه", "en": "✨ Shop features"},
+    "features100_title": {"fa": "<b>✨ ۱۰۰ امکان فروشگاه</b>", "en": "<b>✨ 100 shop features</b>"},
+})
+
 TEXTS.update({
     "on": {"fa": "روشن", "en": "on"},
     "off": {"fa": "خاموش", "en": "off"},

@@ -19,8 +19,6 @@ FEATURES: list[dict[str, Any]] = [
     # فروش و قیمت‌گذاری
     {"key": "qty_tiers", "n": 1, "group": "فروش", "title": "تخفیف پلکانی تعداد",
      "desc": "خرید ۳/۵/۱۰ عدد به بالا درصد تخفیف خودکار می‌گیرد.", "default": 1},
-    {"key": "loyalty", "n": 2, "group": "فروش", "title": "سطح‌بندی مشتری (برنز/نقره/طلا)",
-     "desc": "بر اساس مجموع خرید، تخفیف دائمی خودکار روی همهٔ سفارش‌ها.", "default": 1},
     {"key": "golden_hour", "n": 3, "group": "فروش", "title": "ساعت طلایی",
      "desc": "یک بازهٔ ساعتی (پیش‌فرض ۲۲ تا ۲۳) با تخفیف ویژه برای تحریک فروش.", "default": 1},
     {"key": "first_order", "n": 4, "group": "فروش", "title": "تخفیف اولین خرید",
@@ -56,8 +54,6 @@ FEATURES: list[dict[str, Any]] = [
      "desc": "تیکت درون ربات و سایت با شمارهٔ پیگیری و پاسخ ادمین.", "default": 1},
     {"key": "survey", "n": 18, "group": "پشتیبانی", "title": "نظرسنجی رضایت",
      "desc": "بعد از تحویل، امتیاز ۱ تا ۵ گرفته و میانگین در پنل نشان داده می‌شود.", "default": 1},
-    {"key": "waitlist", "n": 19, "group": "پشتیبانی", "title": "لیست انتظار موجودی",
-     "desc": "محصول ناموجود را دنبال می‌کند و با شارژ موجودی خبر می‌دهد.", "default": 1},
     {"key": "stock_alert", "n": 20, "group": "پشتیبانی", "title": "هشدار موجودی کم",
      "desc": "وقتی موجودی به آستانه برسد، ادمین در همان لحظه خبردار می‌شود.", "default": 1},
     {"key": "daily_digest", "n": 21, "group": "پشتیبانی", "title": "گزارش روزانه خودکار",
@@ -65,8 +61,6 @@ FEATURES: list[dict[str, Any]] = [
     # امنیت
     {"key": "rate_limit", "n": 22, "group": "امنیت", "title": "ضد اسپم و محدودیت نرخ",
      "desc": "از کلیک و پیام پشت‌سرهم جلوگیری می‌کند تا ربات و درگاه اذیت نشوند.", "default": 1},
-    {"key": "blacklist", "n": 23, "group": "امنیت", "title": "لیست سیاه کاربران",
-     "desc": "مسدودسازی فوری کاربر مزاحم با یک دستور، بدون حذف داده‌ها.", "default": 1},
     {"key": "audit_log", "n": 24, "group": "امنیت", "title": "لاگ کامل عملیات ادمین",
      "desc": "هر تأیید، رد، تغییر قیمت و تنظیم با نام و زمان ثبت می‌شود.", "default": 1},
     {"key": "fraud_guard", "n": 25, "group": "امنیت", "title": "سقف خرید روزانه",
@@ -74,8 +68,6 @@ FEATURES: list[dict[str, Any]] = [
     {"key": "backup_restore", "n": 26, "group": "امنیت", "title": "پشتیبان نسخه‌دار",
      "desc": "از دیتابیس نسخهٔ زمان‌دار نگه می‌دارد و آخرین نسخه‌ها را فهرست می‌کند.", "default": 1},
     # تجربه کاربر
-    {"key": "wishlist", "n": 27, "group": "تجربه", "title": "علاقه‌مندی‌ها",
-     "desc": "خریدار محصول را ذخیره می‌کند و از تخفیف/موجودی آن باخبر می‌شود.", "default": 1},
     {"key": "quick_buy", "n": 28, "group": "تجربه", "title": "خرید سریع",
      "desc": "خرید با یک خط: «/buy کد تعداد» بدون گشتن در منو.", "default": 1},
     {"key": "search", "n": 29, "group": "تجربه", "title": "جستجوی هوشمند محصول",
@@ -83,6 +75,9 @@ FEATURES: list[dict[str, Any]] = [
     {"key": "member_guard", "n": 30, "group": "تجربه", "title": "رصد ریزش ممبر",
      "desc": "تاریخ پایان ممبر هر خریدار ثبت و قبل از اتمام یادآوری می‌شود.", "default": 1},
 ]
+
+for _i, _f in enumerate(FEATURES, 1):
+    _f["n"] = _i
 
 BY_KEY = {f["key"]: f for f in FEATURES}
 
@@ -150,22 +145,6 @@ def _rules(db, key: str, fallback: str) -> list[tuple[int, int]]:
     return sorted(out)
 
 
-def loyalty_level(spend: int) -> tuple[str, str, int]:
-    """(کلید، عنوان، درصد) — آستانه‌ها با رشد فروشگاه قابل تغییرند ولی پیش‌فرض ثابت است."""
-    if spend >= 20_000_000:
-        return "gold", "🥇 طلایی", 7
-    if spend >= 5_000_000:
-        return "silver", "🥈 نقره‌ای", 4
-    if spend >= 1_000_000:
-        return "bronze", "🥉 برنزی", 2
-    return "basic", "🌱 تازه‌کار", 0
-
-
-def loyalty_of(db, uid: int) -> tuple[str, str, int]:
-    row = db.user(uid) if uid else None
-    return loyalty_level(int(row["spend"] or 0) if row else 0)
-
-
 def is_first_order(db, uid: int) -> bool:
     if not uid:
         return False
@@ -186,29 +165,20 @@ def golden_hour_active(db, ts: float | None = None) -> bool:
 
 
 def price_breakdown(db, uid: int, subtotal: int, qty: int = 1) -> dict[str, Any]:
-    """تخفیف‌های خودکار فعال را روی هم می‌گذارد (سقف ۴۵٪)."""
-    lines: list[tuple[str, int]] = []
+    """v2.0.0 — همهٔ قواعد تخفیف از موتور ۱۰۰ امکانی (features100) می‌آید."""
+    from . import features100 as f2
     subtotal = max(0, int(subtotal))
-    if enabled(db, "qty_tiers") and qty > 1:
-        best = 0
-        for need, pct in _rules(db, "qty_tier_rules", "3:2,5:4,10:7"):
-            if qty >= need:
-                best = max(best, pct)
-        if best:
-            lines.append((f"تخفیف تعداد ({qty} عدد)", best))
-    if enabled(db, "loyalty"):
-        key, title, pct = loyalty_of(db, uid)
-        if pct:
-            lines.append((f"سطح {title}", pct))
-    if enabled(db, "golden_hour") and golden_hour_active(db):
-        lines.append(("ساعت طلایی", _n(db, "golden_hour_pct", 5)))
-    if enabled(db, "first_order") and is_first_order(db, uid):
-        lines.append(("تخفیف اولین خرید", _n(db, "first_order_pct", 5)))
-    total_pct = min(45, sum(p for _, p in lines))
+    q = f2.quote(db, [{"product_id": 0, "title": "", "price": subtotal, "qty": 1}],
+                 uid=uid, qty_override=int(qty))
     return {
-        "pct": total_pct,
-        "discount": int(subtotal * total_pct / 100),
-        "lines": [{"title": t, "pct": p} for t, p in lines],
+        "pct": q["pct"],
+        "discount": q["discount"],
+        "lines": q["lines"],
+        "total": q["total"],
+        "fees": q["fees"],
+        "badges": q["badges"],
+        "blocked": q["blocked"],
+        "reason": q["reason"],
     }
 
 
@@ -220,8 +190,6 @@ def price_rules_text(db) -> str:
         out.append(f"ساعت طلایی {_s(db, 'golden_hour', '22-23')} → {_n(db, 'golden_hour_pct', 5)}٪")
     if enabled(db, "first_order"):
         out.append(f"اولین خرید → {_n(db, 'first_order_pct', 5)}٪")
-    if enabled(db, "loyalty"):
-        out.append("سطح‌ها: ۱م/۵م/۲۰م تومان → ۲/۴/۷٪")
     return "\n".join(out) or "—"
 
 
@@ -457,8 +425,9 @@ def refund_decide(db, oid: int, approve: bool, admin_id: int | None = None) -> t
 def priority_of(db, uid: int, total: int = 0) -> int:
     if not enabled(db, "priority_queue"):
         return 0
-    key, _title, pct = loyalty_of(db, uid) if uid else ("basic", "", 0)
-    base = {"gold": 3, "silver": 2, "bronze": 1}.get(key, 0)
+    row = db.user(uid) if uid else None
+    spend = int(row["spend"] or 0) if row else 0
+    base = 3 if spend >= 20_000_000 else 2 if spend >= 5_000_000 else 1 if spend >= 1_000_000 else 0
     if total >= 1_000_000:
         base += 1
     return base
@@ -517,29 +486,9 @@ def survey_avg(db) -> float:
 
 
 # ── ۱۹ و ۲۰: لیست انتظار و موجودی ─────────────────────────────────────────
-def waitlist_add(db, uid: int, pid: int) -> bool:
-    if not enabled(db, "waitlist"):
-        return False
-    db.x("INSERT OR IGNORE INTO waitlist(user_id,product_id,created_at) VALUES(?,?,?)",
-         (uid, pid, _now()))
-    return True
 
 
-def waitlist_drop(db, uid: int, pid: int) -> None:
-    db.x("DELETE FROM waitlist WHERE user_id=? AND product_id=?", (uid, pid))
 
-
-def waitlist_users(db, pid: int) -> list[int]:
-    return [int(r["user_id"]) for r in
-            db.q("SELECT user_id FROM waitlist WHERE product_id=? AND notified=0", (pid,))]
-
-
-def waitlist_clear(db, pid: int) -> None:
-    db.x("UPDATE waitlist SET notified=1 WHERE product_id=?", (pid,))
-
-
-def waitlisted(db, uid: int, pid: int) -> bool:
-    return bool(db.one("SELECT 1 FROM waitlist WHERE user_id=? AND product_id=?", (uid, pid)))
 
 
 def low_stock_list(db, threshold: int | None = None) -> list[Any]:
@@ -609,20 +558,8 @@ def reset_rate(uid: int | None = None) -> None:
 
 
 # ── ۲۳: لیست سیاه ─────────────────────────────────────────────────────────
-def blacklisted(db, uid: int) -> bool:
-    if not enabled(db, "blacklist"):
-        return False
-    row = db.user(uid)
-    return bool(row and row["blocked"])
 
 
-def set_blacklist(db, uid: int, on: bool) -> None:
-    if not db.user(uid):
-        db.touch_user({"id": int(uid), "first_name": ""})
-    db.x("UPDATE users SET blocked=? WHERE user_id=?", (1 if on else 0, uid))
-
-
-# ── ۲۴: لاگ ادمین ─────────────────────────────────────────────────────────
 def audit(db, admin_id: int | None, action: str, detail: str = "") -> None:
     db.x("INSERT INTO audit(admin_id,action,detail,created_at) VALUES(?,?,?,?)",
          (admin_id, action, (detail or "")[:500], _now()))
@@ -680,22 +617,7 @@ def backup_list(db) -> list[dict[str, Any]]:
 
 
 # ── ۲۷ تا ۲۹: تجربه کاربر ─────────────────────────────────────────────────
-def wishlist_toggle(db, uid: int, pid: int) -> bool:
-    if not enabled(db, "wishlist"):
-        return False
-    if db.is_favorite(uid, pid):
-        db.del_favorite(uid, pid)
-        return False
-    db.add_favorite(uid, pid)
-    return True
 
-
-def wishlist_of(db, uid: int) -> list[Any]:
-    return db.favorites(uid)
-
-
-def wishlist_fans(db, pid: int) -> list[int]:
-    return [int(r["user_id"]) for r in db.q("SELECT user_id FROM favorites WHERE product_id=?", (pid,))]
 
 
 def parse_buy(text: str) -> tuple[str, int]:
@@ -788,7 +710,6 @@ def summary(db) -> dict[str, Any]:
         "items": listing(db),
         "survey": survey_stats(db),
         "open_tickets": len(ticket_list(db)),
-        "waitlist": db.one("SELECT COUNT(*) AS c FROM waitlist")["c"],
         "subs": db.one("SELECT COUNT(*) AS c FROM subs WHERE status='active'")["c"],
         "gift_cards": db.one("SELECT COUNT(*) AS c FROM gift_cards")["c"],
         "audit": [dict(r) for r in audit_log(db, 12)],

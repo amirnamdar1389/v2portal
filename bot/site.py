@@ -24,6 +24,7 @@ from typing import Any
 from . import emoji as emoji_lib
 from . import aban as aban_lib
 from . import features as feat_lib
+from . import features100 as f2_lib
 from . import ui
 from .api import Api, TelegramError
 
@@ -298,7 +299,7 @@ def catalog(store: Any) -> dict[str, Any]:
 
 def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
              items: list[dict[str, Any]], method: str = "card", note: str = "",
-             recipient: str = "") -> dict[str, Any]:
+             recipient: str = "", terms: bool = False, phone: str = "") -> dict[str, Any]:
     """Create one order per cart line — same rows the bot uses."""
     if not items:
         return {"ok": False, "error": "empty"}
@@ -319,6 +320,10 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
         buyer_username = buyer["username"] or ""
         buyer_name = buyer["first_name"] or ""
 
+    safe, reason = f2_lib.validate_checkout(store, {"terms": terms, "phone": phone, "note": note})
+    if not safe:
+        return {"ok": False, "error": "checkout_blocked", "hint": reason}
+
     target = str((items[0] or {}).get("target") or "") if items else ""
     if target and len(target) > 120:
         target = target[:120]
@@ -333,28 +338,38 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
             continue
         if int(product["requires_target"] or 0) and not target:
             return {"ok": False, "error": "target_required", "hint": "آیدی یا لینک کانال/گروه را وارد کنید."}
-        if feat_lib.enabled(store, "blacklist") and tg_id and feat_lib.blacklisted(store, tg_id):
-            return {"ok": False, "error": "blocked"}
-        if feat_lib.enabled(store, "fraud_guard") and tg_id:
-            allowed, count, cap = feat_lib.fraud_ok(store, tg_id)
-            if not allowed:
-                return {"ok": False, "error": "daily_limit", "hint": f"سقف خرید روزانه ({cap}) پر شده است."}
+        guard_ok, guard_err = f2_lib.security_check(store, tg_id or 0, kind="order")
+        if not guard_ok:
+            hint = {"daily_cap": "سقف خرید روزانه پر شده است.",
+                    "rate_limited": "کمی صبر کنید و دوباره تلاش کنید."}.get(guard_err, "")
+            return {"ok": False, "error": guard_err, "hint": hint}
+        if f2_lib.duplicate_order(store, tg_id or 0, pid, qty):
+            return {"ok": False, "error": "duplicate_order",
+                    "hint": "همین سفارش چند لحظه پیش ثبت شده است."}
         unit = price_of(store, product)
         amount = unit * qty
         title = product["title_fa"]
-        promo = feat_lib.price_breakdown(store, tg_id, amount, qty)
-        discount = promo["discount"]
+        promo = f2_lib.quote(store, [{"product_id": pid, "title": title, "price": unit, "qty": qty}],
+                             uid=tg_id or 0, method=method)
+        if promo["blocked"]:
+            return {"ok": False, "error": promo["blocked"], "hint": promo["reason"]}
+        discount = promo["discount"] + promo["fee_total"]
         oid = store.create_order(
             code=store.new_code(), user_id=tg_id or 0, product_id=pid, title=title, qty=qty,
-            amount=amount, stars=0, total=max(0, amount - discount), method=method, status="pending",
+            amount=amount, stars=0, total=max(0, promo["total"]), method=method, status="pending",
             note=(note or "")[:160], coupon=None, discount=discount,
             gift=1 if recipient else 0, recipient=recipient, buyer_username=buyer_username,
-            source="site", account_id=int(account["id"] or 0),
-            target=target, priority=feat_lib.priority_of(store, tg_id, amount),
+            source="app" if str((items[0] or {}).get("source") or "") == "app" else "site",
+            account_id=int(account["id"] or 0),
+            target=target, priority=max(feat_lib.priority_of(store, tg_id, amount),
+                                        1 if (items[0] or {}).get("priority") else 0),
         )
         order = store.order(oid)
+        plan = f2_lib.order_plan(store, dict(order))
         created.append({"id": oid, "code": order["code"], "title": title, "qty": qty,
-                        "total": int(order["total"]), "discount": discount})
+                        "total": int(order["total"]), "discount": discount,
+                        "eta_hours": plan["eta_hours"], "tags": plan["tags"],
+                        "track": plan["track_link"]})
         notify_new_order(store, cfg, api, order, "site")
 
     if not created:
