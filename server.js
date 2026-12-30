@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -504,6 +504,16 @@ const server = http.createServer(async (req, res) => {
   });
 
   try {
+    // ---- v1.6.0 PAYEXA: buyer return + server-to-server notification ----
+    if (pathname === '/api/pay/pexn') {
+      return await handlePexnReturn(req, res);
+    }
+    if (pathname === '/pay/result') {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      return await serveStatic(req, res, '/pay.html');
+    }
+
     // ---- API ----
     if (pathname.startsWith('/api/shop/')) {
       return await handleShop(req, res, pathname);
@@ -1154,6 +1164,54 @@ async function readLeads(limit) {
   } catch {
     return { total: 0, rows: [] };
   }
+}
+
+/* ==================================================================== */
+/*  v1.6.0 — PAYEXA auto-verify gateway (pexn.ir)                       */
+/*  The bot service verifies every payment with the API key; this route */
+/*  only relays the buyer's return and the server-to-server webhook.    */
+/* ==================================================================== */
+
+async function handlePexnReturn(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  let body = {};
+  let raw = '';
+  if (req.method === 'POST') {
+    try {
+      raw = await readBody(req, 64 * 1024);
+      body = raw ? JSON.parse(raw) : {};
+    } catch {
+      body = {};
+    }
+  }
+  const paymentId = String(url.searchParams.get('payment_id') || body.payment_id || '').slice(0, 80);
+  const orderRef = String(url.searchParams.get('order_id') || body.order_id || '').slice(0, 100);
+  const status = String(url.searchParams.get('status') || body.status || '').slice(0, 20);
+
+  if (!paymentId && !orderRef) {
+    if (req.method === 'POST') return sendText(res, 400, 'missing payment_id');
+    return res.writeHead(303, { Location: '/pay/result?state=invalid' }).end();
+  }
+
+  const out = await shopCall('/site/pexn/callback', {
+    payment_id: paymentId,
+    order_id: orderRef,
+    status,
+    raw,
+    signature: String(req.headers['x-payexa-signature'] || ''),
+    event: String(req.headers['x-payexa-event'] || '')
+  });
+
+  // server-to-server webhook: PAYEXA retries until it sees a 2xx
+  if (req.method === 'POST') {
+    return sendJson(res, out.status === 200 ? 200 : out.status, out.json, req);
+  }
+
+  const state = (out.json && (out.json.state || out.json.error)) || 'pending';
+  const code = (out.json && out.json.code) || orderRef || '';
+  const qs = new URLSearchParams({ state: String(state).slice(0, 24), code: String(code).slice(0, 40) });
+  res.writeHead(303, { Location: `/pay/result?${qs.toString()}`, 'Cache-Control': 'no-store' });
+  return res.end();
 }
 
 /* ==================================================================== */

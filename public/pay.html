@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060c">
+<meta name="robots" content="noindex, nofollow">
+<title>نتیجه پرداخت · دیجیتال ایکس‌ش</title>
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-800-normal.woff2') format('woff2');font-weight:800;font-display:swap}
+:root{--ink:#eaf1ff;--muted:#9fb0cc;--line:rgba(255,255,255,.1);--ok:#3ddc97;--warn:#ffc857;--bad:#ff6b81}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;color:var(--ink);
+ font-family:Vazirmatn,system-ui,Tahoma,sans-serif;line-height:2;
+ background:radial-gradient(60% 45% at 85% -10%,rgba(91,139,255,.3),transparent 70%),
+ radial-gradient(45% 40% at 5% 20%,rgba(77,211,255,.16),transparent 70%),#05060c}
+.card{max-width:520px;width:100%;padding:34px 28px;border-radius:26px;border:1px solid var(--line);
+ background:linear-gradient(165deg,rgba(255,255,255,.08),rgba(255,255,255,.02));
+ box-shadow:0 26px 70px rgba(0,0,0,.5);backdrop-filter:blur(20px);text-align:center}
+.icon{width:74px;height:74px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:2rem}
+.icon.paid{background:radial-gradient(circle,rgba(61,220,151,.35),rgba(61,220,151,.06));border:1px solid rgba(61,220,151,.5)}
+.icon.pending{background:radial-gradient(circle,rgba(255,200,87,.3),rgba(255,200,87,.05));border:1px solid rgba(255,200,87,.5)}
+.icon.expired,.icon.canceled,.icon.invalid{background:radial-gradient(circle,rgba(255,107,129,.3),rgba(255,107,129,.05));border:1px solid rgba(255,107,129,.5)}
+h1{font-size:1.25rem;margin:0 0 8px}
+p{color:var(--muted);font-size:.87rem;margin:0 0 10px}
+code{background:rgba(255,255,255,.08);padding:2px 8px;border-radius:7px;direction:ltr;display:inline-block;font-size:.82rem}
+.actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+a.btn{padding:11px 18px;border-radius:13px;font-weight:800;font-size:.85rem;text-decoration:none}
+a.primary{background:linear-gradient(120deg,#4dd3ff,#5b8bff);color:#04121f}
+a.ghost{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink)}
+.foot{position:fixed;inset-inline:0;bottom:14px;text-align:center;color:var(--muted);font-size:.72rem}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon pending" id="icon">⏳</div>
+  <h1 id="title">در حال بررسی پرداخت…</h1>
+  <p id="desc">نتیجهٔ پرداخت شما از درگاه پی‌اکسا دریافت و به‌صورت خودکار تأیید می‌شود.</p>
+  <p id="code-line"></p>
+  <div class="actions">
+    <a class="btn primary" href="/account">سفارش‌های من</a>
+    <a class="btn ghost" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">پشتیبانی تلگرام</a>
+  </div>
+</div>
+<div class="foot">DigitalXSh · تأیید خودکار پرداخت با پی‌اکسا</div>
+<script>
+'use strict';
+const q = new URLSearchParams(location.search);
+const state = (q.get('state') || 'pending').toLowerCase();
+const code = q.get('code') || '';
+const map = {
+  paid: ['paid', '✅', 'پرداخت با موفقیت انجام شد', 'سفارش شما تأیید شد و جزئیات تحویل به ربات/ایمیل شما ارسال می‌شود.'],
+  pending: ['pending', '⏳', 'در انتظار تأیید واریز', 'اگر همین حالا پرداخت کرده‌اید، چند لحظه بعد صفحه را تازه کنید؛ تشخیص واریز خودکار است.'],
+  expired: ['expired', '⌛️', 'مهلت پرداخت تمام شد', 'پرداختی ثبت نشد. می‌توانید سفارش تازه‌ای ثبت کنید یا کارت‌به‌کارت بزنید.'],
+  canceled: ['canceled', '✖️', 'پرداخت لغو شد', 'اگر مبلغی کم شده باشد طبق روال بانکی بازمی‌گردد.'],
+  invalid: ['invalid', '⚠️', 'لینک نامعتبر است', 'این نشانی مربوط به پرداخت نیست.'],
+  payment_not_found: ['invalid', '⚠️', 'پرداخت پیدا نشد', 'شناسهٔ پرداخت در سامانه نیست.'],
+  gateway_off: ['invalid', '⚠️', 'درگاه موقتاً خاموش است', 'لطفاً کارت‌به‌کارت کنید یا بعداً تلاش کنید.']
+};
+const [cls, icon, title, desc] = map[state] || map.pending;
+document.getElementById('icon').className = 'icon ' + cls;
+document.getElementById('icon').textContent = icon;
+document.getElementById('title').textContent = title;
+document.getElementById('desc').textContent = desc;
+if (code) document.getElementById('code-line').innerHTML = 'کد سفارش: <code>' + code + '</code>';
+if (state === 'pending') setTimeout(() => location.reload(), 8000);
+</script>
+</body>
+</html>

@@ -12,6 +12,7 @@ from collections import defaultdict, deque
 from typing import Any
 
 from . import emoji as emoji_lib
+from . import pexn as pexn_lib
 from . import ui
 from .api import Api, TelegramError, esc
 from .rates import Rates
@@ -32,6 +33,7 @@ class BotApp:
     def __init__(self, api: Api, store: Store, cfg: dict[str, Any] | None = None):
         self.api = api
         self.db = store
+        self.join_cache: dict[int, tuple[float, bool]] = {}
         self.cfg = cfg or {}
         self.hits: dict[int, deque] = defaultdict(lambda: deque(maxlen=12))
         self.bot_username = (self.cfg.get("bot_username") or "").lstrip("@")
@@ -196,6 +198,8 @@ class BotApp:
         # v1.4.0 — live rates + price-alert workers (daemon, never block polling)
         threading.Thread(target=self.rates_loop, name="rates", daemon=True).start()
         threading.Thread(target=self.alert_loop, name="alerts", daemon=True).start()
+        # v1.6.0 — expire unpaid orders + keep the catalog up to date
+        threading.Thread(target=self.orders_loop, name="orders", daemon=True).start()
         offset = int(self.db.setting("update_offset", "0") or 0)
         backoff = 2
         while True:
@@ -226,28 +230,105 @@ class BotApp:
     def money(self, amount: int, lang: str) -> str:
         return ui.fmt_money(amount, lang)
 
-    def is_member(self, uid: int) -> bool:
-        if self.db.setting("force_join") != "1":
+    @staticmethod
+    def normalize_channel(raw: str) -> tuple[str, str]:
+        """Accept @name / name / t.me/name / -100… and return (chat_id, join_url).
+
+        v1.6.0 — the old code passed the raw setting straight to getChatMember,
+        so pasting a t.me link or an invite link silently broke the gate.
+        """
+        value = str(raw or "").strip()
+        if not value:
+            return "", ""
+        invite = ""
+        low = value.lower()
+        if "t.me/" in low or "telegram.me/" in low or "telegram.dog/" in low:
+            tail = value.split("/", 3)[-1] if value.count("/") >= 3 else value.split("/")[-1]
+            tail = tail.split("?")[0].strip()
+            if tail.startswith("+") or tail.startswith("joinchat"):
+                invite = value if value.startswith("http") else f"https://{value.lstrip('/')}"
+                return "", invite
+            value = tail
+        if value.startswith("https://") or value.startswith("http://"):
+            invite = value
+            value = ""
+        if value.startswith("@"):
+            value = value[1:]
+        if not value:
+            return "", invite
+        if value.lstrip("-").isdigit():
+            return value, invite or f"https://t.me/+{value.lstrip('-')}"
+        return f"@{value}", invite or f"https://t.me/{value}"
+
+    def is_member(self, uid: int, fresh: bool = False) -> bool:
+        if self.db.setting("force_join", "0") != "1":
             return True
-        channel = self.db.setting("channel_id")
-        if not channel:
+        chat_id, invite_only = self.normalize_channel(self.db.setting("channel_id", ""))
+        if not chat_id:
+            # invite link or empty setting: Telegram cannot tell us membership
+            if invite_only:
+                self.db.set_setting("force_join_broken", "1")
             return True
+        if not fresh:
+            cached = self.join_cache.get(uid)
+            ttl = int(self.db.setting("force_join_cache", "120") or 120)
+            if cached and time.time() - cached[0] < ttl:
+                return cached[1]
         try:
-            res = self.api.get_chat_member(channel, uid)
-            return res.get("status") in ("creator", "administrator", "member")
-        except TelegramError:
-            return True  # never lock users out because of API hiccups
+            res = self.api.get_chat_member(chat_id, uid)
+            status = res.get("status")
+            ok = status in ("creator", "administrator", "member")
+            if status == "restricted":
+                ok = bool(res.get("is_member"))
+            if ok:
+                # only positive results are cached: after a user joins, the very
+                # next tap must let them in (no stale “not a member” window).
+                self.join_cache[uid] = (time.time(), True)
+            else:
+                self.join_cache.pop(uid, None)
+            if self.db.setting("force_join_broken", "0") == "1":
+                self.db.set_setting("force_join_broken", "0")
+            return ok
+        except TelegramError as exc:
+            desc = str(getattr(exc, "description", "") or exc).lower()
+            # the user simply is not in the chat yet
+            if "user not found" in desc or "participant" in desc:
+                self.join_cache.pop(uid, None)
+                return False
+            # bot is not an admin / chat not found → never lock users out, but tell admins
+            log.warning("force-join check failed for %s: %s", chat_id, exc)
+            if self.db.setting("force_join_broken", "0") != "1":
+                self.db.set_setting("force_join_broken", "1")
+                self.db.set_setting("force_join_error", desc[:300])
+                self.notify_join_broken(chat_id, desc)
+            return True
+
+    def notify_join_broken(self, chat_id: str, desc: str) -> None:
+        text = (f"⚠️ <b>بررسی عضویت اجباری کار نمی‌کند</b>\n"
+                f"کانال: <code>{esc(chat_id)}</code>\nعلت: {esc(desc[:200])}\n"
+                f"ربات را در کانال <b>ادمین</b> کنید (دسترسی «دیدن اعضا»)، "
+                f"یا از /fixjoin برای عیب‌یابی استفاده کنید.")
+        for admin in self.db.admins():
+            try:
+                self.api.send_message(admin, text, ui.kb([ui.btn(ui.T("fa", "fixjoin_btn"), "adm:joindiag")]))
+            except TelegramError:
+                pass
+
+    def join_url(self) -> str:
+        setting = (self.db.setting("channel_link", "") or "").strip()
+        if setting:
+            return setting if setting.startswith("http") else f"https://t.me/{setting.lstrip('@')}"
+        _chat, invite = self.normalize_channel(self.db.setting("channel_id", ""))
+        return invite or "https://t.me/"
 
     def gate(self, uid: int, lang: str) -> bool:
         if self.is_member(uid):
             return True
-        channel = self.db.setting("channel_id")
-        link = channel if str(channel).startswith("@") else channel
-        url = f"https://t.me/{str(link).lstrip('@')}"
         self.api.send_message(
             uid,
-            ui.T(lang, "must_join", channel=esc(link)),
-            ui.kb([ui.url_btn(ui.T(lang, "join_btn"), url)], [ui.btn(ui.T(lang, "joined_btn"), "join:check")]),
+            ui.T(lang, "must_join", channel=esc(self.db.setting("channel_id", ""))),
+            ui.kb([ui.url_btn(ui.T(lang, "join_btn"), self.join_url())],
+                  [ui.btn(ui.T(lang, "joined_btn"), "join:check", style="success")]),
         )
         return False
 
@@ -282,6 +363,9 @@ class BotApp:
             if row["blocked"]:
                 return self.api.send_message(uid, ui.T(lang, "banned"))
             self.db.set_state(uid, None)
+            # v1.6.0 — PAYEXA returns buyers with /start pay_<payment_id>
+            if text.startswith("/start pay_"):
+                return self.pexn_return(uid, text[len("/start pay_"):].strip())
             return self.show_home(uid, lang, row)
 
         if text in ("/admin", "/panel"):
@@ -328,6 +412,10 @@ class BotApp:
             return self.api.send_message(uid, ui.T(lang, "search_prompt"), ui.kb(ui.back_row(lang)))
         if text.startswith("/send"):
             return self.admin_send_cmd(uid, lang, text)
+        if text.startswith("/pexn"):
+            return self.admin_pexn(uid, lang, text[5:].strip())
+        if text.startswith("/fixjoin"):
+            return self.admin_join_diag(uid, lang)
         if text == "/backup":
             return self.admin_backup(uid, lang)
         if text == "/maintenance":
@@ -525,6 +613,8 @@ class BotApp:
         if order["stars"] and self.stars_pay_allowed(order):
             rows.append([ui.btn(ui.T(lang, "pay_stars") + f" ({order['stars']}⭐)",
                                 f"po:{order['id']}:stars")])
+        if self.db.setting("pexn_enabled", "0") == "1" and order["total"] > 0:
+            rows.append([ui.btn(ui.T(lang, "pay_pexn"), f"po:{order['id']}:pexn", style="success")])
         rows.append([ui.btn(ui.T(lang, "pay_card"), f"po:{order['id']}:card", style="primary")])
         rows.append([ui.btn(ui.T(lang, "pay_gram"), f"po:{order['id']}:gram")])
         if self.db.setting("usdt_trc20"):
@@ -640,6 +730,9 @@ class BotApp:
             self.notify_admins_new_order(self.db.order(oid), approved=True)
             self.reward_referrer(self.db.order(oid))
             return
+
+        if method == "pexn":
+            return self.start_pexn(uid, lang, order)
 
         if method == "card":
             text = ui.T(lang, "card_instructions", total=esc(self.money(order["total"], lang)),
@@ -1087,6 +1180,234 @@ class BotApp:
                 log.warning("alert loop: %s", exc)
             time.sleep(30)
 
+    # ═══════════════════════════════════════════ v1.6.0 PAYEXA (auto-verify)
+    def pexn_client(self):
+        return pexn_lib.client_from(self.db, self.cfg)
+
+    def pexn_ready(self) -> tuple[bool, str]:
+        if self.db.setting("pexn_enabled", "0") != "1":
+            return False, ui.T("fa", "pexn_off")
+        if not pexn_lib.client_from(self.db, self.cfg):
+            return False, ui.T("fa", "pexn_no_key")
+        if not pexn_lib.callback_base(self.db, self.cfg):
+            return False, ui.T("fa", "pexn_no_callback")
+        return True, ""
+
+    def start_pexn(self, uid: int, lang: str, order) -> None:
+        """Create a PAYEXA payment and hand the buyer a one-tap pay button."""
+        ok, why = self.pexn_ready()
+        if not ok:
+            return self.api.send_message(uid, why, ui.kb(ui.back_row(lang, "shop")))
+        client = self.pexn_client()
+        callback = pexn_lib.callback_base(self.db, self.cfg)
+        return_url = ""
+        if self.db.setting("pexn_return_to_bot", "1") == "1" and self.bot_username:
+            return_url = f"https://t.me/{self.bot_username}"
+        minutes = max(5, int(self.db.setting("order_ttl_min", "45") or 45))
+        description = f"سفارش {order['code']} · {order['title']} × {order['qty']}"
+        try:
+            data = client.create_toman(
+                int(order["total"]), order["code"], callback, description=description,
+                return_url=return_url,
+                metadata={"order_id": order["id"], "user_id": uid, "code": order["code"]},
+            )
+        except pexn_lib.PexnError as exc:
+            log.warning("pexn create failed: %s", exc)
+            return self.api.send_message(
+                uid, ui.T(lang, "pexn_error", message=esc(exc.hint)), ui.kb(ui.back_row(lang, "shop")))
+        payment_id = str(data.get("payment_id") or "")
+        if not payment_id:
+            return self.api.send_message(uid, ui.T(lang, "pexn_error", message="پاسخ درگاه ناقص بود"),
+                                         ui.kb(ui.back_row(lang, "shop")))
+        self.db.add_payment(order["id"], payment_id, int(order["total"]),
+                            int(data.get("payable_amount_toman") or 0), data)
+        self.db.x("UPDATE orders SET method='pexn' WHERE id=?", (order["id"],))
+        self.db.add_event(order["id"], "pending", "pexn created")
+        link = pexn_lib.Pexn.pick_link(data)
+        text = ui.T(
+            lang, "pexn_pay",
+            code=esc(order["code"]),
+            amount=esc(self.money(order["total"], lang)),
+            payable=esc(f"{int(data.get('payable_amount_toman') or 0):,}"),
+            card=esc((data.get("card") or {}).get("number") or "—"),
+            holder=esc((data.get("card") or {}).get("holder_name") or "—"),
+            minutes=minutes,
+        )
+        rows = [[ui.url_btn(ui.T(lang, "pexn_pay_btn"), link, style="success")],
+                [ui.btn(ui.T(lang, "pexn_check_btn"), f"pay:check:{order['id']}", style="primary")],
+                ui.back_row(lang, "shop")]
+        self.api.send_message(uid, text, ui.kb(*rows))
+        if self.db.setting("pexn_show_card", "1") != "1":
+            return
+        return
+
+    def check_pexn(self, uid: int, lang: str, oid: int, silent: bool = False) -> bool:
+        """Verify a PAYEXA payment. Delivers only on first_verification."""
+        order = self.db.order(oid)
+        if not order:
+            return False
+        if order["user_id"] not in (uid, 0):
+            return False
+        payment = self.db.payment_for_order(oid)
+        client = self.pexn_client()
+        if not payment or not client:
+            if not silent:
+                self.api.send_message(uid, ui.T(lang, "pexn_not_found"), ui.kb(ui.back_row(lang)))
+            return False
+        try:
+            data = client.verify(payment["payment_id"])
+        except pexn_lib.PexnError as exc:
+            if exc.code in ("PAYMENT_NOT_PAID", "PAYMENT_EXPIRED"):
+                self.db.set_payment_status(payment["payment_id"],
+                                           "expired" if exc.code == "PAYMENT_EXPIRED" else "pending")
+                if not silent:
+                    self.api.send_message(
+                        uid, ui.T(lang, "pexn_pending" if exc.code == "PAYMENT_NOT_PAID" else "pexn_expired"),
+                        ui.kb([ui.btn(ui.T(lang, "pexn_check_btn"), f"pay:check:{oid}", style="primary")],
+                              ui.back_row(lang, "shop")))
+                return False
+            log.warning("pexn verify failed: %s", exc)
+            if not silent:
+                self.api.send_message(uid, ui.T(lang, "pexn_error", message=esc(exc.hint)))
+            return False
+        if str(data.get("status")) != "paid" or not data.get("first_verification"):
+            already = self.db.payment(payment["payment_id"])
+            if already and already["status"] == "paid":
+                if not silent:
+                    self.api.send_message(uid, ui.T(lang, "pexn_already", code=esc(order["code"])))
+                return True
+            if not silent:
+                self.api.send_message(uid, ui.T(lang, "pexn_pending"),
+                                      ui.kb([ui.btn(ui.T(lang, "pexn_check_btn"), f"pay:check:{oid}")]))
+            return False
+        self.mark_paid(order, payment["payment_id"], data)
+        return True
+
+    def mark_paid(self, order, payment_id: str, data: dict | None = None) -> None:
+        """Deliver an order exactly once (safe to call from callback, /start, panel)."""
+        if not order:
+            return
+        if order["status"] == "approved":
+            return
+        self.db.set_payment_status(payment_id, "paid",
+                                   int((data or {}).get("payable_amount_toman") or 0) or None)
+        self.db.set_order_status(order["id"], "approved", 0)
+        order = self.db.order(order["id"])
+        user = self.db.user(order["user_id"])
+        lang = self.lang_of(user)
+        delivery = order["title"]
+        product = self.db.product(order["product_id"]) if order["product_id"] else None
+        if product and product["delivery_fa"]:
+            delivery = product["delivery_fa"]
+        if order["user_id"]:
+            try:
+                self.api.send_message(order["user_id"],
+                                      ui.T(lang, "order_approved", code=order["code"], delivery=esc(delivery)))
+            except TelegramError:
+                pass
+        self.notify_admins_new_order(order, approved=True)
+        self.report_order(order, "paid")
+        self.reward_referrer(order)
+        self.db.add_event(order["id"], "approved", f"pexn {payment_id[:10]}")
+
+    def pexn_return(self, uid: int, payment_id: str) -> None:
+        """Handle the deep link https://t.me/<bot>?start=pay_<payment_id>."""
+        payment = self.db.payment(payment_id)
+        lang = self.lang_of(self.db.user(uid))
+        if not payment:
+            return self.api.send_message(uid, ui.T(lang, "pexn_not_found"), ui.kb(ui.back_row(lang)))
+        order = self.db.order(payment["order_id"])
+        if not order or order["user_id"] != uid:
+            return self.api.send_message(uid, ui.T(lang, "error"), ui.kb(ui.back_row(lang)))
+        if self.check_pexn(uid, lang, order["id"]):
+            return
+        self.api.send_message(uid, ui.T(lang, "pexn_return_hint", code=esc(order["code"])),
+                              ui.kb([ui.btn(ui.T(lang, "pexn_check_btn"), f"pay:check:{order['id']}")],
+                                    ui.back_row(lang)))
+
+    def admin_pexn(self, uid: int, lang: str, arg: str = "") -> None:
+        if not self.db.is_admin(uid):
+            return
+        arg = (arg or "").strip().lower()
+        if arg in ("on", "off"):
+            self.db.set_setting("pexn_enabled", "1" if arg == "on" else "0")
+            return self.api.send_message(uid, ui.T(lang, "pexn_toggled", state=arg))
+        if arg == "test":
+            client = self.pexn_client()
+            if not client:
+                return self.api.send_message(uid, ui.T(lang, "pexn_no_key"))
+            try:
+                data = client.ping()
+            except pexn_lib.PexnError as exc:
+                return self.api.send_message(uid, ui.T(lang, "pexn_error", message=esc(exc.hint)))
+            return self.api.send_message(
+                uid, ui.T(lang, "pexn_test_ok",
+                          fee=esc(str(data.get("wallet_fee_toman", "0"))),
+                          kind=esc(str(data.get("merchant_type", "—"))),
+                          testnet="✅" if data.get("testnet") else "—"))
+        enabled = self.db.setting("pexn_enabled", "0") == "1"
+        stats = self.db.payment_stats()
+        paid = stats.get("paid", {}).get("count", 0)
+        self.api.send_message(
+            uid,
+            ui.T(lang, "pexn_admin",
+                 state=ui.T(lang, "on" if enabled else "off"),
+                 sandbox=ui.T(lang, "on" if self.db.setting("pexn_sandbox", "0") == "1" else "off"),
+                 api_key="✅" if self.db.setting("pexn_api_key", "") else "—",
+                 callback=esc(pexn_lib.callback_base(self.db, self.cfg) or "—"),
+                 paid=paid, total=stats.get("all") or 0),
+            ui.kb([ui.btn(ui.T(lang, "pexn_test_btn"), "adm:pexn:test", style="primary")],
+                  [ui.btn(ui.T(lang, "pexn_on_btn"), "adm:pexn:on", style="success"),
+                   ui.btn(ui.T(lang, "pexn_off_btn"), "adm:pexn:off", style="danger")],
+                  [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
+    def expire_orders(self) -> None:
+        minutes = int(self.db.setting("order_ttl_min", "45") or 45)
+        for order in self.db.stale_pending_orders(minutes):
+            if self.db.setting("pexn_enabled", "0") == "1" and order["method"] == "pexn":
+                payment = self.db.payment_for_order(order["id"])
+                if payment and payment["status"] == "pending":
+                    continue  # payment link may still be alive; Pexn expires it itself
+            self.db.set_order_status(order["id"], "rejected", 0)
+            self.db.add_event(order["id"], "rejected", "auto expired")
+            user = self.db.user(order["user_id"]) if order["user_id"] else None
+            if user:
+                try:
+                    self.api.send_message(order["user_id"],
+                                          ui.T(self.lang_of(user), "order_expired", code=order["code"]))
+                except TelegramError:
+                    pass
+
+    def auto_backup(self) -> None:
+        hours = int(self.db.setting("auto_backup_hours", "0") or 0)
+        if hours <= 0:
+            return
+        last = int(self.db.setting("auto_backup_last", "0") or 0)
+        if time.time() - last < hours * 3600:
+            return
+        self.db.set_setting("auto_backup_last", str(int(time.time())))
+        path = getattr(self.db, "path", "")
+        if not path or not os.path.exists(path):
+            return
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        for admin in self.db.admins():
+            try:
+                self.api.call("sendDocument", files={"document": (os.path.basename(path), raw)},
+                              chat_id=admin,
+                              caption=f"💾 پشتیبان خودکار · {time.strftime('%Y-%m-%d %H:%M')}")
+            except TelegramError as exc:
+                log.warning("auto backup failed for %s: %s", admin, exc)
+
+    def orders_loop(self) -> None:
+        while True:
+            try:
+                self.expire_orders()
+                self.auto_backup()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("orders loop: %s", exc)
+            time.sleep(300)
+
     # ═══════════════════════════════════════════ v1.5.0 user features
     def tier_of(self, uid: int) -> tuple[str, int]:
         row = self.db.user(uid)
@@ -1353,6 +1674,45 @@ class BotApp:
                               ui.kb([ui.btn("📦 " + ui.T(lang, "adm_products_btn"), "adm:prod")],
                                     [ui.btn(ui.T(lang, "menu_back"), "adm")]))
 
+    def admin_join_diag(self, uid: int, lang: str) -> None:
+        """v1.6.0 — explain *exactly* why the forced-join check fails."""
+        if not self.db.is_admin(uid):
+            return
+        raw = self.db.setting("channel_id", "")
+        chat_id, invite = self.normalize_channel(raw)
+        lines = [ui.T(lang, "joindiag_title"), ""]
+        lines.append(f"تنظیم: <code>{esc(raw or '—')}</code>")
+        lines.append(f"چت شناسایی‌شده: <code>{esc(chat_id or '—')}</code>")
+        if invite:
+            lines.append(f"لینک عضویت: {esc(invite)}")
+        state = "✅"
+        if not raw:
+            state, note = "✖", "کانال عضویت اجباری ثبت نشده است."
+        elif not chat_id:
+            state, note = "⚠️", ("لینک دعوت خصوصی است؛ تلگرام اجازهٔ بررسی عضویت نمی‌دهد. "
+                                "از شناسهٔ عمومی (@channel) یا آیدی -100… استفاده کنید.")
+        else:
+            try:
+                info = self.api.call("getChat", chat_id=chat_id)
+                title = info.get("title") or info.get("username") or ""
+                lines.append(f"کانال: {esc(title)}")
+            except TelegramError as exc:
+                state, note = "✖", f"ربات به کانال دسترسی ندارد: {exc.description}"
+            try:
+                member = self.api.get_chat_member(chat_id, uid)
+                lines.append(f"وضعیت شما در کانال: {esc(member.get('status'))}")
+            except TelegramError as exc:
+                state = "⚠️"
+                note = (f"getChatMember خطا داد: {esc(exc.description)} — "
+                        "ربات را ادمین کانال کنید و دسترسی «دیدن اعضا» بدهید.")
+        lines.append("")
+        lines.append(f"نتیجه: {state} {esc(note if 'note' in dir() else 'همه‌چیز درست است.')}")
+        buttons = [ui.btn(ui.T(lang, "joindiag_set"), "adm:set:channel_id"),
+                   ui.btn(ui.T(lang, "joindiag_link"), "adm:set:channel_link")]
+        self.api.send_message(uid, "\n".join(lines),
+                              ui.kb(buttons, [ui.btn(ui.T(lang, "joindiag_off"), "adm:set:force_join")],
+                                    [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
     def admin_site(self, uid: int, lang: str) -> None:
         url = self.db.setting("site_url") or self.cfg.get("site_url") or "https://digitalxsh.ir"
         site_orders = self.db.one("SELECT COUNT(*) c FROM orders WHERE source='site'")["c"]
@@ -1541,6 +1901,8 @@ class BotApp:
             return self.show_faq(uid, lang)
         if data == "faq":
             return self.show_faq(uid, lang)
+        if data.startswith("pay:check:"):
+            return self.check_pexn(uid, lang, int(data.split(":")[2]))
         if data.startswith("po:"):
             _, oid, method = data.split(":")
             return self.pay(uid, lang, int(oid), method)
@@ -1592,9 +1954,13 @@ class BotApp:
             self.api.send_message(uid, ui.T(new, "lang_set"), ui.main_menu(new, self.db.is_admin(uid)))
             return
         if data == "join:check":
-            if self.is_member(uid):
+            if self.is_member(uid, fresh=True):
                 return self.show_home(uid, lang, self.db.user(uid))
-            return self.api.send_message(uid, ui.T(lang, "not_joined"))
+            return self.api.send_message(
+                uid, ui.T(lang, "not_joined"),
+                ui.kb([ui.url_btn(ui.T(lang, "join_btn"), self.join_url())],
+                      [ui.btn(ui.T(lang, "joined_btn"), "join:check", style="success")],
+                      [ui.btn(ui.T(lang, "menu_support"), "support")]))
         if data.startswith("adm"):
             return self.handle_admin_callback(uid, lang, data)
 
@@ -1613,6 +1979,7 @@ class BotApp:
             [ui.btn(ui.T(lang, "adm_report_btn"), "adm:report"), ui.btn(ui.T(lang, "adm_bulk_btn"), "adm:bulk")],
             [ui.btn(ui.T(lang, "adm_lowstock_btn"), "adm:lowstock"), ui.btn(ui.T(lang, "adm_backup_btn"), "adm:backup")],
             [ui.btn(ui.T(lang, "adm_maint_btn"), "adm:maint"), ui.btn(ui.T(lang, "adm_site_btn"), "adm:site")],
+            [ui.btn(ui.T(lang, "adm_pexn_btn"), "adm:pexn:"), ui.btn(ui.T(lang, "fixjoin_btn"), "adm:joindiag")],
             [ui.btn(ui.T(lang, "menu_home"), "m")],
         ]
         self.api.send_message(uid, ui.T(lang, "adm_title"), ui.kb(*rows))
@@ -1719,6 +2086,10 @@ class BotApp:
             db.set_state(uid, "adm:report", {})
             return self.api.send_message(uid, ui.T(lang, "adm_report_prompt"),
                                          ui.kb([ui.btn(ui.T(lang, "menu_back"), "adm")]))
+        if data.startswith("adm:pexn:"):
+            return self.admin_pexn(uid, lang, data.split(":")[2])
+        if data == "adm:joindiag":
+            return self.admin_join_diag(uid, lang)
         if data == "adm:lowstock":
             return self.admin_low_stock(uid, lang)
         if data == "adm:backup":

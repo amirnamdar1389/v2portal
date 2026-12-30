@@ -14,7 +14,7 @@
 [![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-ready-A81D33?logo=debian&logoColor=white)](#نصب-یک-خطی)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-no%20521-F38020?logo=cloudflare&logoColor=white)](#کلادفلر-و-خطای-521)
 [![Bot](https://img.shields.io/badge/Telegram-@digitalxshagent-2AABEE?logo=telegram&logoColor=white)](https://t.me/digitalxshagent)
-[![Version](https://img.shields.io/badge/version-1.5.0-5b8bff)](#تغییرات-نسخه-۱۵۰)
+[![Version](https://img.shields.io/badge/version-1.6.0-5b8bff)](#تغییرات-نسخه-۱۶۰)
 [![Bot](https://img.shields.io/badge/Python%20bot-%2Fbot-3776AB?logo=python&logoColor=white)](BOT.md)
 [![Languages](https://img.shields.io/badge/languages-5%20FA%20EN%20AR%20KO%20ZH-b478ff)](#زبانها)
 
@@ -251,6 +251,7 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── assets/fonts/         # Vazirmatn + Manrope (self-host woff2)
 │   ├── assets/img/           # لوگو، فاوآیکون، تصویر OG، QR ربات
 │   ├── account.html          # 🛒 فروشگاه/حساب کاربری سایت (سبد، چک‌اوت، سفارش‌ها)
+│   ├── pay.html              # 💳 نتیجهٔ پرداخت پی‌اکسا
 │   ├── manage.html           # 🛠 پنل مدیریت فروش سایت (آمار، سفارش، محصول، کاربر، تنظیمات)
 │   ├── offline.html          # صفحه آفلاین PWA
 │   ├── manifest.webmanifest · sw.js · robots.txt · sitemap.xml
@@ -261,9 +262,11 @@ curl -s  https://YOUR_DOMAIN/healthz
 │   ├── app.py                 # روتر، جریان خرید، پرداخت‌ها، پنل ادمین
 │   ├── panel.py               # پنل وب /bot (setup + dashboard) + API مشترک سایت (/site/*)
 │   ├── site.py                # 🌐 پل سایت↔ربات: حساب‌ها (scrypt)، چک‌اوت، گزارش‌ها
+│   ├── pexn.py                # 💳 کلاینت پی‌اکسا: ایجاد/تأیید/استعلام/امضای وبهوک
 │   └── run.py                 # نقطه ورود سرویس digitalxsh-bot
 ├──          # 🧪 ۱۲۵ سنجه آفلاین ربات
-├── tests/test_site.py        # 🧪 ۳۹ سنجه حساب/سفارش/پنل سایت
+├── tests/test_site.py        # 🧪 ۵۴ سنجه حساب/سفارش/پنل سایت
+├── tests/test_pexn.py        # 🧪 ۲۸ سنجه درگاه پی‌اکسا
 ├── BOT.md                    # 📘 راهنمای کامل ربات + ۵۰ قابلیت
 ├── install.sh                # نصب تک‌دستوری (Node + systemd + nginx + فایروال + تست)
 ├── update.sh · uninstall.sh · backup.sh · doctor.sh   # 🩺 عیب‌یابی 521
@@ -298,6 +301,8 @@ docker compose up -d --build
 | `POST /api/shop/register` · `/login` · `/botcode` · `/logout` | حساب سایت (scrypt + نشست HttpOnly؛ کد ۶ رقمی ربات) |
 | `GET /api/shop/me` · `/orders` · `POST /api/shop/checkout` | پروفایل، تاریخچهٔ سفارش و ثبت سفارش از سایت |
 | `POST /api/shop/admin/login` + `/api/shop/admin/*` | پنل مدیریت فروش (نشست HMAC، همان رمز پنل ربات) |
+| `GET/POST /api/pay/pexn` | کال‌بک پی‌اکسا (بازگشت خریدار + اعلان سرور‌به‌سرور) — تأیید سمت سرور با کلید API |
+| `GET /pay/result` | نتیجهٔ پرداخت (موفق/در انتظار/منقضی) |
 
 نمونه:
 
@@ -320,6 +325,22 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `/etc/digitalxsh.env` (دسترسی ۶۰۰) نگه‌داری می‌شود
 
 ---
+
+## تغییرات نسخه ۱.۶.۰
+
+- **درگاه پرداخت با تأیید خودکار (پی‌اکسا)**: `bot/pexn.py` طبق مستندات رسمی — ایجاد پرداخت، تأیید
+  با `first_verification`، استعلام، کارمزد و بررسی امضای وبهوک؛ تحویل سفارش فقط یک‌بار
+- روش پرداخت «تأیید خودکار» در **ربات** و **سایت**؛ بازگشت خریدار با `/start pay_<payment_id>` و صفحهٔ
+  `/pay/result`؛ کال‌بک `/api/pay/pexn` برای هر دو حالت (مرورگر و سرور‌به‌سرور)
+- تنظیمات کامل در پنل `/bot` و تب جدید **«درگاه پی‌اکسا»** در `/manage` (کلید، sandbox، کال‌بک، تست اتصال،
+  جدول پرداخت‌ها)
+- محصولات تازه: **ممبر ۳ ماهه بدون ریزش** (۲۰۰٬۰۰۰ تومان هر عدد) و **کارت گرام** (۳۷٬۰۰۰ تومان هر اکانت)
+- **رفع خطای عضویت اجباری**: شناسایی درست `@name`/`t.me/…`/`-100…`/لینک دعوت، fail-open امن، کش نتایج مثبت،
+  دکمهٔ «تأیید عضویت» تازه، اطلاع به ادمین و دستور `/fixjoin`
+- قابلیت‌های تخصصی: **انقضای خودکار سفارش‌های پرداخت‌نشده**، **پشتیبان خودکار** دیتابیس، کارت وضعیت درگاه
+  در پنل ادمین، ترجمهٔ فارسی خطاهای درگاه و لاگ هر پرداخت
+- تست‌ها: `test_pexn` **۲۸** (جدید) · `test_bot` **۱۶۹** · `test_site` **۵۴** · `test_panel` **۴۶** ·
+  `test_rates` ۲۵ · `test_runtime` ۱۶ · jsdom **۵۵** → مجموع **۳۹۳ سنجه**
 
 ## تغییرات نسخه ۱.۵.۰
 

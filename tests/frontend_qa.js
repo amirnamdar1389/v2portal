@@ -176,6 +176,8 @@ async function boot(path) {
   ok(!!ad.querySelector('#view-auth'), 'account page has the auth view');
   ok(ad.querySelectorAll('.auth .seg button').length === 3, 'login / signup / bot-code tabs');
   ok(!!ad.querySelector('#view-cart') && !!ad.querySelector('#do-checkout'), 'cart + checkout exist');
+  ok(!!ad.querySelector('#pay-pexn') && ad.querySelector('#pay-pexn').classList.contains('hidden'),
+    'auto-verify option stays hidden while the gateway is off');
   ok(ad.body.textContent.includes('امیرسام نامدار حاجی خانلو'), 'creator credit on the account page');
   dom.window.close();
 
@@ -184,6 +186,18 @@ async function boot(path) {
   ok(!!md.querySelector('#login-form'), 'site admin login form renders');
   ok(md.querySelectorAll('#tabs button').length >= 6, 'admin tabs (orders/products/users/…)');
   ok(!!md.querySelector('#tab-broadcast'), 'broadcast tab exists');
+  ok(!!md.querySelector('#tab-pexn') && !!md.querySelector('#px-test'), 'PAYEXA gateway tab exists');
+  ok(!!md.querySelector('#px-key'), 'gateway API key field is present');
+  dom.window.close();
+
+  dom = await boot('/pay/result?state=paid&code=DX-TEST');
+  const pw = dom.window, pd = pw.document;
+  ok(pd.body.textContent.includes('پرداخت با موفقیت'), 'payment result page shows the paid state');
+  ok(pd.body.textContent.includes('DX-TEST'), 'payment result page echoes the order code');
+  dom.window.close();
+
+  dom = await boot('/pay/result?state=expired');
+  ok(dom.window.document.body.textContent.includes('مهلت'), 'payment result page explains expiry');
   dom.window.close();
 
   const footer = await (await fetch(BASE + '/fa')).text();
@@ -192,7 +206,7 @@ async function boot(path) {
 
   console.log('\n── health / sitemap ──');
   const health = await (await fetch(BASE + '/api/health')).json();
-  ok(/^1\.5\./.test(health.version), 'health version ' + health.version);
+  ok(/^1\.6\./.test(health.version), 'health version ' + health.version);
   ok(health.bot && health.bot.panel === '/bot', 'health exposes bot panel');
   const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
   ok((sitemap.match(/<loc>/g) || []).length >= 85, 'sitemap has ≥85 urls');

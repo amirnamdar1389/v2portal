@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, urlparse
 from .api import Api, TelegramError
 from . import __version__
 from . import emoji as emoji_lib
+from . import pexn as pexn_lib
 from . import site as site_lib
 from . import ui
 from .rates import Rates
@@ -639,6 +640,32 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
         <input name="stars_markup_percent" value="{html.escape(settings.get('stars_markup_percent','12'))}" class="mono"></div>
       <div class="field"><label>مارک‌آپ گرام (٪)</label>
         <input name="ton_markup_percent" value="{html.escape(settings.get('ton_markup_percent','3'))}" class="mono"></div>
+      <div class="field"><label>درگاه پی‌اکسا (تأیید خودکار)</label>
+        <select name="pexn_enabled">
+          <option value="0" {'selected' if settings.get('pexn_enabled','0')=='0' else ''}>خاموش</option>
+          <option value="1" {'selected' if settings.get('pexn_enabled')=='1' else ''}>روشن</option>
+        </select></div>
+      <div class="field"><label>کلید API پی‌اکسا</label>
+        <input name="pexn_api_key" type="password" autocomplete="off" class="mono"
+               value="{html.escape(settings.get('pexn_api_key',''))}" placeholder="px_…"></div>
+      <div class="field"><label>محیط آزمایشی پی‌اکسا (sandbox)</label>
+        <select name="pexn_sandbox">
+          <option value="0" {'selected' if settings.get('pexn_sandbox','0')=='0' else ''}>پرداخت واقعی</option>
+          <option value="1" {'selected' if settings.get('pexn_sandbox')=='1' else ''}>sandbox.pexn.ir</option>
+        </select></div>
+      <div class="field"><label>نشانی کال‌بک (خالی = آدرس سایت + /api/pay/pexn)</label>
+        <input name="pexn_callback_url" class="mono" placeholder="https://your-site.ir/api/pay/pexn"
+               value="{html.escape(settings.get('pexn_callback_url',''))}"></div>
+      <div class="field"><label>بازگشت خریدار به ربات</label>
+        <select name="pexn_return_to_bot">
+          <option value="1" {'selected' if settings.get('pexn_return_to_bot','1')=='1' else ''}>بله</option>
+          <option value="0" {'selected' if settings.get('pexn_return_to_bot')=='0' else ''}>نه</option>
+        </select></div>
+      <div class="field"><label>لینک عضویت کانال (برای کانال خصوصی)</label>
+        <input name="channel_link" class="mono" placeholder="https://t.me/+xxxx"
+               value="{html.escape(settings.get('channel_link',''))}"></div>
+      <div class="field"><label>مهلت پرداخت سفارش (دقیقه)</label>
+        <input name="order_ttl_min" class="mono" value="{html.escape(settings.get('order_ttl_min','45'))}"></div>
       <div class="field"><label>گروه گزارشات خرید (chat id)</label>
         <input name="report_chat_id" value="{html.escape(settings.get('report_chat_id',''))}" class="mono" placeholder="-100…"></div>
       <div class="field"><label>آدرس سایت</label>
@@ -798,6 +825,26 @@ class PanelHandler(BaseHTTPRequestHandler):
             result = diagnose(cfg, store, ping_admin=form.get("ping") == "1")
             return self._send(200, json.dumps(result, ensure_ascii=False), "application/json")
 
+        if path == "/bot/api/pexn/test":
+            if not self._authed():
+                return self._send(401, json.dumps({"error": "unauthorized"}), "application/json")
+            store = open_store()
+            client = pexn_lib.client_from(store, load_config() or {}) if store else None
+            if not client:
+                return self._send(400, json.dumps({"ok": False, "error": "no_api_key",
+                                                   "hint": "کلید API پی‌اکسا تنظیم نشده است."},
+                                                  ensure_ascii=False), "application/json")
+            try:
+                data = client.ping()
+                payload = {"ok": True, "sandbox": client.sandbox, "base": client.base,
+                           "merchant_type": data.get("merchant_type"),
+                           "wallet_fee_toman": data.get("wallet_fee_toman"),
+                           "limits": data.get("limits"), "testnet": data.get("testnet")}
+                return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json")
+            except pexn_lib.PexnError as exc:
+                return self._send(200, json.dumps({"ok": False, "error": exc.code, "hint": exc.hint},
+                                                  ensure_ascii=False), "application/json")
+
         if path == "/bot/api/stats":
             if not self._authed():
                 return self._send(401, json.dumps({"error": "unauthorized"}), "application/json")
@@ -861,7 +908,10 @@ class PanelHandler(BaseHTTPRequestHandler):
                             "stars_pay_enabled", "rate_ttl", "usd_toman_manual", "stars_usd",
                             "stars_markup_percent", "ton_markup_percent", "emoji_premium",
                             "emoji_overrides", "report_chat_id", "site_url", "maintenance",
-                            "loyalty_enabled", "gift_enabled", "low_stock_threshold"):
+                            "loyalty_enabled", "gift_enabled", "low_stock_threshold",
+                            "pexn_enabled", "pexn_api_key", "pexn_sandbox", "pexn_callback_url",
+                            "pexn_return_to_bot", "channel_link", "order_ttl_min",
+                            "force_join_cache", "auto_backup_hours"):
                     if key in form:
                         store.set_setting(key, form[key].strip())
                 raw = (form.get("emoji_overrides") or "").strip()
@@ -955,6 +1005,26 @@ class PanelHandler(BaseHTTPRequestHandler):
                                     "configured": bool(cfg)})
         if not store:
             return self._json(503, {"ok": False, "error": "db_unavailable"})
+
+        if path == "/site/pexn/callback":
+            # Node forwards the browser GET / the server-to-server POST here.
+            raw = data.get("raw") or ""
+            signature = str(data.get("signature") or "")
+            client = pexn_lib.client_from(store, cfg)
+            if client and raw and signature:
+                ok_sig = pexn_lib.verify_signature(raw.encode("utf-8"), signature, client.api_key)
+                if not ok_sig:
+                    store.log(0, "pexn_badsig", str(data.get("payment_id") or "")[:32])
+                    return self._json(401, {"ok": False, "error": "bad_signature"})
+            result = site_lib.deliver_pexn_payment(
+                store, cfg,
+                payment_id=str(data.get("payment_id") or ""),
+                order_ref=str(data.get("order_id") or ""),
+                raw_status=str(data.get("status") or ""),
+            )
+            status = int(result.pop("status", 200))
+            store.log(0, "pexn_callback", f"{data.get('payment_id')} {result.get('state') or result.get('error')}")
+            return self._json(status, result)
 
         if path == "/site/catalog":
             return self._json(200, {"ok": True, **site_lib.catalog(store)})
@@ -1083,7 +1153,20 @@ class PanelHandler(BaseHTTPRequestHandler):
                 "coupons": coupons, "accounts": accounts, "logs": logs,
                 "settings": {k: store.setting(k, "") for k in
                              ("site_url", "report_chat_id", "maintenance", "card_number",
-                              "card_holder", "stars_pay_enabled", "loyalty_enabled", "gift_enabled")},
+                              "card_holder", "stars_pay_enabled", "loyalty_enabled", "gift_enabled",
+                              "order_ttl_min", "low_stock_threshold", "pexn_callback_url",
+                              "pexn_return_to_bot", "channel_id", "channel_link")},
+                "pexn": {"enabled": store.setting("pexn_enabled", "0") == "1",
+                         "sandbox": store.setting("pexn_sandbox", "0") == "1",
+                         "has_key": bool(store.setting("pexn_api_key", "")),
+                         "callback": pexn_lib.callback_base(store, cfg),
+                         "gateways": site_lib.gateways(store),
+                         "stats": store.payment_stats(),
+                         "payments": [{"payment_id": p["payment_id"], "order_id": p["order_id"],
+                                       "amount": p["amount"], "payable": p["payable"],
+                                       "status": p["status"],
+                                       "created_at": str(p["created_at"] or "")[:16]}
+                                      for p in store.payments(20)]},
                 "rates": rates_snapshot(store),
             })
 
@@ -1139,6 +1222,23 @@ class PanelHandler(BaseHTTPRequestHandler):
                     pass
             return self._json(200, {"ok": True})
 
+        if path == "/site/admin/pexn":
+            client = pexn_lib.client_from(store, cfg)
+            if not client:
+                return self._json(400, {"ok": False, "error": "no_api_key"})
+            if data.get("action") == "test":
+                try:
+                    info = client.ping()
+                    return self._json(200, {"ok": True, "fee": info.get("wallet_fee_toman"),
+                                            "kind": info.get("merchant_type"),
+                                            "testnet": info.get("testnet")})
+                except pexn_lib.PexnError as exc:
+                    return self._json(200, {"ok": False, "error": exc.code, "hint": exc.hint})
+            order_ref = str(data.get("order_id") or "")
+            result = site_lib.deliver_pexn_payment(store, cfg, payment_id=str(data.get("payment_id") or ""),
+                                                   order_ref=order_ref)
+            return self._json(int(result.pop("status", 200)), result)
+
         if path == "/site/admin/users":
             q = (query.get("q", [""])[0] or "").strip()
             rows = []
@@ -1181,7 +1281,9 @@ class PanelHandler(BaseHTTPRequestHandler):
             key = str(data.get("key") or "")
             allowed = {"site_url", "report_chat_id", "maintenance", "card_number", "card_holder",
                        "loyalty_enabled", "gift_enabled", "low_stock_threshold", "web_login_ttl",
-                       "quick_amounts", "min_topup", "maintenance_text"}
+                       "quick_amounts", "min_topup", "maintenance_text", "pexn_enabled",
+                       "pexn_api_key", "pexn_sandbox", "pexn_callback_url", "pexn_return_to_bot",
+                       "channel_id", "channel_link", "order_ttl_min"}
             if key not in allowed:
                 return self._json(400, {"ok": False, "error": "not_allowed"})
             store.set_setting(key, str(data.get("value") or "")[:400])

@@ -75,6 +75,19 @@ CREATE TABLE IF NOT EXISTS web_codes (
   used       INTEGER DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS payments (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id     INTEGER NOT NULL,
+  provider     TEXT DEFAULT 'pexn',
+  payment_id   TEXT UNIQUE,
+  amount       INTEGER DEFAULT 0,
+  payable      INTEGER DEFAULT 0,
+  status       TEXT DEFAULT 'pending',
+  payload      TEXT,
+  created_at   TEXT,
+  verified_at  TEXT
+);
+
 CREATE TABLE IF NOT EXISTS web_accounts (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   email       TEXT UNIQUE,
@@ -209,6 +222,19 @@ DEFAULT_SETTINGS = {
     "emoji_premium": "1",
     "emoji_overrides": "{}",
     "emoji_strip_plain": "1",
+    # ── v1.6.0 ── PAYEXA auto-verify gateway + membership + catalog
+    "pexn_enabled": "0",
+    "pexn_api_key": "",
+    "pexn_sandbox": "0",
+    "pexn_callback_url": "",
+    "pexn_return_to_bot": "1",
+    "pexn_show_card": "1",
+    "pexn_min_toman": "50000",
+    "channel_link": "",
+    "force_join_cache": "120",
+    "force_join_broken": "0",
+    "order_ttl_min": "45",
+    "auto_backup_hours": "0",
     "track_enabled": "1",
     "alerts_enabled": "1",
     "effect_enabled": "1",
@@ -371,6 +397,51 @@ class Store:
         self.x("UPDATE web_codes SET used=1 WHERE code=?", (row["code"],))
         return int(row["user_id"])
 
+    # ─────────────────────────────────────────────── v1.6.0 PAYEXA payments
+    def add_payment(self, order_id: int, payment_id: str, amount: int, payable: int = 0,
+                    payload: dict[str, Any] | str = "", provider: str = "pexn") -> int:
+        raw = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+        return self.x(
+            """INSERT INTO payments(order_id,provider,payment_id,amount,payable,status,payload,created_at)
+               VALUES(?,?,?,?,?,?,?,?)
+               ON CONFLICT(payment_id) DO UPDATE SET
+                 amount=excluded.amount, payable=excluded.payable,
+                 payload=excluded.payload, order_id=excluded.order_id""",
+            (order_id, provider, payment_id, int(amount), int(payable or 0), "pending", raw, now()),
+        )
+
+    def payment(self, payment_id: str) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM payments WHERE payment_id=?", (payment_id,))
+
+    def payment_for_order(self, order_id: int) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1", (order_id,))
+
+    def payments(self, limit: int = 40) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM payments ORDER BY id DESC LIMIT ?", (limit,))
+
+    def set_payment_status(self, payment_id: str, status: str, payable: int | None = None) -> None:
+        if payable is None:
+            self.x("UPDATE payments SET status=?, verified_at=? WHERE payment_id=?",
+                   (status, now(), payment_id))
+        else:
+            self.x("UPDATE payments SET status=?, payable=?, verified_at=? WHERE payment_id=?",
+                   (status, int(payable), now(), payment_id))
+
+    def payment_stats(self) -> dict[str, Any]:
+        rows = self.q("SELECT status, COUNT(*) c, COALESCE(SUM(amount),0) s FROM payments GROUP BY status")
+        out = {r["status"]: {"count": r["c"], "amount": r["s"]} for r in rows}
+        out["all"] = sum(v["count"] for v in out.values()) if out else 0
+        return out
+
+    def order_by_code(self, code: str) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM orders WHERE code=? COLLATE NOCASE", ((code or "").strip(),))
+
+    def stale_pending_orders(self, minutes: int) -> list[sqlite3.Row]:
+        cutoff = time.strftime("%Y-%m-%dT%H:%M", time.gmtime(time.time() - max(5, minutes) * 60))
+        return self.q(
+            """SELECT * FROM orders WHERE status='pending' AND COALESCE(created_at,'') <> ''
+               AND created_at < ? ORDER BY id LIMIT 50""", (cutoff,))
+
     # ─────────────────────────────────────────────── v1.5.0 website accounts
     def web_account(self, account_id: int) -> sqlite3.Row | None:
         return self.one("SELECT * FROM web_accounts WHERE id=?", (account_id,))
@@ -520,6 +591,47 @@ class Store:
                     (cats.get(cat), emoji, fa, en, dfa, den, price, stars, stock, d1, d2,
                      mode, value, now()),
                 )
+        # v1.6.0 — member / Gram-card catalog is added to fresh *and* upgraded DBs
+        self.ensure_catalog()
+
+    # ------------------------------------------------- v1.6.0 catalog extras
+    def ensure_catalog(self) -> dict[str, int]:
+        """Add the v1.6.0 categories/products on upgraded installs (idempotent)."""
+        added = {"categories": 0, "products": 0}
+        for slug, emoji, fa, en, sort in (
+            ("members", "👥", "ممبر کانال", "Channel members", 15),
+            ("gramcard", "💳", "کارت گرام", "Gram card", 16),
+        ):
+            if not self.one("SELECT 1 FROM categories WHERE slug=?", (slug,)):
+                self.x("INSERT OR IGNORE INTO categories(slug,emoji,title_fa,title_en,sort) VALUES(?,?,?,?,?)",
+                       (slug, emoji, fa, en, sort))
+                added["categories"] += 1
+        cats = {r["slug"]: r["id"] for r in self.q("SELECT id,slug FROM categories")}
+        for cat_slug, emoji, title_fa, title_en, dfa, den, price, stock, delivery_fa, delivery_en in (
+            ("members", "👥", "ممبر ۳ ماهه بدون ریزش", "3-month no-drop members",
+             "ممبر واقعی و فعال برای کانال/گروه شما — هر عدد ۲۰۰٬۰۰۰ تومان، ماندگاری ۳ ماه با تضمین بدون ریزش. "
+             "بعد از پرداخت، لینک کانال را برای پشتیبانی بفرستید.",
+             "Real, active members for your channel — 200,000 Toman each, guaranteed 3 months without drops.",
+             200_000, 500,
+             "لینک کانال را به پشتیبانی بدهید؛ ممبریج در بازهٔ کاری انجام و وضعیت هر مرحله به شما اعلام می‌شود.",
+             "Send your channel link to support; members are added in business hours."),
+            ("gramcard", "💳", "کارت گرام", "Gram card",
+             "کارت گرام فعال با موجودی — هر اکانت ۳۷٬۰۰۰ تومان. تحویل همراه با راهنمای استفاده و پشتیبانی.",
+             "Active Gram card — 37,000 Toman per account, delivered with a short guide.",
+             37_000, 200,
+             "بعد از پرداخت، اکانت/کارت گرام همراه راهنمای اتصال برای شما ارسال می‌شود.",
+             "After payment the Gram card details and a short guide are sent to you."),
+        ):
+            if self.one("SELECT 1 FROM products WHERE title_fa=? AND category_id=?",
+                        (title_fa, cats.get(cat_slug))):
+                continue
+            self.add_product({
+                "category_id": cats.get(cat_slug), "emoji": emoji, "title_fa": title_fa,
+                "title_en": title_en, "desc_fa": dfa, "desc_en": den, "price_toman": price,
+                "price_stars": 0, "stock": stock, "delivery_fa": delivery_fa, "delivery_en": delivery_en,
+            })
+            added["products"] += 1
+        return added
 
     # ------------------------------------------------------------------ users
     def touch_user(self, user: dict, referrer: int | None = None) -> sqlite3.Row:
