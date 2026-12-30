@@ -66,6 +66,7 @@ time.sleep(0.4)
 # پنجرهٔ عنوان موقت باید از صفر شروع شود تا سنجه‌ها معتبر باشند
 TITLE_STATE = os.path.join(ROOT, "data", "title-window.json")
 TITLE_DONE = os.path.join(ROOT, "data", "title-window.done")
+os.makedirs(os.path.dirname(TITLE_STATE), exist_ok=True)
 for stale in (TITLE_STATE, TITLE_DONE):
     try:
         os.remove(stale)
@@ -172,26 +173,40 @@ ok("text/plain" in (verify_h.get("Content-Type") or ""), "ownership file is text
    verify_h.get("Content-Type"))
 ok(verify_body == "", "ownership file is empty as requested", repr(verify_body[:20]))
 
-# عنوان موقت ۱۰ دقیقه‌ای (تأیید مالکیت) — باید فعال شود و خودکار برگردد
+# عنوان اصلی + متاتگ enamad (تأیید مالکیت) و پنجرهٔ دستی عنوان
 status, home, _ = req("/", raw=True)
-ok(status == 200 and "<title>78485136</title>" in home,
-   "temporary title window replaces the homepage title", home[:120])
-ok('og:title" content="78485136"' in home, "temporary title also covers og:title")
-status, fa_home, _ = req("/fa", raw=True)
-ok("<title>78485136</title>" in fa_home, "language home gets the temporary title")
-again = req("/", raw=True)[1]
-ok("<title>78485136</title>" in again, "title stays while the window is open")
-ok(os.path.exists(TITLE_STATE) and os.path.exists(TITLE_DONE),
-   "title window records its start once")
+ok(status == 200 and "دیجیتال ایکسش" in home, "homepage keeps the original brand title", home[:120])
+ok('<meta name="enamad" content="78485136" />' in home,
+   "main head carries the enamad verification meta")
+ok("<title>78485136</title>" not in home, "title window stays off by default")
+
+with open(TITLE_STATE, "w", encoding="utf-8") as fh:
+    json.dump({"title": "78485136", "started": int(time.time()), "until": int(time.time()) + 600}, fh)
+status, win_home, _ = req("/", raw=True)
+ok(status == 200 and "<title>78485136</title>" in win_home,
+   "manual title window replaces the homepage title", win_home[:120])
+ok('<meta name="enamad" content="78485136" />' in win_home,
+   "the enamad meta survives the temporary title")
+ok('og:title" content="78485136"' in win_home, "temporary title also covers og:title")
+status, fa_win, _ = req("/fa", raw=True)
+ok("<title>78485136</title>" in fa_win, "language home gets the temporary title")
+
 with open(TITLE_STATE, "w", encoding="utf-8") as fh:
     fh.write('{"title": "78485136", "started": 1, "until": 2}')
-status, home2, _ = req("/", raw=True)
-ok("دیجیتال ایکسش" in home2 and "78485136" not in home2.split("<title>")[1][:40],
-   "title reverts automatically once the window expires", home2[:120])
+status, reverted, _ = req("/", raw=True)
+ok("دیجیتال ایکسش" in reverted and "<title>78485136</title>" not in reverted,
+   "title reverts automatically once the window expires", reverted[:120])
 os.remove(TITLE_STATE)
-status, home3, _ = req("/", raw=True)
-ok("دیجیتال ایکسش" in home3 and "<title>78485136</title>" not in home3,
-   "the window does not re-arm after expiry")
+status, off_again, _ = req("/", raw=True)
+ok("دیجیتال ایکسش" in off_again and "<title>78485136</title>" not in off_again,
+   "removing the state restores the brand title")
+
+# فایل تأیید مالکیت (باید از ریشه در دسترس باشد)
+status, verify_body, verify_h = req("/78485136.txt", raw=True)
+ok(status == 200, "ownership file /78485136.txt is served from the root", f"{status}")
+ok("text/plain" in (verify_h.get("Content-Type") or ""), "ownership file is text/plain",
+   verify_h.get("Content-Type"))
+ok(verify_body == "", "ownership file is empty as requested", repr(verify_body[:20]))
 
 status, app_cfg, _ = req("/api/shop/app-config")
 ok(status == 200 and len(app_cfg["config"]["flags"]) == 100, "app config exposes 100 flags")
