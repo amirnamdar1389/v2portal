@@ -1,6 +1,6 @@
 {
   "name": "digitalxsh",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "private": true,
   "description": "DigitalXSh — Telegram Premium / Stars / Gram storefront. Zero-dependency Node.js server.",
   "main": "server.js",

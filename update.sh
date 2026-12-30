@@ -224,8 +224,27 @@ if [[ "$HEALTHY" != "1" ]] || ! systemctl is-active --quiet "$SERVICE_NAME"; the
 fi
 
 if [[ "$TITLE_WINDOW" == "1" ]]; then
-  rm -f "$APP_DIR/data/title-window.done" "$APP_DIR/data/title-window.json" 2>/dev/null || true
-  ok "پنجرهٔ عنوان موقت دوباره مسلح شد — اولین بازدید، شمارش ۱۰ دقیقه را شروع می‌کند"
+  mkdir -p "$APP_DIR/data"
+  TITLE_INFO="$("${PYTHON_BIN:-python3}" -c 'import json,sys,os,time
+cfg = {}
+if os.path.exists(sys.argv[1]):
+    try:
+        cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+    except Exception:
+        cfg = {}
+title = str(cfg.get("title") or "78485136")
+seconds = max(30, min(3600, int(cfg.get("seconds") or 600)))
+now = int(time.time())
+os.makedirs(os.path.dirname(sys.argv[2]) or ".", exist_ok=True)
+json.dump({"title": title, "started": now, "until": now + seconds},
+          open(sys.argv[2], "w", encoding="utf-8"))
+print(title, seconds)' "$APP_DIR/public/assets/data/title-window.json" "$APP_DIR/data/title-window.json" 2>/dev/null || true)"
+  if [[ -n "$TITLE_INFO" ]]; then
+    ok "پنجرهٔ عنوان موقت فعال شد → «${TITLE_INFO%% *}» به مدت ${TITLE_INFO##* } ثانیه (سپس خودکار به «دیجیتال ایکسش» برمی‌گردد)"
+    warn "تا پایان این پنجره، عنوان صفحه اصلی همان کد است؛ پنل تأیید را همین حالا بررسی کنید"
+  else
+    warn "فعال‌سازی پنجرهٔ عنوان ناموفق بود (python3 یا دسترسی نوشتن در data/)"
+  fi
 fi
 
 ok "به‌روزرسانی کامل شد — نسخه ${NEW_VERSION:-?} در حال اجراست"

@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '2.0.2';
+const VERSION = '2.0.3';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -859,11 +859,13 @@ async function readJsonFile(file) {
 
 /** عنوان موقت فعال (یا رشتهٔ خالی) — و شروع یک‌بارهٔ پنجره در اولین درخواست. */
 async function titleWindowActive() {
-  const cfg = await titleWindowConfig();
-  if (!cfg || !cfg.title || cfg.enabled === false) return '';
-  const seconds = Math.max(30, Math.min(3600, Number(cfg.seconds) || 600));
+  const cfg = (await titleWindowConfig()) || {};
   const nowSec = Math.floor(Date.now() / 1000);
   let state = await readJsonFile(TITLE_WINDOW_STATE);
+  // پنجرهٔ دستی (مثلاً update.sh --title-window) حتی با enabled:false هم معتبر است
+  if (state && Number(state.until) > nowSec) return String(state.title || cfg.title || '');
+  if (!cfg.title || cfg.enabled === false) return '';
+  const seconds = Math.max(30, Math.min(3600, Number(cfg.seconds) || 600));
   const once = String(cfg.start || 'once') !== 'each';
   if (!state && once && !(await statSafe(TITLE_WINDOW_DONE))) {
     state = { title: String(cfg.title), started: nowSec, until: nowSec + seconds };
