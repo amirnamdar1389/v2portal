@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -580,12 +580,14 @@ const server = http.createServer(async (req, res) => {
     // ---- language-prefixed home (client handles translations) ----
     const langMatch = pathname.match(/^\/(fa|en|ar|ko|zh)$/);
     if (langMatch && LANGS.has(langMatch[1])) {
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       res.setHeader('Content-Language', langMatch[1]);
+      if (await serveIndexWithTitle(req, res)) return;
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       return await serveStatic(req, res, '/index.html');
     }
 
-    if (pathname === '/') {
+    if (pathname === '/' || pathname === '/index.html') {
+      if (await serveIndexWithTitle(req, res)) return;
       return await serveStatic(req, res, '/index.html');
     }
 
@@ -820,6 +822,81 @@ async function indexHtml() {
   const html = await fsp.readFile(INDEX_FILE, 'utf8');
   cacheBox.index = { mtime: st.mtimeMs, html };
   return html;
+}
+
+/* ------------------------------------------------------------------ */
+/*  v2.0.2 — پنجرهٔ عنوان موقت (تأیید مالکیت سایت)                     */
+/*  عنوان از `assets/data/title-window.json` خوانده می‌شود؛ پنجره فقط   */
+/*  یک‌بار و از اولین درخواست بعد از نصب/آپدیت شروع می‌شود و پس از      */
+/*  رسیدن به `until` خودکار به عنوان اصلی برمی‌گردد.                     */
+/* ------------------------------------------------------------------ */
+
+const TITLE_WINDOW_CONFIG = path.join(PUBLIC_DIR, 'assets', 'data', 'title-window.json');
+const TITLE_WINDOW_STATE = path.join(DATA_DIR, 'title-window.json');
+const TITLE_WINDOW_DONE = path.join(DATA_DIR, 'title-window.done');
+let titleWindowCache = { mtime: 0, cfg: null };
+
+async function titleWindowConfig() {
+  const st = await statSafe(TITLE_WINDOW_CONFIG);
+  if (!st) return null;
+  if (titleWindowCache.cfg && titleWindowCache.mtime === st.mtimeMs) return titleWindowCache.cfg;
+  try {
+    const cfg = JSON.parse(await fsp.readFile(TITLE_WINDOW_CONFIG, 'utf8'));
+    titleWindowCache = { mtime: st.mtimeMs, cfg };
+    return cfg;
+  } catch {
+    return null;
+  }
+}
+
+async function readJsonFile(file) {
+  try {
+    return JSON.parse(await fsp.readFile(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** عنوان موقت فعال (یا رشتهٔ خالی) — و شروع یک‌بارهٔ پنجره در اولین درخواست. */
+async function titleWindowActive() {
+  const cfg = await titleWindowConfig();
+  if (!cfg || !cfg.title || cfg.enabled === false) return '';
+  const seconds = Math.max(30, Math.min(3600, Number(cfg.seconds) || 600));
+  const nowSec = Math.floor(Date.now() / 1000);
+  let state = await readJsonFile(TITLE_WINDOW_STATE);
+  const once = String(cfg.start || 'once') !== 'each';
+  if (!state && once && !(await statSafe(TITLE_WINDOW_DONE))) {
+    state = { title: String(cfg.title), started: nowSec, until: nowSec + seconds };
+    try {
+      await fsp.mkdir(DATA_DIR, { recursive: true });
+      await fsp.writeFile(TITLE_WINDOW_STATE, JSON.stringify(state));
+      await fsp.writeFile(TITLE_WINDOW_DONE, new Date().toISOString());
+      console.log(`[title] پنجرهٔ ${seconds} ثانیه‌ای آغاز شد → «${state.title}» (تا ${new Date(state.until * 1000).toISOString()})`);
+    } catch {
+      /* اگر نوشتن ممکن نبود، همین درخواست هم عنوان را نشان می‌دهد */
+    }
+  }
+  if (state && Number(state.until) > nowSec) return String(state.title || cfg.title);
+  return '';
+}
+
+function applyTitle(html, title) {
+  const safe = esc(title);
+  return html
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${safe}</title>`)
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${safe}$2`)
+    .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${safe}$2`)
+    .replace(/(<meta name="application-name" content=")[^"]*(")/, `$1${safe}$2`);
+}
+
+/** سرو صفحهٔ خانه با عنوان موقت؛ اگر پنجره فعال نیست `false` برمی‌گرداند. */
+async function serveIndexWithTitle(req, res) {
+  const title = await titleWindowActive();
+  if (!title) return false;
+  const html = await indexHtml();
+  if (!html) return false;
+  sendHtml(res, 200, applyTitle(html, title));
+  return true;
 }
 
 async function isService(id) {
