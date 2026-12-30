@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here.
 
+## [2.0.1] — 2026-12-29
+
+### 🔏 فایل تأیید مالکیت سایت (Google Search Console)
+- فایل خالی **`public/78485136.txt`** اضافه شد تا از ریشهٔ دامنه در دسترس باشد:
+  `https://digitalxsh.ir/78485136.txt` → `200 OK`، `Content-Type: text/plain`، طول ۰ بایت
+- `update.sh` همهٔ `public/` را جایگزین می‌کند، پس فایل بعد از آپدیت هم سر جایش می‌ماند
+  (نیازی به کار دستی روی سرور نیست)
+- سنجهٔ تازه در `tests/test_proxy.py`: کد ۲۰۰، نوع `text/plain` و خالی‌بودن فایل
+- نسخه به ۲.۰.۱ رسید (`server.js`، `bot/__init__.py`، `package.json`، کش سرویس‌ورکر اپ)
+
 ## [2.0.0] — 2026-12-29
 
 نسخهٔ بزرگ: **۱۰۰ امکان تازه**، **فروش ممبر و بوست کانال**، **اپلیکیشن اختصاصی `/app`**،

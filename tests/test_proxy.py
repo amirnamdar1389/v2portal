@@ -145,6 +145,13 @@ codes = [o.get("code") for o in (chk.get("orders") or [])]
 ok(bool(codes) and any(c and c in csv_body for c in codes),
    "the created order shows up in the CSV", str(codes))
 
+# فایل تأیید مالکیت سایت (باید از ریشه در دسترس باشد)
+status, verify_body, verify_h = req("/78485136.txt", raw=True)
+ok(status == 200, "ownership file /78485136.txt is served from the root", f"{status}")
+ok("text/plain" in (verify_h.get("Content-Type") or ""), "ownership file is text/plain",
+   verify_h.get("Content-Type"))
+ok(verify_body == "", "ownership file is empty as requested", repr(verify_body[:20]))
+
 status, app_cfg, _ = req("/api/shop/app-config")
 ok(status == 200 and len(app_cfg["config"]["flags"]) == 100, "app config exposes 100 flags")
 
