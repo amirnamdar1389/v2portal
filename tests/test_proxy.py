@@ -166,40 +166,32 @@ codes = [o.get("code") for o in (chk.get("orders") or [])]
 ok(bool(codes) and any(c and c in csv_body for c in codes),
    "the created order shows up in the CSV", str(codes))
 
-# فایل تأیید مالکیت سایت (باید از ریشه در دسترس باشد)
-status, verify_body, verify_h = req("/78485136.txt", raw=True)
-ok(status == 200, "ownership file /78485136.txt is served from the root", f"{status}")
-ok("text/plain" in (verify_h.get("Content-Type") or ""), "ownership file is text/plain",
-   verify_h.get("Content-Type"))
-ok(verify_body == "", "ownership file is empty as requested", repr(verify_body[:20]))
-
-# عنوان اصلی + متاتگ enamad (تأیید مالکیت) و پنجرهٔ دستی عنوان
+# مرحله‌های اینماد: فایل ریشه، عنوان موقت خودکار، متاتگ هدر
 status, home, _ = req("/", raw=True)
-ok(status == 200 and "دیجیتال ایکسش" in home, "homepage keeps the original brand title", home[:120])
-ok('<meta name="enamad" content="78485136" />' in home,
+ok(status == 200 and '<meta name="enamad" content="78485136" />' in home,
    "main head carries the enamad verification meta")
-ok("<title>78485136</title>" not in home, "title window stays off by default")
-
-with open(TITLE_STATE, "w", encoding="utf-8") as fh:
-    json.dump({"title": "78485136", "started": int(time.time()), "until": int(time.time()) + 600}, fh)
-status, win_home, _ = req("/", raw=True)
-ok(status == 200 and "<title>78485136</title>" in win_home,
-   "manual title window replaces the homepage title", win_home[:120])
-ok('<meta name="enamad" content="78485136" />' in win_home,
-   "the enamad meta survives the temporary title")
-ok('og:title" content="78485136"' in win_home, "temporary title also covers og:title")
-status, fa_win, _ = req("/fa", raw=True)
-ok("<title>78485136</title>" in fa_win, "language home gets the temporary title")
+ok("<title>78485136</title>" in home,
+   "the title window arms on the first visit after deploy", home[:120])
+ok('og:title" content="78485136"' in home, "temporary title also covers og:title")
+ok(os.path.exists(TITLE_STATE) and os.path.exists(TITLE_DONE),
+   "the window records its start only once")
+status, fa_home, _ = req("/fa", raw=True)
+ok("<title>78485136</title>" in fa_home and 'name="enamad"' in fa_home,
+   "language home gets the temporary title and keeps the meta")
+again = req("/", raw=True)[1]
+ok("<title>78485136</title>" in again, "title stays while the window is open")
 
 with open(TITLE_STATE, "w", encoding="utf-8") as fh:
     fh.write('{"title": "78485136", "started": 1, "until": 2}')
 status, reverted, _ = req("/", raw=True)
 ok("دیجیتال ایکسش" in reverted and "<title>78485136</title>" not in reverted,
    "title reverts automatically once the window expires", reverted[:120])
+ok('<meta name="enamad" content="78485136" />' in reverted,
+   "the enamad meta stays after the title reverts")
 os.remove(TITLE_STATE)
 status, off_again, _ = req("/", raw=True)
 ok("دیجیتال ایکسش" in off_again and "<title>78485136</title>" not in off_again,
-   "removing the state restores the brand title")
+   "the window does not re-arm after expiry")
 
 # فایل تأیید مالکیت (باید از ریشه در دسترس باشد)
 status, verify_body, verify_h = req("/78485136.txt", raw=True)
