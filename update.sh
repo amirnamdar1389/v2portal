@@ -283,6 +283,31 @@ if [[ -n "$HOME_TITLE" ]]; then
     warn "پس از پایان، پنل تأیید سایت را بررسی کنید و در صورت نیاز کش کلادفلر را پاک کنید"
   fi
 fi
+# ── چک‌لیست سه مرحلهٔ اینماد (فایل / عنوان / متاتگ)
+ENAMAD_CODE="78485136"
+ENAMAD_TXT_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://127.0.0.1:${PORT_NOW}/${ENAMAD_CODE}.txt" 2>/dev/null || true)"
+ENAMAD_TXT_SIZE="$(curl -s --max-time 4 "http://127.0.0.1:${PORT_NOW}/${ENAMAD_CODE}.txt" 2>/dev/null | wc -c | tr -d ' ')"
+HOME_HTML="$(curl -s --max-time 5 "http://127.0.0.1:${PORT_NOW}/" 2>/dev/null || true)"
+if [[ "$ENAMAD_TXT_CODE" == "200" ]]; then
+  ok "اینماد ۱/۳ — فایل ${ENAMAD_CODE}.txt در ریشه سرو می‌شود (${ENAMAD_TXT_SIZE:-0} بایت) → «تایید بارگذاری»"
+else
+  warn "اینماد ۱/۳ — فایل ${ENAMAD_CODE}.txt پاسخ ${ENAMAD_TXT_CODE:-?} داد؛ public/ را بررسی کنید"
+fi
+if [[ "$HOME_TITLE" == "$ENAMAD_CODE" ]]; then
+  ok "اینماد ۲/۳ — عنوان صفحه اصلی «${HOME_TITLE}» است → «تایید عنوان» (تا ۱۰ دقیقه فعال می‌ماند)"
+else
+  warn "اینماد ۲/۳ — عنوان الان «${HOME_TITLE:-?}» است؛ برای شروع پنجره: bash update.sh --title-window"
+fi
+if [[ "$HOME_HTML" == *"name=\"enamad\" content=\"${ENAMAD_CODE}\""* ]]; then
+  ok "اینماد ۳/۳ — متاتگ <meta name=\"enamad\" content=\"${ENAMAD_CODE}\" /> در هدر اصلی هست → «تایید متانگ»"
+else
+  warn "اینماد ۳/۳ — متاتگ enamad در صفحه اصلی پیدا نشد؛ کش کلادفلر را پاک کنید"
+fi
+if [[ "$ENAMAD_TXT_CODE" == "200" && "$HOME_TITLE" == "$ENAMAD_CODE" && "$HOME_HTML" == *"name=\"enamad\""* ]]; then
+  ok "هر سه مرحلهٔ اینماد آماده است — همین حالا در پنل reg2.enamad.ir سه دکمهٔ تأیید را پشت سر هم بزنید"
+  warn "پس از پایان، عنوان خودکار به «دیجیتال ایکسش» برمی‌گردد (بدون کار اضافه)"
+fi
+
 APP_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://127.0.0.1:${PORT_NOW}/app" 2>/dev/null || true)"
 [[ "$APP_CODE" == "200" ]] && ok "اپلیکیشن اختصاصی فعال است → https://<دامنه>/app" \
   || warn "اپلیکیشن /app پاسخ ${APP_CODE:-?} داد — node server.js را ببینید"
