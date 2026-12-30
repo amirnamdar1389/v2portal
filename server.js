@@ -1339,6 +1339,27 @@ function setCookie(res, name, value, maxAge, secure) {
   res.setHeader('Set-Cookie', list);
 }
 
+function shopRaw(apiPath, headers) {
+  return new Promise((resolve) => {
+    const h = Object.assign({ host: `127.0.0.1:${BOT_PORT}` }, headers || {});
+    const upstream = http.request(
+      { host: '127.0.0.1', port: BOT_PORT, path: apiPath, method: 'GET', headers: h, timeout: 20000 },
+      (up) => {
+        const chunks = [];
+        up.on('data', (c) => chunks.push(c));
+        up.on('end', () => resolve({
+          status: up.statusCode || 502,
+          type: String(up.headers['content-type'] || 'application/json; charset=utf-8'),
+          body: Buffer.concat(chunks).toString('utf8'),
+        }));
+      }
+    );
+    upstream.on('timeout', () => upstream.destroy(new Error('shop timeout')));
+    upstream.on('error', () => resolve({ status: 503, type: 'application/json', body: '{"ok":false,"error":"shop_offline"}' }));
+    upstream.end();
+  });
+}
+
 function shopCall(apiPath, payload, headers) {
   return new Promise((resolve) => {
     const body = payload == null ? null : Buffer.from(JSON.stringify(payload));
@@ -1556,6 +1577,27 @@ async function handleShop(req, res, pathname) {
     const session = jar[ADMIN_COOKIE] || '';
     if (!session) return sendJson(res, 401, { ok: false, error: 'unauthorized' }, req);
     const headers = { 'x-dxs-site-admin': session };
+    const query = new URL(req.url, 'http://local').searchParams;
+    if (sub === '/admin/features100' && !isPost) {
+      const group = clean(query.get('group') || '', 40);
+      const out = await shopCall(`/site/admin/features100${group ? `?group=${encodeURIComponent(group)}` : ''}`, null, headers);
+      return sendJson(res, out.status, out.json, req);
+    }
+    if (sub === '/admin/ops' && !isPost) {
+      const action = clean(query.get('action') || '', 20);
+      if (action === 'export') {
+        const out = await shopRaw('/site/admin/ops?action=export', headers);
+        res.writeHead(out.status, {
+          'Content-Type': out.type,
+          'Content-Disposition': 'attachment; filename="orders.csv"',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+        });
+        return res.end(out.body);
+      }
+      const out = await shopCall(`/site/admin/ops${action ? `?action=${encodeURIComponent(action)}` : ''}`, null, headers);
+      return sendJson(res, out.status, out.json, req);
+    }
     if (sub === '/admin/summary' || sub === '/admin/users') {
       const q = new URL(req.url, 'http://local').searchParams.get('q') || '';
       const out = await shopCall(`/site${sub}${sub === '/admin/users' ? `?q=${encodeURIComponent(clean(q, 60))}` : ''}`, null, headers);
