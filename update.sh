@@ -90,6 +90,36 @@ log "ساخت اسنپ‌شات از نصب فعلی…"
 tar czf "$TMP/prev.tgz" -C "$APP_DIR" --exclude=node_modules . 2>/dev/null || warn "اسنپ‌شات ناقص است"
 ok "پشتیبان‌گیری انجام شد"
 
+# پنجرهٔ عنوان اینماد — یک‌بار به‌ازای هر نصب، یا به‌صورت دستی با --title-window
+arm_title_window() {
+  local mode="${1:-auto}" info
+  mkdir -p "$APP_DIR/data"
+  info="$("${PYTHON_BIN:-python3}" -c 'import json,sys,os,time
+cfg_path, state_path, marker, mode = sys.argv[1:5]
+try:
+    cfg = json.load(open(cfg_path, encoding="utf-8"))
+except Exception:
+    cfg = {}
+if mode != "force":
+    if cfg.get("enabled") is False:
+        sys.exit(0)
+    if os.path.exists(marker):
+        sys.exit(0)
+title = str(cfg.get("title") or "78485136")
+seconds = max(30, min(3600, int(cfg.get("seconds") or 600)))
+now = int(time.time())
+os.makedirs(os.path.dirname(state_path) or ".", exist_ok=True)
+json.dump({"title": title, "started": now, "until": now + seconds},
+          open(state_path, "w", encoding="utf-8"))
+open(marker, "w", encoding="utf-8").write(str(now))
+print(title, seconds)' "$APP_DIR/public/assets/data/title-window.json" \
+    "$APP_DIR/data/title-window.json" "$APP_DIR/data/enamad-window.armed" "$mode" 2>/dev/null || true)"
+  if [[ -n "$info" ]]; then
+    ok "پنجرهٔ عنوان اینماد فعال شد → «${info%% *}» به مدت ${info##* } ثانیه (سپس خودکار به «دیجیتال ایکسش» برمی‌گردد)"
+    warn "همین حالا در پنل اینماد سه دکمهٔ «تایید بارگذاری»، «تایید عنوان» و «تایید متانگ» را بزنید"
+  fi
+}
+
 # ─────────────────────────────── 4. استقرار ────────────────────────────────
 systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
 systemctl stop "$BOT_SERVICE" >/dev/null 2>&1 || true
@@ -224,27 +254,9 @@ if [[ "$HEALTHY" != "1" ]] || ! systemctl is-active --quiet "$SERVICE_NAME"; the
 fi
 
 if [[ "$TITLE_WINDOW" == "1" ]]; then
-  mkdir -p "$APP_DIR/data"
-  TITLE_INFO="$("${PYTHON_BIN:-python3}" -c 'import json,sys,os,time
-cfg = {}
-if os.path.exists(sys.argv[1]):
-    try:
-        cfg = json.load(open(sys.argv[1], encoding="utf-8"))
-    except Exception:
-        cfg = {}
-title = str(cfg.get("title") or "78485136")
-seconds = max(30, min(3600, int(cfg.get("seconds") or 600)))
-now = int(time.time())
-os.makedirs(os.path.dirname(sys.argv[2]) or ".", exist_ok=True)
-json.dump({"title": title, "started": now, "until": now + seconds},
-          open(sys.argv[2], "w", encoding="utf-8"))
-print(title, seconds)' "$APP_DIR/public/assets/data/title-window.json" "$APP_DIR/data/title-window.json" 2>/dev/null || true)"
-  if [[ -n "$TITLE_INFO" ]]; then
-    ok "پنجرهٔ عنوان موقت فعال شد → «${TITLE_INFO%% *}» به مدت ${TITLE_INFO##* } ثانیه (سپس خودکار به «دیجیتال ایکسش» برمی‌گردد)"
-    warn "تا پایان این پنجره، عنوان صفحه اصلی همان کد است؛ پنل تأیید را همین حالا بررسی کنید"
-  else
-    warn "فعال‌سازی پنجرهٔ عنوان ناموفق بود (python3 یا دسترسی نوشتن در data/)"
-  fi
+  arm_title_window force
+else
+  arm_title_window auto
 fi
 
 ok "به‌روزرسانی کامل شد — نسخه ${NEW_VERSION:-?} در حال اجراست"
