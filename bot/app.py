@@ -637,7 +637,8 @@ class BotApp(FeatureMixin):
         rows.append(ui.back_row(lang, "shop"))
         text = ui.T(lang, "choose_payment", total=esc(self.money(order["total"], lang)))
         if order["discount"]:
-            text += "\n" + ui.T(lang, "loyalty_applied", percent=round(order["discount"] * 100 / max(order["amount"], 1)),
+            text += "\n" + ui.T(lang, "discount_line",
+                                 percent=round(order["discount"] * 100 / max(order["amount"], 1)),
                                  amount=esc(self.money(order["discount"], lang)))
         if order["gift"]:
             text += "\n" + ui.T(lang, "gift_line", recipient=esc(order["recipient"] or "—"))
@@ -661,20 +662,6 @@ class BotApp(FeatureMixin):
             [ui.btn(ui.T(lang, "menu_back"), f"p:{pid}")],
         ]
         self.api.send_message(uid, text, ui.kb(*rows))
-
-    def loyalty_percent(self, uid: int) -> int:
-        """Bronze/Silver/Gold perk: automatic discount from lifetime spend."""
-        if self.db.setting("loyalty_enabled", "1") != "1":
-            return 0
-        row = self.db.user(uid)
-        spend = int(row["spend"] or 0) if row else 0
-        if spend >= 20_000_000:
-            return 7
-        if spend >= 5_000_000:
-            return 4
-        if spend >= 1_000_000:
-            return 2
-        return 0
 
     def create_order(self, uid: int, lang: str, pid: int, qty: int,
                      gift: int = 0, recipient: str = "", target: str = "") -> None:
@@ -816,7 +803,8 @@ class BotApp(FeatureMixin):
         rows = [
             [ui.btn(ui.T(lang, "wallet_topup"), "topup", style="primary"),
              ui.btn(ui.T(lang, "me_website_btn"), "web:code")],
-            [ui.btn(ui.T(lang, "loyalty_title").split("</b>")[0].replace("<b>", ""), "loyalty")],
+            [ui.btn(ui.T(lang, "features100_btn"), "f100"),
+             ui.btn(ui.T(lang, "menu_shop"), "shop")],
             ui.back_row(lang),
         ]
         self.api.send_message(
@@ -1199,17 +1187,6 @@ class BotApp(FeatureMixin):
     # ═══════════════════════════════════════════ v1.7.0 → app_features.py
 
     # ═══════════════════════════════════════════ v1.5.0 user features
-    def tier_of(self, uid: int) -> tuple[str, int]:
-        row = self.db.user(uid)
-        spend = int(row["spend"] or 0) if row else 0
-        if spend >= 20_000_000:
-            return ui.T("fa", "tier_gold"), 7
-        if spend >= 5_000_000:
-            return ui.T("fa", "tier_silver"), 4
-        if spend >= 1_000_000:
-            return ui.T("fa", "tier_bronze"), 2
-        return ui.T("fa", "tier_bronze"), 0
-
     def gift_answer(self, uid: int, lang: str, text: str, payload: dict) -> bool:
         raw = (text or "").strip()
         recipient = ""
@@ -1235,26 +1212,15 @@ class BotApp(FeatureMixin):
         if not u:
             return self.show_home(uid, lang)
         invites = self.db.one("SELECT COUNT(*) c FROM users WHERE referrer=?", (uid,))["c"]
-        tier, pct = self.tier_of(uid)
         link = f"https://t.me/{self.bot_username}?start=ref_{uid}" if self.bot_username else "—"
         self.api.send_message(
             uid,
             ui.T(lang, "me_card", name=esc(u["first_name"] or "—"), uid=uid,
-                 wallet=esc(self.money(u["wallet"], lang)), tier=esc(tier),
+                 wallet=esc(self.money(u["wallet"], lang)), tier=esc(""),
                  orders=u["orders_count"], invites=invites, link=link),
             ui.kb([ui.btn(ui.T(lang, "me_website_btn"), "web:code", style="primary")],
                   [ui.btn(ui.T(lang, "menu_invite"), "invite"), ui.btn(ui.T(lang, "menu_shop"), "shop")],
                   ui.back_row(lang)),
-        )
-
-    def show_loyalty(self, uid: int, lang: str) -> None:
-        u = self.db.user(uid)
-        tier, pct = self.tier_of(uid)
-        self.api.send_message(
-            uid,
-            ui.T(lang, "loyalty_title", spend=esc(self.money(u["spend"] if u else 0, lang)),
-                 tier=esc(tier), percent=pct),
-            ui.kb([ui.btn(ui.T(lang, "menu_shop"), "shop", style="primary")], ui.back_row(lang)),
         )
 
     def show_favorites(self, uid: int, lang: str) -> None:
@@ -1664,8 +1630,8 @@ class BotApp(FeatureMixin):
             return self.reorder(uid, lang, int(data.split(":")[1]))
         if data == "me":
             return self.show_me(uid, lang)
-        if data == "loyalty":
-            return self.show_loyalty(uid, lang)
+        if data == "f100":
+            return self.features100_menu(uid, lang)
         if data == "web:code":
             return self.issue_web_code(uid, lang)
         if data == "search":
@@ -1689,6 +1655,9 @@ class BotApp(FeatureMixin):
             return self.show_faq(uid, lang)
         if data.startswith("pay:check:"):
             return self.check_aban(uid, lang, int(data.split(":")[2]))
+        if data.startswith("f2"):
+            if self.features100_callback(uid, lang, data):
+                return
         if data.startswith("f:") or data in ("f:feat", "f:subs", "f:rules", "f:tickets"):
             if self.feat_hook_callback(uid, lang, data):
                 return

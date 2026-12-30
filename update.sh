@@ -248,8 +248,15 @@ else
   warn "سرویس ربات غیرفعال است: journalctl -u ${BOT_SERVICE} -n 30"
 fi
 curl -fsS --max-time 3 "http://127.0.0.1:${PORT_NOW}/healthz" >/dev/null 2>&1 && ok "تست سلامت موفق" || warn "تست سلامت پاسخ نداد"
+APP_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://127.0.0.1:${PORT_NOW}/app" 2>/dev/null || true)"
+[[ "$APP_CODE" == "200" ]] && ok "اپلیکیشن اختصاصی فعال است → https://<دامنه>/app" \
+  || warn "اپلیکیشن /app پاسخ ${APP_CODE:-?} داد — node server.js را ببینید"
+SITEMAP_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://127.0.0.1:${PORT_NOW}/sitemap.xml" 2>/dev/null || true)"
+[[ "$SITEMAP_CODE" == "200" ]] && ok "سئو: sitemap.xml و rss.xml فعال‌اند (وبلاگ: /blog)" \
+  || warn "sitemap.xml پاسخ ${SITEMAP_CODE:-?} داد"
 ok "پنل لیدها: https://<دامنه>/admin?token=$(sed -n 's/^ADMIN_TOKEN=//p' /etc/digitalxsh.env | head -1)"
-ok "پنل ربات: https://<دامنه>/bot"
+ok "پنل ربات: https://<دامنه>/bot  ·  ۱۰۰ امکانات: https://<دامنه>/bot/features"
+ok "اپلیکیشن: https://<دامنه>/app  ·  وبلاگ: https://<دامنه>/blog"
 if [[ "$RUN_DOCTOR" == "1" && -f "$APP_DIR/doctor.sh" ]]; then
   echo
   log "بررسی خودکار Cloudflare 521 / nginx / پورت ۴۴۳ (doctor.sh)…"

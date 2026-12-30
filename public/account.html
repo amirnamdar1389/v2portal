@@ -462,13 +462,13 @@ function renderProducts() {
       <div class="meta">موجودی: ${fa(p.stock)} · تحویل: ${p.delivery || 'آنی'}</div>
       <div class="actions">
         <button class="btn sm" data-add="${p.id}">افزودن به سبد</button>
-        <button class="btn ghost sm" data-wish="${p.id}" title="علاقه‌مندی">❤️</button>
+        <button class="btn ghost sm" data-watch="${p.id}" title="هشدار کاهش قیمت">🔔</button>
       </div>
     </article>`).join('') : '<p class="empty">در این دسته محصول موجودی نیست.</p>';
-  $$('[data-wish]').forEach((b) => b.addEventListener('click', async () => {
-    const out = await api('/wishlist', { id: Number(b.dataset.wish), toggle: true });
-    toast(out.ok ? (out.saved ? 'به علاقه‌مندی‌ها اضافه شد ❤️' : 'از علاقه‌مندی‌ها حذف شد')
-                 : (out.hint || 'برای ذخیرهٔ علاقه‌مندی باید حساب تلگرام وصل باشد.'));
+  $$('[data-watch]').forEach((b) => b.addEventListener('click', async () => {
+    const out = await api('/price-alert', { id: Number(b.dataset.watch) });
+    toast(out.ok ? (out.watching ? '🔔 هشدار کاهش قیمت فعال شد' : '🔕 هشدار خاموش شد')
+                 : (out.hint || 'برای هشدار قیمت باید وارد حساب شوید.'));
   }));
   $$('[data-add]').forEach((b) => b.addEventListener('click', () => {
     const id = Number(b.dataset.add);

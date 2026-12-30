@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '1.7.0';
+const VERSION = '2.0.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -519,6 +519,23 @@ const server = http.createServer(async (req, res) => {
       return await serveStatic(req, res, '/pay.html');
     }
 
+    // ---- v2.0.0 app shell: /app و همهٔ مسیرهای داخلی آن ----
+    // نکته: سرور اسلش پایانی را حذف می‌کند، پس /app/ هم به همین شاخه می‌رسد.
+    if (pathname === '/app' || pathname.startsWith('/app/')) {
+      res.setHeader('Link', '</app/manifest.webmanifest>; rel=manifest, </app/app.css>; rel=preload; as=style');
+      if (pathname !== '/app' && (await serveStatic(req, res, pathname))) return;
+      if (pathname === '/app' || !/\.[a-z0-9]{2,5}$/i.test(pathname)) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        return await serveStatic(req, res, '/app/index.html');
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('not found');
+    }
+    if (pathname === '/blog') {
+      res.setHeader('Cache-Control', 'public, max-age=600');
+      return await serveStatic(req, res, '/blog/index.html');
+    }
+
     // ---- API ----
     if (pathname.startsWith('/api/shop/')) {
       return await handleShop(req, res, pathname);
@@ -543,8 +560,9 @@ const server = http.createServer(async (req, res) => {
       return proxyBot(req, res);
     }
 
-    // ---- dynamic sitemap ----
+    // ---- dynamic sitemap / rss ----
     if (pathname === '/sitemap.xml') return await sendSitemap(req, res);
+    if (pathname === '/rss.xml' || pathname === '/feed.xml') return await sendRss(req, res);
 
     // ---- tiny admin panel for leads (token protected) ----
     if (pathname === '/admin' || pathname.startsWith('/admin/')) {
@@ -638,6 +656,57 @@ function showBannerOnce(extra) {
   if (bannerShown) return;
   bannerShown = true;
   banner(extra);
+}
+
+/*  v2.0.0 — وبلاگ، RSS و بازرسی سئو                               */
+const BLOG_FILE = path.join(PUBLIC_DIR, 'assets/data/blog.json');
+const blogBox = { mtime: 0, posts: [] };
+
+async function blogPosts() {
+  const st = await statSafe(BLOG_FILE);
+  if (!st) return [];
+  if (blogBox.mtime === st.mtimeMs) return blogBox.posts;
+  try {
+    const raw = await fsp.readFile(BLOG_FILE, 'utf8');
+    const data = JSON.parse(raw);
+    blogBox.posts = (data.posts || []).slice();
+    blogBox.mtime = st.mtimeMs;
+  } catch (err) {
+    log('blog.json invalid:', err.message);
+  }
+  return blogBox.posts;
+}
+
+async function sendRss(req, res) {
+  const base = siteOrigin();
+  const posts = await blogPosts();
+  const items = posts.map((p) => `    <item>
+      <title><![CDATA[${p.title}]]></title>
+      <link>${base}/blog/${p.slug}.html</link>
+      <guid isPermaLink="true">${base}/blog/${p.slug}.html</guid>
+      <pubDate>${new Date(p.date || Date.now()).toUTCString()}</pubDate>
+      <description><![CDATA[${p.description || ''}]]></description>
+      <category>${p.category || 'راهنما'}</category>
+    </item>`).join('\n');
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>وبلاگ دیجیتال ایکس‌ش</title>
+    <link>${base}/blog/</link>
+    <description>راهنمای خرید ممبر کانال، بوست، پریمیوم و استارز</description>
+    <language>fa-IR</language>
+    <atom:link href="${base}/rss.xml" rel="self" type="application/rss+xml"/>
+${items}
+  </channel>
+</rss>
+`;
+  const buf = Buffer.from(xml);
+  res.writeHead(200, {
+    'Content-Type': 'application/rss+xml; charset=utf-8',
+    'Content-Length': buf.length,
+    'Cache-Control': 'public, max-age=1800'
+  });
+  res.end(req.method === 'HEAD' ? undefined : buf);
 }
 
 function attachV6() {
@@ -872,6 +941,23 @@ async function sendSitemap(req, res) {
       `  <url>\n    <loc>${base}/${lang}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`
     );
   }
+  // v2.0.0 — اپ اختصاصی و وبلاگ محتوایی
+  urls.push(
+    `  <url>\n    <loc>${base}/app/</loc>\n` +
+    `    <xhtml:link rel="alternate" hreflang="fa" href="${base}/app/"/>\n` +
+    `    <xhtml:link rel="alternate" hreflang="en" href="${base}/app/?lang=en"/>\n` +
+    `    <xhtml:link rel="alternate" hreflang="ar" href="${base}/app/?lang=ar"/>\n` +
+    `    <xhtml:link rel="alternate" hreflang="x-default" href="${base}/app/"/>\n` +
+    `    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`
+  );
+  for (const post of await blogPosts()) {
+    urls.push(
+      `  <url>\n    <loc>${base}/blog/${post.slug}.html</loc>\n` +
+      `    <lastmod>${post.date || today}</lastmod>\n    <changefreq>monthly</changefreq>\n` +
+      `    <priority>0.7</priority>\n  </url>`
+    );
+  }
+
   const pagesData = await contentPages();
   for (const slug of Object.keys(pagesData.pages || {})) {
     for (const lang of langs) {
@@ -1313,6 +1399,46 @@ async function handleShop(req, res, pathname) {
     const out = await shopCall('/site/health');
     return sendJson(res, out.status, out.json, req);
   }
+  if (sub === '/app-config') {
+    const out = await shopCall('/site/app/config');
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/product') {
+    const id = Number(new URL(req.url, 'http://local').searchParams.get('id') || 0);
+    if (!id) return sendJson(res, 400, { ok: false, error: 'bad_id' }, req);
+    const out = await shopCall(`/site/product?id=${id}`);
+    res.setHeader('Cache-Control', 'public, max-age=20');
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/quote') {
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    if (!rateLimit(`shop-quote:${ip}`, 90, 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+    }
+    const items = (Array.isArray(data.items) ? data.items : []).slice(0, 20).map((i) => ({
+      id: Number(i.id) || 0,
+      qty: Math.max(1, Math.min(500, Number(i.qty) || 1)),
+    })).filter((i) => i.id);
+    if (!items.length) return sendJson(res, 400, { ok: false, error: 'bad_items' }, req);
+    const token = jar[SHOP_COOKIE] || '';
+    const out = await shopCall('/site/quote', {
+      items,
+      method: ['card', 'wallet', 'crypto', 'aban'].includes(data.method) ? data.method : 'card',
+      coupon: clean(data.coupon, 24),
+      express: Boolean(data.express),
+      priority: Boolean(data.priority),
+      token,
+    });
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/price-alert') {
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    const token = jar[SHOP_COOKIE] || '';
+    if (!token) return sendJson(res, 401, { ok: false, error: 'login_required' }, req);
+    const out = await shopCall('/site/price-alert', { token, id: Number(data.id) || 0 });
+    return sendJson(res, out.status, out.json, req);
+  }
   if (sub === '/track') {
     const code = new URL(req.url, 'http://local').searchParams.get('code') || '';
     if (!rateLimit(`shop-track:${ip}`, 40, 60_000)) {
@@ -1357,7 +1483,7 @@ async function handleShop(req, res, pathname) {
     return sendJson(res, 200, { ok: true }, req);
   }
 
-  // ── v1.7.0 feature endpoints (wishlist / survey / gift card / ticket) ──
+  // ── v1.7.0 feature endpoints (survey / gift card / ticket) ──
   if (sub === '/survey') {
     if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
     const out = await shopCall('/site/survey', {
@@ -1367,7 +1493,7 @@ async function handleShop(req, res, pathname) {
     });
     return sendJson(res, out.status, out.json, req);
   }
-  if (sub === '/wishlist' || sub === '/gift/redeem' || sub === '/ticket') {
+  if (sub === '/gift/redeem' || sub === '/ticket') {
     const token = jar[SHOP_COOKIE] || '';
     if (!token) return sendJson(res, 401, { ok: false, error: 'login_required' }, req);
     const payload = Object.assign({ token }, data);
@@ -1387,11 +1513,20 @@ async function handleShop(req, res, pathname) {
         id: Number(i.id) || 0,
         qty: Math.max(1, Math.min(50, Number(i.qty) || 1)),
       }));
+      payload.items = payload.items.map((i, idx) => {
+        const src = Array.isArray(data.items) ? data.items[idx] : null;
+        const out = { id: i.id, qty: Math.max(1, Math.min(500, Number(i.qty) || 1)) };
+        const tgt = clean((src && src.target) || data.target || '', 120);
+        if (tgt) out.target = tgt;
+        if (src && src.priority) out.priority = 1;
+        return out;
+      });
       payload.method = ['card', 'wallet', 'crypto', 'aban'].includes(data.method) ? data.method : 'card';
       payload.note = clean(data.note, 200);
       payload.recipient = clean(data.recipient, 60);
-      payload.target = clean(data.target, 120);
-      if (payload.target) payload.items[0].target = payload.target;
+      payload.terms = Boolean(data.terms);
+      payload.phone = clean(data.phone, 20);
+      payload.coupon = clean(data.coupon, 24);
       if (!rateLimit(`shop-checkout:${ip}`, 20, 60_000)) {
         return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
       }

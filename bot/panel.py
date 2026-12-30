@@ -34,7 +34,9 @@ from . import __version__
 from . import emoji as emoji_lib
 from . import aban as aban_lib
 from . import features as feat_lib
+from . import features100 as f2_lib
 from . import site as site_lib
+from . import features100 as f2_lib
 from . import ui
 from .rates import Rates
 from .store import Store
@@ -412,7 +414,7 @@ def layout(title: str, body: str, state: str = "", active: bool = False) -> str:
   {pill}
 </div>
 {body}
-<div class="foot">DigitalXSh Bot Panel · نسخه ۱.۳.۲ — <a href="/">بازگشت به سایت</a></div>
+<div class="foot">DigitalXSh Bot Panel · نسخه {__version__} — <a href="/">سایت</a> · <a href="/app/">اپلیکیشن</a> · <a href="/manage">فروشگاه</a></div>
 </div>
 <script>
 document.querySelectorAll('[data-act]').forEach(function (b) {{
@@ -535,6 +537,85 @@ def login_page(error: str = "") -> str:
     return layout("ورود", body, *service_state())
 
 
+def features100_page(store: Store | None) -> str:
+    """صفحهٔ مدیریت ۱۰۰ امکان تازه — گروه‌بندی، جستجو و روشن/خاموش فوری."""
+    state, active = service_state()
+    if not store:
+        return layout("۱۰۰ امکانات", '<div class="card">دیتابیس باز نشد.</div>', state, active)
+    on, total = f2_lib.count(store)
+    groups = f2_lib.groups_summary(store)
+    cards = []
+    for g in groups:
+        items = f2_lib.listing(store, g["group"])
+        rows = "".join(
+            f"""<div class="f2row" data-key="{html.escape(i['key'])}" data-on="{1 if i['enabled'] else 0}">
+              <div class="f2txt"><b>{i['n']:03d}. {html.escape(i['fa'])}</b>
+              <small>{html.escape(i['desc'])}</small></div>
+              <button class="btn btn--ghost f2btn {'is-on' if i['enabled'] else ''}" data-key="{html.escape(i['key'])}"
+                data-val="{0 if i['enabled'] else 1}">{'🟢 روشن' if i['enabled'] else '⚪️ خاموش'}</button>
+            </div>""" for i in items)
+        cards.append(f"""<div class="card"><h2>{html.escape(g['group'])}
+          <span class="pill">{g['on']} / {g['total']}</span></h2><div class="f2grid">{rows}</div></div>""")
+    body = f"""
+<div class="alert alert--ok">✨ مجموعاً <b>{on} از {total}</b> امکان تازه فعال است. هر تغییر فوراً روی سایت و اپلیکیشن اعمال می‌شود.</div>
+<div class="card">
+  <h2>ابزارهای عمومی</h2>
+  <div class="row">
+    <a class="btn btn--primary" href="/app/" target="_blank" rel="noopener">📱 باز کردن اپلیکیشن</a>
+    <a class="btn btn--ghost" href="/bot/settings">⚙️ تنظیمات ربات</a>
+    <a class="btn btn--ghost" href="/manage">🛍 پنل فروشگاه</a>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="btn btn--ghost" data-ops="export">⬇️ خروجی CSV سفارش‌ها</button>
+    <button class="btn btn--ghost" data-ops="health">💚 امتیاز سلامت</button>
+    <button class="btn btn--ghost" data-ops="integrity">🧪 بررسی دیتابیس</button>
+    <button class="btn btn--ghost" data-ops="vacuum">🗜 فشرده‌سازی</button>
+  </div>
+  <pre id="opsout" class="mono" style="white-space:pre-wrap;font-size:.72rem;color:#93a3c2;margin-top:12px"></pre>
+</div>
+{''.join(cards)}
+<style>
+.f2grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}}
+.f2row{{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #ffffff14;border-radius:12px;background:#ffffff08}}
+.f2txt{{flex:1;min-width:0}}
+.f2txt b{{display:block;font-size:.82rem}}
+.f2txt small{{color:#93a3c2;font-size:.7rem;line-height:1.6;display:block}}
+.f2btn.is-on{{border-color:#26d9a366;color:#7ff0cd}}
+</style>
+<script>
+document.querySelectorAll('.f2btn').forEach(function (b) {{
+  b.addEventListener('click', async function () {{
+    b.disabled = true;
+    const key = b.dataset.key, val = b.dataset.val;
+    const r = await fetch('/site/admin/features100', {{method:'POST', headers:{{'Content-Type':'application/json'}},
+      body: JSON.stringify({{key: key, value: val}})}});
+    const j = await r.json().catch(function () {{ return {{}}; }});
+    b.disabled = false;
+    if (j.ok) {{
+      const row = document.querySelector('.f2row[data-key="' + key + '"]');
+      const nowOn = val === '1';
+      b.dataset.val = nowOn ? '0' : '1';
+      b.textContent = nowOn ? '🟢 روشن' : '⚪️ خاموش';
+      b.classList.toggle('is-on', nowOn);
+      if (row) row.dataset.on = nowOn ? '1' : '0';
+    }} else {{ b.textContent = '✖ خطا'; }}
+  }});
+}});
+document.querySelectorAll('[data-ops]').forEach(function (b) {{
+  b.addEventListener('click', async function () {{
+    const out = document.getElementById('opsout');
+    out.textContent = 'در حال اجرا…';
+    const act = b.dataset.ops;
+    if (act === 'export') {{ window.location = '/site/admin/ops?action=export'; out.textContent = 'دانلود شروع شد.'; return; }}
+    const r = await fetch('/site/admin/ops', {{method:'POST', headers:{{'Content-Type':'application/json'}},
+      body: JSON.stringify({{action: act}})}});
+    out.textContent = JSON.stringify(await r.json(), null, 2);
+  }});
+}});
+</script>"""
+    return layout("۱۰۰ امکانات اختصاصی", body, state, active)
+
+
 def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", error: str = "") -> str:
     state, active = service_state()
     s = store.stats() if store else {}
@@ -596,6 +677,7 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
     <a class="btn btn--primary" href="https://t.me/{html.escape((cfg.get('bot_username') or '').lstrip('@'))}" target="_blank" rel="noopener">باز کردن ربات</a>
     <button class="btn btn--ghost" data-act="restart">♻️ ری‌استارت سرویس</button>
     <button class="btn btn--ghost" id="diagBtn">🧪 تست ربات</button>
+    <a class="btn btn--primary" href="/bot/features">✨ ۱۰۰ امکانات</a>
     <a class="btn btn--ghost" href="/bot/logs" target="_blank">📜 لاگ زنده</a>
     <a class="btn btn--danger" href="/bot/logout">خروج</a>
   </div>
@@ -680,11 +762,6 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
         <select name="maintenance">
           <option value="0" {'selected' if settings.get('maintenance','0')=='0' else ''}>خاموش</option>
           <option value="1" {'selected' if settings.get('maintenance')=='1' else ''}>روشن</option>
-        </select></div>
-      <div class="field"><label>تخفیف وفاداری</label>
-        <select name="loyalty_enabled">
-          <option value="1" {'selected' if settings.get('loyalty_enabled','1')=='1' else ''}>روشن</option>
-          <option value="0" {'selected' if settings.get('loyalty_enabled')=='0' else ''}>خاموش</option>
         </select></div>
       <div class="field"><label>خرید هدیه (برای دوستم)</label>
         <select name="gift_enabled">
@@ -818,6 +895,12 @@ class PanelHandler(BaseHTTPRequestHandler):
             return self._send(200, dashboard_page(cfg, open_store()))
         if path == "/bot/logout":
             return self._redirect("/bot", f"{COOKIE}=; Path=/bot; Max-Age=0")
+        if path == "/bot/features":
+            if not cfg:
+                return self._send(200, setup_page())
+            if not self._authed():
+                return self._send(200, login_page())
+            return self._send(200, features100_page(open_store()))
         if path == "/bot/logs":
             if not self._authed():
                 return self._send(401, "unauthorized", "text/plain; charset=utf-8")
@@ -917,21 +1000,21 @@ class PanelHandler(BaseHTTPRequestHandler):
                             "stars_pay_enabled", "rate_ttl", "usd_toman_manual", "stars_usd",
                             "stars_markup_percent", "ton_markup_percent", "emoji_premium",
                             "emoji_overrides", "report_chat_id", "site_url", "maintenance",
-                            "loyalty_enabled", "gift_enabled", "low_stock_threshold",
+                            "gift_enabled", "low_stock_threshold",
                             "aban_enabled", "aban_api_key", "aban_webhook_secret", "aban_callback_url",
                             "aban_return_to_bot", "aban_expiry_min", "aban_show_card",
                             "channel_link", "order_ttl_min", "golden_hour", "golden_hour_pct",
                             "first_order_pct", "cashback_pct", "qty_tier_rules", "wallet_bonus_rules",
                             "fraud_daily_limit", "rate_limit_per_min", "digest_hour",
                             "member_remind_days",
-                            "feat_qty_tiers", "feat_loyalty", "feat_golden_hour", "feat_first_order",
+                            "feat_qty_tiers", "feat_golden_hour", "feat_first_order",
                             "feat_cashback", "feat_wallet_bonus", "feat_coupon_bulk", "feat_gift_cards",
                             "feat_gift_purchase", "feat_referral_pro", "feat_order_track",
                             "feat_status_push", "feat_resend_delivery", "feat_refund_request",
                             "feat_split_delivery", "feat_priority_queue", "feat_tickets",
-                            "feat_survey", "feat_waitlist", "feat_stock_alert", "feat_daily_digest",
-                            "feat_rate_limit", "feat_blacklist", "feat_audit_log", "feat_fraud_guard",
-                            "feat_backup_restore", "feat_wishlist", "feat_quick_buy", "feat_search",
+                            "feat_survey", "feat_stock_alert", "feat_daily_digest",
+                            "feat_rate_limit", "feat_audit_log", "feat_fraud_guard",
+                            "feat_backup_restore", "feat_quick_buy", "feat_search",
                             "feat_member_guard",
                             "force_join_cache", "auto_backup_hours"):
                     if key in form:
@@ -1130,10 +1213,91 @@ class PanelHandler(BaseHTTPRequestHandler):
             result = site_lib.checkout(store, cfg, acc, items,
                                        method=str(data.get("method") or "card"),
                                        note=str(data.get("note") or ""),
-                                       recipient=str(data.get("recipient") or ""))
+                                       recipient=str(data.get("recipient") or ""),
+                                       terms=bool(data.get("terms")),
+                                       phone=str(data.get("phone") or ""))
             store.log(int(acc["telegram_id"] or 0), "web_checkout",
                       f"{len(result.get('orders', []))} items")
             return self._json(200 if result.get("ok") else 400, result)
+
+        if path == "/site/quote":
+            items = data.get("items") or []
+            if not isinstance(items, list) or not items:
+                return self._json(400, {"ok": False, "error": "bad_items"})
+            acc = self._account_from(data, query)[1]
+            uid = int(acc["telegram_id"] or 0) if acc else 0
+            clean = []
+            for it in items[:20]:
+                try:
+                    pid, qty = int(it.get("id")), max(1, int(it.get("qty") or 1))
+                except (TypeError, ValueError):
+                    continue
+                p = store.product(pid)
+                if not p:
+                    continue
+                clean.append({"product_id": pid, "title": p["title_fa"],
+                              "price": int(p["price_toman"] or 0), "qty": qty})
+            if not clean:
+                return self._json(400, {"ok": False, "error": "no_products"})
+            coupon = None
+            code = str(data.get("coupon") or "").strip().upper()
+            if code:
+                row = store.one("SELECT * FROM coupons WHERE code=? AND active=1", (code,))
+                if row:
+                    coupon = {"code": code, "percent": int(row["percent"] or 0)}
+            q = f2_lib.quote(store, clean, uid, coupon=coupon,
+                             method=str(data.get("method") or "card"),
+                             express=bool(data.get("express")), priority=bool(data.get("priority")))
+            return self._json(200, {"ok": True, "quote": q, "coupon_applied": bool(coupon)})
+
+        if path == "/site/app/config":
+            cfg_out = f2_lib.app_config(store)
+            cfg_out["site_url"] = store.setting("site_url", "")
+            cfg_out["support"] = store.setting("support_id", "")
+            cfg_out["channel"] = store.setting("channel_link", "")
+            cfg_out["version"] = __version__
+            cfg_out["bot"] = (cfg or {}).get("bot_username") or ""
+            return self._json(200, {"ok": True, "config": cfg_out})
+
+        if path in ("/site/wishlist", "/site/waitlist", "/site/blacklist"):
+            return self._json(404, {"ok": False, "error": "removed",
+                                    "hint": "لیست‌ها در v2.0.0 حذف شدند؛ از «هشدار قیمت» استفاده کنید."})
+
+        if path == "/site/price-alert":
+            acc = self._account_from(data, query)[1]
+            if not acc:
+                return self._json(401, {"ok": False, "error": "login_required"})
+            tg = int(acc["telegram_id"] or 0) or -int(acc["id"] or 1)
+            try:
+                pid = int(data.get("id"))
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_id"})
+            row = store.one("SELECT 1 FROM product_alerts WHERE user_id=? AND product_id=?", (tg, pid))
+            if row:
+                store.x("DELETE FROM product_alerts WHERE user_id=? AND product_id=?", (tg, pid))
+                return self._json(200, {"ok": True, "watching": False})
+            price = store.one("SELECT price_toman FROM products WHERE id=?", (pid,))
+            store.x("INSERT INTO product_alerts(user_id,product_id,price,created_at) VALUES(?,?,?,?)",
+                    (tg, pid, int(price["price_toman"] if price else 0),
+                     time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
+            return self._json(200, {"ok": True, "watching": True})
+
+        if path == "/site/product":
+            pid = str(query.get("id", [""])[0] or data.get("id") or "")
+            row = store.product(int(pid)) if pid.isdigit() else store.one(
+                "SELECT * FROM products WHERE title_fa=? OR title_en=?", (pid, pid))
+            if not row:
+                return self._json(404, {"ok": False, "error": "not_found"})
+            qty = max(1, int(data.get("qty") or 1))
+            q = f2_lib.quote(store, [{"product_id": row["id"], "title": row["title_fa"],
+                                      "price": int(row["price_toman"] or 0), "qty": qty}])
+            return self._json(200, {"ok": True, "product": {
+                "id": row["id"], "title_fa": row["title_fa"], "title_en": row["title_en"],
+                "desc_fa": row["desc_fa"], "desc_en": row["desc_en"], "emoji": row["emoji"],
+                "price": int(row["price_toman"] or 0), "stock": int(row["stock"] or 0),
+                "delivery": row["delivery_fa"], "requires_target": int(row["requires_target"] or 0),
+                "target_kind": row["target_kind"] or "",
+            }, "quote": q})
 
         # ── admin ────────────────────────────────────────────────────────
         # ── storefront features (public / logged-in)
@@ -1148,23 +1312,6 @@ class PanelHandler(BaseHTTPRequestHandler):
                 return self._json(404, {"ok": False, "error": "not_found"})
             return self._json(200, {"ok": True, "order": info})
 
-        if path == "/site/wishlist":
-            account = self._account_from(data, query)[1]
-            if not account:
-                return self._json(401, {"ok": False, "error": "login_required"})
-            tg = int(account["telegram_id"] or 0)
-            if not tg:
-                return self._json(400, {"ok": False, "error": "telegram_required",
-                                        "hint": "برای علاقه‌مندی‌ها، حساب تلگرام را وصل کنید."})
-            try:
-                pid = int(data.get("id"))
-            except (TypeError, ValueError):
-                return self._json(400, {"ok": False, "error": "bad_id"})
-            if "toggle" in data or "id" in data:
-                on = feat_lib.wishlist_toggle(store, tg, pid)
-                return self._json(200, {"ok": True, "saved": on})
-            items = [{"id": f["product_id"]} for f in feat_lib.wishlist_of(store, tg)]
-            return self._json(200, {"ok": True, "items": items})
 
         if path == "/site/survey":
             try:
@@ -1241,7 +1388,7 @@ class PanelHandler(BaseHTTPRequestHandler):
                 "coupons": coupons, "accounts": accounts, "logs": logs,
                 "settings": {k: store.setting(k, "") for k in
                              ("site_url", "report_chat_id", "maintenance", "card_number",
-                              "card_holder", "stars_pay_enabled", "loyalty_enabled", "gift_enabled",
+                              "card_holder", "stars_pay_enabled", "gift_enabled",
                               "order_ttl_min", "low_stock_threshold", "aban_callback_url",
                               "aban_return_to_bot", "aban_expiry_min", "channel_id", "channel_link",
                               "golden_hour", "golden_hour_pct", "first_order_pct", "cashback_pct",
@@ -1339,6 +1486,56 @@ class PanelHandler(BaseHTTPRequestHandler):
             return self._json(int(result.pop("status", 200)), result)
 
         # ═══════════ v1.7.0 — 30 exclusive features (site admin + storefront)
+        if path == "/site/admin/features100":
+            if data.get("key"):
+                key = str(data["key"])
+                val = str(data.get("value", "1")) in ("1", "on", "true")
+                ok = f2_lib.set_feature(store, key, val)
+                feat_lib.audit(store, 0, "f2_toggle", f"{key}={int(val)}")
+                return self._json(200 if ok else 400,
+                                  {"ok": ok, "summary": f2_lib.summary(store)})
+            if isinstance(data.get("many"), dict):
+                n = f2_lib.apply_many(store, {k: str(v) in ("1", "on", "true")
+                                              for k, v in data["many"].items()})
+                return self._json(200, {"ok": True, "changed": n,
+                                        "summary": f2_lib.summary(store)})
+            if isinstance(data.get("tune"), dict):
+                changed = 0
+                for key, value in data["tune"].items():
+                    if key in f2_lib.DEFAULTS:
+                        store.set_setting(key, str(value)[:120])
+                        changed += 1
+                return self._json(200, {"ok": True, "changed": changed,
+                                        "summary": f2_lib.summary(store)})
+            group = str(query.get("group", [""])[0] or "")
+            return self._json(200, {"ok": True, "features": f2_lib.listing(store, group or None),
+                                    "groups": f2_lib.groups_summary(store),
+                                    "summary": f2_lib.summary(store),
+                                    "tuning": {k: store.setting(k, v) for k, v in f2_lib.DEFAULTS.items()}})
+
+        if path == "/site/admin/ops":
+            action = str(data.get("action") or query.get("action", [""])[0] or "")
+            if action == "export":
+                csv_text = f2_lib.export_orders_csv(store)
+                if not csv_text:
+                    return self._json(400, {"ok": False, "error": "feature_off"})
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="orders.csv"')
+                body = csv_text.encode("utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                return self.wfile.write(body)
+            if action == "integrity":
+                return self._json(200, {"ok": True, "integrity": f2_lib.integrity(store)})
+            if action == "vacuum":
+                return self._json(200, {"ok": True, "vacuum": f2_lib.vacuum(store)})
+            if action == "logs":
+                return self._json(200, {"ok": True, "logs": f2_lib.rotate_logs(store)})
+            return self._json(200, {"ok": True, "health": f2_lib.health_score(store),
+                                    "integrity": f2_lib.integrity(store),
+                                    "report": f2_lib.report_text(store)})
+
         if path == "/site/admin/features":
             if data.get("key"):
                 key = str(data["key"])

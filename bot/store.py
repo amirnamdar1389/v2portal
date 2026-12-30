@@ -113,6 +113,15 @@ CREATE TABLE IF NOT EXISTS favorites (
   PRIMARY KEY (user_id, product_id)
 );
 
+CREATE TABLE IF NOT EXISTS product_alerts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  product_id INTEGER NOT NULL,
+  price      INTEGER DEFAULT 0,
+  created_at TEXT,
+  notified   INTEGER DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS price_alerts (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id      INTEGER NOT NULL,
@@ -179,15 +188,6 @@ CREATE TABLE IF NOT EXISTS logs (
   action     TEXT,
   meta       TEXT,
   created_at TEXT
-);
-
-CREATE TABLE IF NOT EXISTS waitlist (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL,
-  product_id INTEGER NOT NULL,
-  created_at TEXT,
-  notified   INTEGER DEFAULT 0,
-  UNIQUE (user_id, product_id)
 );
 
 CREATE TABLE IF NOT EXISTS gift_cards (
@@ -290,7 +290,6 @@ DEFAULT_SETTINGS = {
     # ── v1.5.0 ── orders / reports / site
     "report_chat_id": "",
     "gift_enabled": "1",
-    "loyalty_enabled": "1",
     "maintenance": "0",
     "maintenance_text": "",
     "low_stock_threshold": "3",
@@ -303,7 +302,6 @@ DEFAULT_SETTINGS = {
     "admin_ping_on_order": "1",
     # ── v1.7.0 ── 30 امکانات اختصاصی (هر کدام قابل خاموش/روشن شدن)
     "feat_qty_tiers": "1",
-    "feat_loyalty": "1",
     "feat_golden_hour": "1",
     "feat_first_order": "1",
     "feat_cashback": "1",
@@ -320,15 +318,12 @@ DEFAULT_SETTINGS = {
     "feat_priority_queue": "1",
     "feat_tickets": "1",
     "feat_survey": "1",
-    "feat_waitlist": "1",
     "feat_stock_alert": "1",
     "feat_daily_digest": "1",
     "feat_rate_limit": "1",
-    "feat_blacklist": "1",
     "feat_audit_log": "1",
     "feat_fraud_guard": "1",
     "feat_backup_restore": "1",
-    "feat_wishlist": "1",
     "feat_quick_buy": "1",
     "feat_search": "1",
     "feat_member_guard": "1",
@@ -351,7 +346,6 @@ SEED_CATEGORIES = [
     ("premium", "💎", "تلگرام پریمیوم", "Telegram Premium", 10),
     ("stars", "⭐", "استارز تلگرام", "Telegram Stars", 20),
     ("gram", "🎁", "گرام و هدیه", "Gram & Gifts", 30),
-    ("growth", "🚀", "بوست و ممبر", "Boost & Members", 40),
 ]
 
 # (cat, emoji, fa, en, desc_fa, desc_en, price_toman, price_stars, stock, delivery_fa, delivery_en,
@@ -381,9 +375,9 @@ SEED_PRODUCTS = [
     ("gram", "💎", "گرام ۵ عددی", "5 Gram", "بسته گرام با محاسبه لحظه‌ای نرخ TON.",
      "Gram pack priced from the live TON rate.", 0, 0, 200, "۵ تا ۳۰ دقیقه", "5–30 minutes",
      "ton", 5.0),
-    ("growth", "🚀", "۵ بوست کانال", "5 channel boosts", "بالا بردن سطح کانال با بوست قانونی.",
-     "Level up your channel with legitimate boosts.", 0, 0, 999, "تا ۴۸ ساعت", "up to 48h",
-     "fixed", 0),
+    ("members", "🚀", "بوست کانال (هر عدد)", "Channel boost (each)", "بوست قانونی و ماندگار برای بالا بردن سطح کانال — هر عدد جدا.",
+     "Legit, lasting boosts to level up your channel — priced per unit.", 9500, 0, 999,
+     "۱۰ دقیقه تا ۲۴ ساعت", "10 min – 24h", "fixed", 0),
 ]
 
 
@@ -406,7 +400,8 @@ class Store:
         cols = {r["name"] for r in self.q("PRAGMA table_info(products)")}
         for name, decl in (("delivery_fa", "TEXT"), ("delivery_en", "TEXT"), ("emoji", "TEXT DEFAULT '🛍'"),
                            ("price_mode", "TEXT DEFAULT 'fixed'"), ("price_value", "REAL DEFAULT 0"),
-                           ("requires_target", "INTEGER DEFAULT 0")):
+                           ("requires_target", "INTEGER DEFAULT 0"),
+                           ("target_kind", "TEXT DEFAULT ''")):
             if name not in cols:
                 self.conn.execute(f"ALTER TABLE products ADD COLUMN {name} {decl}")
         ocols = {r["name"] for r in self.q("PRAGMA table_info(orders)")}
@@ -417,7 +412,12 @@ class Store:
                            ("parts_done", "INTEGER DEFAULT 0")):
             if name not in ocols:
                 self.conn.execute(f"ALTER TABLE orders ADD COLUMN {name} {decl}")
-        self.conn.execute("DELETE FROM settings WHERE key LIKE 'pexn_%'")  # نصب‌های v1.6
+        self.conn.execute("DELETE FROM settings WHERE key LIKE 'pexn_%'")
+        # v2.0.0 — وفاداری و لیست‌ها (انتظار/سیاه/علاقه‌مندی) حذف شدند
+        for gone in ("feat_loyalty", "feat_waitlist", "feat_blacklist", "feat_wishlist",
+                     "loyalty_enabled"):
+            self.conn.execute("DELETE FROM settings WHERE key=?", (gone,))
+        self.conn.execute("DROP TABLE IF EXISTS waitlist")  # نصب‌های v1.6
         self.conn.commit()
 
     def q(self, sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
@@ -666,6 +666,12 @@ class Store:
 
     def all_settings(self) -> dict[str, str]:
         data = dict(DEFAULT_SETTINGS)
+        try:  # v2.0.0 — ۱۰۰ امکان تازه همیشه در فهرست تنظیمات دیده می‌شوند
+            from . import features100
+
+            data.update(features100.default_settings())
+        except Exception:  # noqa: BLE001
+            pass
         for row in self.q("SELECT key,value FROM settings"):
             data[row["key"]] = row["value"]
         return data
@@ -693,52 +699,89 @@ class Store:
 
     # ------------------------------------------------- v1.6.0 catalog extras
     def ensure_catalog(self) -> dict[str, int]:
-        """Add the v1.6.0 categories/products on upgraded installs (idempotent)."""
+        """کاتالوگ «ممبر و بوست» — idempotent و سازگار با نصب‌های قبلی (v2.0.0)."""
         added = {"categories": 0, "products": 0}
         for slug, emoji, fa, en, sort in (
-            ("members", "👥", "ممبر کانال", "Channel members", 15),
+            ("members", "👥", "ممبر و بوست", "Members & Boosts", 15),
             ("gramcard", "💳", "کارت گرام", "Gram card", 16),
         ):
-            if not self.one("SELECT 1 FROM categories WHERE slug=?", (slug,)):
+            row = self.one("SELECT * FROM categories WHERE slug=?", (slug,))
+            if not row:
                 self.x("INSERT OR IGNORE INTO categories(slug,emoji,title_fa,title_en,sort) VALUES(?,?,?,?,?)",
                        (slug, emoji, fa, en, sort))
                 added["categories"] += 1
+            elif slug == "members" and (row["title_fa"] or "") != fa:
+                self.x("UPDATE categories SET title_fa=?, title_en=?, emoji=? WHERE id=?",
+                       (fa, en, emoji, row["id"]))
         cats = {r["slug"]: r["id"] for r in self.q("SELECT id,slug FROM categories")}
-        for cat_slug, emoji, title_fa, title_en, dfa, den, price, stock, delivery_fa, delivery_en in (
+
+        # (cat, emoji, title_fa, title_en, desc_fa, desc_en, price, stock, target_kind, delivery_fa, delivery_en)
+        catalog = [
             ("members", "👥", "ممبر ۳ ماهه بدون ریزش", "3-month no-drop members",
-             "ممبر واقعی و فعال برای کانال/گروه شما — هر عدد فقط ۲۰۰ تومان، ماندگاری ۳ ماه با تضمین بدون ریزش.",
-             "Real, active members for your channel — only 200 Toman each, guaranteed 3 months without drops.",
-             200, 500,
-             "آیدی یا لینک کانال/گروه شما ثبت شده و ممبریج در بازهٔ کاری انجام می‌شود.",
+             "ممبر واقعی و فعال برای کانال شما — هر عدد فقط ۲۰۰ تومان، ماندگاری ۳ ماه با تضمین بدون ریزش.",
+             "Real, active members for your channel — only 200 Toman each, 3 months without drops.",
+             200, 5000, "channel",
+             "آیدی یا لینک کانال شما ثبت شده و ممبریج در بازهٔ کاری انجام می‌شود.",
              "Your channel id/link was recorded; members are added in business hours."),
+            ("members", "🗣", "ممبر گروه (۳ ماهه)", "Group members (3 months)",
+             "عضو واقعی برای گروه/سوپرگروه شما — هر عدد ۲۰۰ تومان، تحویل تدریجی و بدون ریزش.",
+             "Real members for your group — 200 Toman each, gradual delivery, no drops.",
+             200, 5000, "group",
+             "لینک گروه یا آیدی عددی (‎-100…) را بفرستید؛ ربات باید در گروه ادمین باشد.",
+             "Send the group link or numeric id (-100…); the bot must be an admin there."),
+            ("members", "🚀", "بوست کانال (هر عدد)", "Channel boost (each)",
+             "بوست قانونی و ماندگار برای بالا بردن سطح کانال — هر عدد ۹٬۵۰۰ تومان.",
+             "Legit lasting boosts to level up your channel — 9,500 Toman per unit.",
+             9500, 999, "boost",
+             "بوست از حساب‌های واقعی ارسال می‌شود؛ سطح کانال تا ۲۴ ساعت بالا می‌رود.",
+             "Boosts come from real accounts; the channel level rises within 24h."),
             ("gramcard", "💳", "کارت گرام", "Gram card",
              "کارت گرام فعال با موجودی — هر اکانت ۳۷٬۰۰۰ تومان. تحویل همراه با راهنمای استفاده و پشتیبانی.",
              "Active Gram card — 37,000 Toman per account, delivered with a short guide.",
-             37_000, 200,
+             37000, 200, "",
              "بعد از پرداخت، اکانت/کارت گرام همراه راهنمای اتصال برای شما ارسال می‌شود.",
              "After payment the Gram card details and a short guide are sent to you."),
-        ):
-            existing = self.one("SELECT * FROM products WHERE title_fa=? AND category_id=?",
-                                (title_fa, cats.get(cat_slug)))
+        ]
+        for (cat_slug, emoji, title_fa, title_en, dfa, den, price, stock, kind,
+             delivery_fa, delivery_en) in catalog:
+            existing = self.one("SELECT * FROM products WHERE title_fa=?", (title_fa,))
             if existing:
-                if cat_slug == "members":
-                    # v1.7.0: قیمت هر عدد ۲۰۰ تومان است (نه ۲۰۰٬۰۰۰ تومان)
-                    fixes = {}
-                    if int(existing["price_toman"] or 0) != price:
-                        fixes["price_toman"] = price
-                    if not int(existing["requires_target"] or 0):
-                        fixes["requires_target"] = 1
-                    if fixes:
-                        self.update_product(existing["id"], **fixes)
-                        added["products"] += 1
+                fixes: dict = {}
+                if int(existing["price_toman"] or 0) != price:
+                    fixes["price_toman"] = price
+                if int(existing["requires_target"] or 0) != 1:
+                    fixes["requires_target"] = 1 if kind else 0
+                if (existing["target_kind"] or "") != kind:
+                    fixes["target_kind"] = kind
+                if cats.get(cat_slug) and existing["category_id"] != cats[cat_slug]:
+                    fixes["category_id"] = cats[cat_slug]
+                if int(existing["stock"] or 0) < 1:
+                    fixes["stock"] = stock
+                if fixes:
+                    self.update_product(existing["id"], **fixes)
+                    added["products"] += 1
                 continue
             self.add_product({
                 "category_id": cats.get(cat_slug), "emoji": emoji, "title_fa": title_fa,
                 "title_en": title_en, "desc_fa": dfa, "desc_en": den, "price_toman": price,
-                "price_stars": 0, "stock": stock, "delivery_fa": delivery_fa, "delivery_en": delivery_en,
-                "requires_target": 1 if cat_slug == "members" else 0,
+                "price_stars": 0, "stock": stock, "delivery_fa": delivery_fa,
+                "delivery_en": delivery_en, "requires_target": 1 if kind else 0,
+                "target_kind": kind,
             })
             added["products"] += 1
+
+        # یکسان‌سازی دستهٔ قدیمی «بوست و ممبر» با دستهٔ تازه «ممبر و بوست»
+        growth = self.one("SELECT id FROM categories WHERE slug='growth'")
+        if growth and cats.get("members"):
+            self.x("UPDATE products SET category_id=? WHERE category_id=?", (cats["members"], growth["id"]))
+            self.x("UPDATE price_alerts SET product_id=product_id")
+            if not self.one("SELECT 1 FROM products WHERE category_id=?", (growth["id"],)):
+                self.x("DELETE FROM categories WHERE id=?", (growth["id"],))
+        # نصب‌های قبلی: محصول بوست با قیمت صفر ساخته شده بود
+        for row in self.q("SELECT id,price_toman FROM products WHERE title_fa LIKE '%بوست%'"):
+            if int(row["price_toman"] or 0) <= 0:
+                self.update_product(row["id"], price_toman=9500, requires_target=1, target_kind="boost")
+                added["products"] += 1
         return added
 
     # ------------------------------------------------------------------ users
@@ -828,13 +871,13 @@ class Store:
     def add_product(self, data: dict) -> int:
         return self.x(
             """INSERT INTO products(category_id,emoji,title_fa,title_en,desc_fa,desc_en,
-               price_toman,price_stars,stock,delivery_fa,delivery_en,requires_target,created_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               price_toman,price_stars,stock,delivery_fa,delivery_en,requires_target,target_kind,created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (data.get("category_id"), data.get("emoji", "🛍"), data.get("title_fa"), data.get("title_en", ""),
              data.get("desc_fa", ""), data.get("desc_en", ""), int(data.get("price_toman") or 0),
              int(data.get("price_stars") or 0), int(data.get("stock") or 0),
              data.get("delivery_fa", ""), data.get("delivery_en", ""),
-             int(data.get("requires_target") or 0), now()),
+             int(data.get("requires_target") or 0), data.get("target_kind") or "", now()),
         )
 
     def update_product(self, pid: int, **fields: Any) -> None:

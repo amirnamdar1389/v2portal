@@ -1,8 +1,18 @@
+# DigitalXSh — https://digitalxsh.com
 User-agent: *
 Allow: /
+Allow: /app/
+Allow: /blog/
 Disallow: /admin
 Disallow: /bot
+Disallow: /manage
 Disallow: /api/
 Disallow: /data/
+Disallow: /pay/result
+Disallow: /track
+
+# Crawl-delay محترمانه برای سرورهای کوچک
+Crawl-delay: 1
 
 Sitemap: https://digitalxsh.com/sitemap.xml
+Sitemap: https://digitalxsh.com/rss.xml

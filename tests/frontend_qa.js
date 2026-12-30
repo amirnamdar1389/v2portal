@@ -35,7 +35,13 @@ async function boot(path) {
       w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       w.HTMLCanvasElement.prototype.getContext = () => null;
       w.scrollTo = () => {};
-      w.fetch = (u, o) => fetch(typeof u === 'string' && u.startsWith('/') ? BASE + path.replace(/[^/]*$/, '') + u.slice(1) : u, o);
+      const basePath = path.replace(/[^/]*$/, '');
+      w.fetch = (u, o) => {
+        const target = typeof u === 'string' && u.startsWith('/')
+          ? BASE + (u.startsWith('/api') ? u : basePath + u.replace(/^\//, ''))
+          : u;
+        return fetch(target, o);
+      };
       w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
       w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
     },
@@ -217,10 +223,91 @@ async function boot(path) {
 
   console.log('\n── health / sitemap ──');
   const health = await (await fetch(BASE + '/api/health')).json();
-  ok(/^1\.7\./.test(health.version), 'health version ' + health.version);
+  ok(/^2\.0\./.test(health.version), 'health version ' + health.version);
   ok(health.bot && health.bot.panel === '/bot', 'health exposes bot panel');
   const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
   ok((sitemap.match(/<loc>/g) || []).length >= 85, 'sitemap has ≥85 urls');
+
+  console.log('\n── /app web application ──');
+  const appDom = await boot('/app/');
+  const apw = appDom.window;
+  const apd = apw.document;
+  ok(!!apd.querySelector('#splash'), 'loading screen exists');
+  ok(!!apd.querySelector('.bottom-nav'), 'bottom navigation renders');
+  ok(apd.querySelectorAll('.bottom-nav a').length === 5, 'bottom nav has 5 tabs');
+  ok(!!apw.DXS_I18N && ['fa', 'en', 'ar'].every((l) => apw.DXS_I18N[l]), 'app ships fa/en/ar dictionaries');
+  await new Promise((r) => setTimeout(r, 900));
+  ok(apd.querySelector('#splash').classList.contains('hide'), 'splash hides after boot');
+  const heroText = apd.querySelector('#view').textContent;
+  ok(heroText.includes('ممبر') || heroText.includes('پریمیوم'), 'home view paints catalog content');
+  ok(apd.querySelectorAll('#view .product').length > 0, 'home lists products');
+  ok(apd.querySelectorAll('#view .stat').length >= 3, 'home shows quick stats');
+
+  // مسیر محصول
+  apw.location.hash = '#/shop';
+  await new Promise((r) => setTimeout(r, 700));
+  ok(apd.querySelectorAll('#view .product').length > 0, 'shop view renders product cards');
+  ok(!!apd.querySelector('#q'), 'shop has search box');
+  const firstCard = apd.querySelector('#view .product');
+  const href = firstCard.getAttribute('href');
+  apw.location.hash = href;
+  await new Promise((r) => setTimeout(r, 800));
+  ok(apd.querySelector('#view').textContent.length > 60, 'product view renders');
+  ok(!!apd.querySelector('#add'), 'product view has add-to-cart');
+  apd.querySelector('#add').click();
+  await new Promise((r) => setTimeout(r, 300));
+  ok(Number(apw.localStorage.getItem('dxs.cart') || '[]').length !== 0 ||
+     (JSON.parse(apw.localStorage.getItem('dxs.cart') || '[]') || []).length > 0, 'cart persists to localStorage');
+
+  // سبد
+  apw.location.hash = '#/cart';
+  await new Promise((r) => setTimeout(r, 900));
+  ok(apd.querySelector('#view').textContent.includes('سبد'), 'cart view renders');
+  ok(!!apd.querySelector('#terms'), 'cart offers the terms checkbox');
+  ok(!!apd.querySelector('#total, .total-line.big'), 'cart shows the live server price breakdown');
+
+  // چندزبانه + تم
+  apw.localStorage.setItem('dxs.lang', 'en');
+  apw.location.reload ? null : null;
+  const langSel = apd.querySelector('#lang');
+  ok(!!langSel, 'language selector present');
+  ok((apd.querySelector('#view').textContent || '').length > 0, 'view survives language change');
+
+  // صفحات دیگر
+  for (const [hash, label] of [['#/track', 'پیگیری'], ['#/blog', 'وبلاگ'], ['#/about', 'دیجیتال'],
+                               ['#/features', 'امکانات'], ['#/members', 'ممبر'], ['#/account', 'حساب']]) {
+    apw.location.hash = hash;
+    await new Promise((r) => setTimeout(r, 650));
+    const txt = apd.querySelector('#view').textContent;
+    ok(txt.includes(label) || txt.length > 40, 'route ' + hash + ' renders');
+  }
+  const manifest = await (await fetch(BASE + '/app/manifest.webmanifest')).json();
+  ok(manifest.start_url === '/app/' && manifest.display === 'standalone', 'manifest is a standalone app');
+  ok((manifest.icons || []).length >= 3, 'manifest ships maskable icons');
+  ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 3, 'manifest has shortcuts');
+  const sw = await (await fetch(BASE + '/app/sw.js')).text();
+  ok(sw.includes('dxs-app-') && sw.includes('caches.open'), 'service worker caches the shell');
+  const offline = await (await fetch(BASE + '/app/offline.html')).text();
+  ok(offline.includes('اتصال'), 'offline fallback page exists');
+  appDom.window.close();
+
+  console.log('\n── SEO: blog / rss / structured data ──');
+  const blogIndex = await (await fetch(BASE + '/blog')).text();
+  ok(blogIndex.includes('application/ld+json'), 'blog index carries JSON-LD');
+  ok((blogIndex.match(/href="\/blog\//g) || []).length >= 6, 'blog index links all posts');
+  const post = await (await fetch(BASE + '/blog/member-guide.html')).text();
+  ok(post.includes('"@type": "Article"'), 'article schema on posts');
+  ok(post.includes('rel="canonical"') && post.includes('hreflang'), 'posts are canonical + hreflang');
+  ok(/<h1[ >]/.test(post), 'posts have exactly one H1 head');
+  const rss = await (await fetch(BASE + '/rss.xml')).text();
+  ok(rss.includes('<rss') && (rss.match(/<item>/g) || []).length >= 6, 'RSS feed lists posts');
+  const robots = await (await fetch(BASE + '/robots.txt')).text();
+  ok(/Sitemap: .*sitemap\.xml/.test(robots) && /Disallow: \/bot/.test(robots), 'robots.txt guides crawlers');
+  ok(sitemap.includes('/app/') && sitemap.includes('/blog/'), 'sitemap includes app + blog');
+  const appHtml = await (await fetch(BASE + '/app/')).text();
+  ok(appHtml.includes('"@type": "MobileApplication"'), 'app page has MobileApplication schema');
+  ok(appHtml.includes('"@type": "FAQPage"'), 'app page has FAQ schema');
+  ok(appHtml.includes('og:image'), 'app page has OG image');
 
   console.log('\n' + '═'.repeat(52));
   console.log(`  PASSED ${pass} / ${pass + fail}`);

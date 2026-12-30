@@ -13,10 +13,15 @@ import time
 
 from . import aban as aban_lib
 from . import features as feat
+from . import features100 as f2
 from . import ui
 from .api import TelegramError, esc
 
 log = logging.getLogger("dxs.feat")
+
+
+def now_iso() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 class FeatureMixin:
@@ -265,7 +270,6 @@ class FeatureMixin:
                 self.auto_backup()
                 self.digest_tick()
                 self.member_reminder_tick()
-                self.waitlist_tick()
             except Exception as exc:  # noqa: BLE001
                 log.warning("orders loop: %s", exc)
             time.sleep(300)
@@ -319,9 +323,6 @@ class FeatureMixin:
 
     def feat_guard_order(self, uid: int, lang: str) -> bool:
         """True = اجازهٔ ثبت سفارش داده شد."""
-        if feat.blacklisted(self.db, uid):
-            self.api.send_message(uid, "⛔️ دسترسی شما به ثبت سفارش مسدود است. با پشتیبانی تماس بگیرید.")
-            return False
         ok, count, cap = feat.fraud_ok(self.db, uid)
         if not ok:
             self.api.send_message(uid, f"⚠️ سقف سفارش روزانه شما ({cap}) پر شده است. فردا دوباره تلاش کنید.")
@@ -331,9 +332,6 @@ class FeatureMixin:
     def feat_hook_message(self, uid: int, lang: str, text: str) -> bool:
         """دستورهای v1.7.0 — True یعنی پیام مصرف شد."""
         db = self.db
-        if feat.blacklisted(db, uid) and not db.is_admin(uid):
-            self.api.send_message(uid, "⛔️ دسترسی شما محدود شده است.")
-            return True
         low = text.lower()
         if low.startswith("/features") or low.startswith("/امکانات"):
             return self.features_menu(uid, lang), True
@@ -375,11 +373,26 @@ class FeatureMixin:
                 pct = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 10
                 self.make_bulk_coupons(uid, lang, count, pct)
             return True
-        if low.startswith("/block ") or low.startswith("/unblock "):
+        if low.startswith("/features100") or low.startswith("/f100") or low.startswith("/امکانات100"):
+            return self.features100_menu(uid, lang), True
+        if low.startswith("/f2 "):
             if db.is_admin(uid):
-                on = low.startswith("/block ")
-                target = text.split()[1]
-                self.toggle_blacklist(uid, lang, target, on)
+                parts = text.split()
+                if len(parts) >= 3:
+                    self.features100_toggle(uid, lang, parts[1], parts[2])
+                else:
+                    self.features100_menu(uid, lang)
+            return True
+        if low.startswith("/report") and db.is_admin(uid):
+            self.api.send_message(uid, f2.report_text(db))
+            return True
+        if low.startswith("/pricealert ") or low.startswith("/هشدار "):
+            word = text.split(maxsplit=1)[1].strip()
+            found = feat.find_product(db, word)
+            if found:
+                self.api.send_message(uid, self.price_alert_toggle(uid, int(found["id"])))
+            else:
+                self.api.send_message(uid, "محصول پیدا نشد.")
             return True
         if low.startswith("/audit"):
             if db.is_admin(uid):
@@ -415,19 +428,10 @@ class FeatureMixin:
             if db.is_admin(uid):
                 self.feature_toggle(uid, lang, parts[2], "toggle")
             return True
-        if parts[0] == "f" and len(parts) > 2 and parts[1] in ("wl", "wish"):
+        if parts[0] == "f" and len(parts) > 2 and parts[1] == "alert":
             pid = int(parts[2])
-            if parts[1] == "wl":
-                if feat.waitlisted(db, uid, pid):
-                    feat.waitlist_drop(db, uid, pid)
-                    self.api.send_message(uid, "از لیست انتظار حذف شدید.")
-                elif feat.waitlist_add(db, uid, pid):
-                    self.api.send_message(uid, "🔔 وقتی موجود شد خبرتان می‌کنیم.")
-                else:
-                    self.api.send_message(uid, "لیست انتظار فعال نیست.")
-            else:
-                on = feat.wishlist_toggle(db, uid, pid)
-                self.api.send_message(uid, "❤️ به علاقه‌مندی‌ها اضافه شد." if on else "از علاقه‌مندی‌ها حذف شد.")
+            msg = self.price_alert_toggle(uid, pid)
+            self.api.send_message(uid, msg)
             return True
         if parts[0] == "f" and parts[1] == "survey" and len(parts) > 3:
             oid, score = int(parts[2]), int(parts[3])
@@ -487,13 +491,19 @@ class FeatureMixin:
         return False
 
     def product_extra_rows(self, uid: int, product) -> list:
+        """v2.0.0 — جای لیست‌ها: هشدار قیمت و برچسب نوع مقصد (کانال/گروه/بوست)."""
         rows = []
-        if feat.enabled(self.db, "wishlist"):
-            label = "💔 حذف از علاقه‌مندی" if self.db.is_favorite(uid, product["id"]) else "❤️ علاقه‌مندی"
-            rows.append([ui.btn(label, f"f:wish:{product['id']}")])
-        if feat.enabled(self.db, "waitlist") and product["stock"] <= 0:
-            label = "🔕 حذف از لیست انتظار" if feat.waitlisted(self.db, uid, product["id"]) else "🔔 خبرم کن"
-            rows.append([ui.btn(label, f"f:wl:{product['id']}")])
+        if f2.on(self.db, "price_alert"):
+            watching = self.db.one("SELECT 1 FROM product_alerts WHERE user_id=? AND product_id=?",
+                                   (uid, int(product["id"])))
+            label = "🔕 قطع هشدار قیمت" if watching else "🔔 هشدار کاهش قیمت"
+            rows.append([ui.btn(label, f"f:alert:{product['id']}")])
+        kind = (product["target_kind"] or "") if "target_kind" in product.keys() else ""
+        if kind in ("channel", "group", "boost"):
+            tip = {"channel": "📢 این محصول برای «کانال» است",
+                   "group": "🗣 این محصول برای «گروه» است",
+                   "boost": "🚀 این محصول «بوست» است"}[kind]
+            rows.append([ui.btn(tip, "noop")])
         return rows
 
     # ══════════════════════════════════════════════ منو و مدیریت امکانات
@@ -535,6 +545,97 @@ class FeatureMixin:
         item = feat.BY_KEY[key]
         self.api.send_message(uid, f"{'🟢 روشن' if on else '⚪️ خاموش'} · {item['title']}", ui.kb(
             [ui.btn("بازگشت به امکانات", "f:feat")], [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
+    # ══════════════════════════════════════════════ v2.0.0 — ۱۰۰ امکان
+    def features100_menu(self, uid: int, lang: str, group: str | None = None) -> None:
+        db = self.db
+        if not db.is_admin(uid):
+            on, total = f2.count(db)
+            lines = [f"✨ <b>امکانات فروشگاه</b> — {on} از {total} فعال", ""]
+            for g in f2.groups_summary(db):
+                lines.append(f"• {g['group']}: {g['on']} از {g['total']}")
+            lines += ["", feat.price_rules_text(db)]
+            return self.api.send_message(uid, "\n".join([x for x in lines if x != ""]),
+                                         ui.kb([ui.btn(ui.T(lang, "menu_shop"), "shop", style="primary")],
+                                               ui.back_row(lang, "m")))
+        on, total = f2.count(db)
+        groups = f2.groups_summary(db)
+        rows: list[list] = []
+        chunk: list = []
+        for g in groups:
+            chunk.append(ui.btn(f"{g['group']} {g['on']}/{g['total']}", f"f2g:{g['group']}"))
+            if len(chunk) == 2:
+                rows.append(chunk)
+                chunk = []
+        if chunk:
+            rows.append(chunk)
+        items = f2.listing(db, group)
+        lines = [f"✨ <b>۱۰۰ امکان تازه</b> — {on} از {total} فعال",
+                 "" if not group else f"گروه: <b>{group}</b>", ""]
+        for item in items:
+            mark = "🟢" if item["enabled"] else "⚪️"
+            lines.append(f"{mark} {item['n']:03d}. {item['fa']}")
+        if group:
+            for item in items:
+                chunk_row = ui.btn(("🟢 " if item["enabled"] else "⚪️ ") + item["fa"][:22],
+                                   f"f2t:{item['key']}")
+                if len(rows) and len(rows[-1]) < 2 and rows[-1][0]["callback_data"].startswith("f2t:"):
+                    rows[-1].append(chunk_row)
+                else:
+                    rows.append([chunk_row])
+        lines.append("")
+        lines.append("برای روشن/خاموش، روی هر امکان بزنید.")
+        rows.append([ui.btn("🔎 جستجو", "f2s"), ui.btn("💚 سلامت", "f2h")])
+        rows.append([ui.btn(ui.T(lang, "menu_back"), "adm")])
+        self.api.send_message(uid, "\n".join(lines), ui.kb(*rows))
+
+    def features100_toggle(self, uid: int, lang: str, key: str, state: str = "") -> None:
+        db = self.db
+        if key not in f2.BY_KEY:
+            return self.api.send_message(uid, "این امکان شناخته نشد.")
+        if state.lower() == "toggle" or not state:
+            val = not f2.on(db, key)
+        else:
+            val = state.lower() in ("on", "1", "روشن")
+        f2.set_feature(db, key, val)
+        feat.audit(db, uid, "f2_toggle", f"{key}={int(val)}")
+        item = f2.BY_KEY[key]
+        self.api.send_message(
+            uid, f"{'🟢 روشن' if val else '⚪️ خاموش'} · {item['n']:03d}. {item['fa']}\n<i>{item['desc']}</i>",
+            ui.kb([ui.btn("بازگشت", f"f2g:{item['group']}")], [ui.btn(ui.T(lang, "menu_back"), "adm")]))
+
+    def price_alert_toggle(self, uid: int, pid: int) -> str:
+        db = self.db
+        if not f2.on(db, "price_alert"):
+            return "هشدار قیمت فعال نیست."
+        row = db.one("SELECT 1 FROM product_alerts WHERE user_id=? AND product_id=?", (uid, pid))
+        if row:
+            db.x("DELETE FROM product_alerts WHERE user_id=? AND product_id=?", (uid, pid))
+            return "🔕 هشدار قیمت این محصول خاموش شد."
+        price = db.one("SELECT price_toman FROM products WHERE id=?", (pid,))
+        db.x("INSERT INTO product_alerts(user_id,product_id,price,created_at) VALUES(?,?,?,?)",
+             (uid, pid, int(price["price_toman"] if price else 0), now_iso()))
+        return "🔔 وقتی قیمت این محصول پایین بیاید خبرتان می‌کنیم."
+
+    def features100_callback(self, uid: int, lang: str, data: str) -> bool:
+        db = self.db
+        if data == "f2s":
+            self.api.send_message(uid, "برای جستجو بنویسید: <code>/f2 &lt;کلید&gt; on</code>\n"
+                                       "یا از پنل سایت → تب «۱۰۰ امکانات» استفاده کنید.")
+            return True
+        if data == "f2h":
+            h = f2.health_score(db)
+            self.api.send_message(uid, f"💚 امتیاز سلامت: <b>{h['score']}</b> ({h['grade']})\n" +
+                                  ("\n".join("• " + n for n in h["notes"]) or "همه‌چیز مرتب است."))
+            return True
+        if data.startswith("f2g:"):
+            self.features100_menu(uid, lang, data.split(":", 1)[1])
+            return True
+        if data.startswith("f2t:"):
+            if db.is_admin(uid):
+                self.features100_toggle(uid, lang, data.split(":", 1)[1], "toggle")
+            return True
+        return False
 
     # ══════════════════════════════════════════════ کاربر: سفارش
     def ask_target(self, uid: int, lang: str, pid: int, qty: int,
@@ -637,18 +738,6 @@ class FeatureMixin:
         self.api.send_message(uid, f"🎟 {len(codes)} کوپن {pct}٪ ساخته شد:\n<code>" + "</code>\n<code>".join(codes[:40]) + "</code>")
 
     # ══════════════════════════════════════════════ ادمین: امنیت و گزارش
-    def toggle_blacklist(self, uid: int, lang: str, target: str, on: bool) -> None:
-        try:
-            tid = int(target)
-        except ValueError:
-            row = self.db.find_user(target)
-            if not row:
-                return self.api.send_message(uid, "کاربر پیدا نشد.")
-            tid = int(row["user_id"])
-        feat.set_blacklist(self.db, tid, on)
-        feat.audit(self.db, uid, "blacklist", f"{tid}={'on' if on else 'off'}")
-        self.api.send_message(uid, f"{'⛔️ مسدود شد' if on else '✅ آزاد شد'}: <code>{tid}</code>")
-
     def show_audit(self, uid: int, lang: str) -> None:
         rows = feat.audit_log(self.db, 20)
         if not rows:
@@ -692,17 +781,3 @@ class FeatureMixin:
                 pass
             feat.mark_sub_reminded(self.db, int(sub["id"]))
 
-    def waitlist_tick(self) -> None:
-        for product in self.db.products(active_only=True):
-            if int(product["stock"] or 0) <= 0:
-                continue
-            users = feat.waitlist_users(self.db, int(product["id"]))
-            if not users:
-                continue
-            for uid in users:
-                try:
-                    self.api.send_message(uid, f"🔔 «{product['title_fa']}» موجود شد! برای خرید بزنید.",
-                                          ui.kb([ui.btn("🛒 خرید", f"buy:{product['id']}", style="success")]))
-                except TelegramError:
-                    pass
-            feat.waitlist_clear(self.db, int(product["id"]))

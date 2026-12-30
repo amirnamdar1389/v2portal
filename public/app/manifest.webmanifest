@@ -1,0 +1,32 @@
+{
+  "id": "/app/",
+  "name": "DigitalXSh — دیجیتال ایکس‌ش",
+  "short_name": "DigitalXSh",
+  "description": "خرید ممبر کانال و گروه، بوست، تلگرام پریمیوم، استارز و کارت گرام با تحویل خودکار.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#070b16",
+  "theme_color": "#070b16",
+  "categories": ["shopping", "business", "utilities"],
+  "icons": [
+    { "src": "/assets/img/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/assets/img/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/img/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/img/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "فروشگاه", "url": "/app/#/shop", "icons": [{ "src": "/assets/img/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "سبد خرید", "url": "/app/#/cart" },
+    { "name": "پیگیری سفارش", "url": "/app/#/track" },
+    { "name": "ممبر و بوست", "url": "/app/#/members" }
+  ],
+  "screenshots": [
+    { "src": "/assets/img/og-app.png", "sizes": "1200x630", "type": "image/png", "form_factor": "wide", "label": "فروشگاه دیجیتال ایکس‌ش" }
+  ],
+  "prefer_related_applications": false
+}

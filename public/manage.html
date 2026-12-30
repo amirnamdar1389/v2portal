@@ -105,7 +105,9 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <button data-tab="coupons">کدهای تخفیف</button>
       <button data-tab="settings">تنظیمات</button>
       <button data-tab="aban">درگاه آبان</button>
-      <button data-tab="features">۳۰ امکان اختصاصی</button>
+      <button data-tab="features">امکانات نسخهٔ قبل</button>
+      <button data-tab="f100">✨ ۱۰۰ امکانات</button>
+      <button data-tab="app">📱 اپ و سئو</button>
       <button data-tab="broadcast">پیام همگانی</button>
     </div>
 
@@ -172,7 +174,6 @@ tr:hover td{background:rgba(255,255,255,.02)}
         <div><label>شماره کارت</label><input id="st-card_number" placeholder="6037-…"></div>
         <div><label>نام صاحب کارت</label><input id="st-card_holder" placeholder="…"></div>
         <div><label>حالت تعمیرات (۰/۱)</label><input id="st-maintenance" placeholder="0"></div>
-        <div><label>تخفیف وفاداری (۰/۱)</label><input id="st-loyalty_enabled" placeholder="1"></div>
         <div><label>خرید هدیه (۰/۱)</label><input id="st-gift_enabled" placeholder="1"></div>
         <div><label>آستانه موجودی کم</label><input id="st-low_stock_threshold" placeholder="3"></div>
       </div>
@@ -237,6 +238,66 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
     </div>
 
+    <div id="tab-f100" class="card hidden">
+      <div class="row"><h2 style="margin:0">✨ ۱۰۰ امکان اختصاصی</h2><span class="spacer"></span>
+        <span id="f100-count" class="pill">—</span></div>
+      <p class="sub">همهٔ امکانات از همین‌جا روشن/خاموش می‌شوند و فوراً روی اپلیکیشن و سایت اثر می‌گذارند.</p>
+      <div class="row"><input id="f100-search" placeholder="جستجوی نام یا کلید…" style="flex:1">
+        <select id="f100-group"><option value="">همهٔ گروه‌ها</option></select></div>
+      <div id="f100-list" style="margin-top:14px"></div>
+      <h3 style="margin-top:18px">تنظیم اعداد کلیدی</h3>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+        <div><label>حداقل مبلغ سفارش</label><input id="f2-min_order_toman" class="mono"></div>
+        <div><label>سقف تعداد هر محصول</label><input id="f2-max_item_qty" class="mono"></div>
+        <div><label>پله‌های تخفیف (۳:۲،۵:۴…)</label><input id="f2-tier_rules2" class="mono"></div>
+        <div><label>درصد تخفیف ترکیبی</label><input id="f2-bundle_pct" class="mono"></div>
+        <div><label>کارمزد تحویل فوری</label><input id="f2-express_fee" class="mono"></div>
+        <div><label>کارمزد صف اولویت</label><input id="f2-priority_fee" class="mono"></div>
+        <div><label>سقف تخفیف (٪)</label><input id="f2-discount_cap_pct" class="mono"></div>
+        <div><label>تحویل رایگان از مبلغ</label><input id="f2-free_over_toman" class="mono"></div>
+        <div><label>سقف تأیید خودکار</label><input id="f2-auto_approve_limit" class="mono"></div>
+        <div><label>ساعت گزارش روزانه</label><input id="f2-digest_hour2" class="mono"></div>
+        <div><label>سقف دستگاه هر کاربر</label><input id="f2-device_limit" class="mono"></div>
+        <div><label>مهلت گارانتی (روز)</label><input id="f2-warranty_days" class="mono"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="f2-save">ذخیرهٔ اعداد</button>
+        <button class="btn ghost" id="f2-reload">بازخوانی</button></div>
+      <div class="msg" id="f2-msg"></div>
+      <h3 style="margin-top:18px">ابزارهای عملیات</h3>
+      <div class="row">
+        <button class="btn ghost" data-ops="export">⬇️ خروجی CSV</button>
+        <button class="btn ghost" data-ops="health">💚 امتیاز سلامت</button>
+        <button class="btn ghost" data-ops="integrity">🧪 بررسی دیتابیس</button>
+        <button class="btn ghost" data-ops="vacuum">🗜 فشرده‌سازی</button>
+        <button class="btn ghost" data-ops="logs">📜 چرخش لاگ</button>
+      </div>
+      <pre id="ops-out" class="mono" style="white-space:pre-wrap;font-size:.72rem;color:var(--muted);margin-top:10px"></pre>
+    </div>
+
+    <div id="tab-app" class="card hidden">
+      <h2>📱 اپلیکیشن، چندزبانه و سئو</h2>
+      <p class="sub">اپ اختصاصی روی <span class="mono">/app</span> سرو می‌شود؛ نصب‌شدنی (PWA)، آفلاین و سه‌زبانه.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+        <div><label>نام اپ</label><input id="st-app_name" class="mono" placeholder="DigitalXSh"></div>
+        <div><label>زبان‌ها (fa,en,ar)</label><input id="st-app_langs" class="mono"></div>
+        <div><label>زبان پیش‌فرض</label><input id="st-app_default_lang" class="mono"></div>
+        <div><label>تم پیش‌فرض (auto/dark/light)</label><input id="st-app_theme" class="mono"></div>
+        <div><label>کلیدواژه‌های سئو</label><input id="st-seo_keywords" class="mono"></div>
+        <div><label>تصویر OG</label><input id="st-og_image" class="mono"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="app-save">ذخیره</button></div>
+      <div class="msg" id="app-msg"></div>
+      <h3>وضعیت سئو</h3>
+      <div class="row">
+        <a class="btn ghost" href="/sitemap.xml" target="_blank" rel="noopener">🗺 sitemap.xml</a>
+        <a class="btn ghost" href="/rss.xml" target="_blank" rel="noopener">📡 rss.xml</a>
+        <a class="btn ghost" href="/robots.txt" target="_blank" rel="noopener">🤖 robots.txt</a>
+        <a class="btn ghost" href="/blog" target="_blank" rel="noopener">📚 وبلاگ</a>
+        <a class="btn ghost" href="/app/" target="_blank" rel="noopener">📱 اپلیکیشن</a>
+      </div>
+      <pre id="seo-out" class="mono" style="white-space:pre-wrap;font-size:.72rem;color:var(--muted);margin-top:10px"></pre>
+    </div>
+
     <div id="tab-broadcast" class="card hidden">
       <h2>پیام همگانی (تکی برای همه)</h2>
       <p class="sub">متن با فرمت HTML تلگرام ارسال می‌شود. برای یک کاربر خاص، از پنل ربات یا دستور <span class="mono">/send</span> استفاده کنید.</p>
@@ -291,8 +352,10 @@ $('#logout').addEventListener('click', async () => {
 });
 
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.tab === 'f100') loadF100();
+  if (b.dataset.tab === 'app') loadSeoAudit();
   $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'aban', 'features', 'broadcast']) {
+  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'aban', 'features', 'f100', 'app', 'broadcast']) {
     $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   }
 }));
@@ -362,7 +425,7 @@ function renderSummary(data) {
 
   const st = data.settings || {};
   for (const key of ['site_url', 'report_chat_id', 'card_number', 'card_holder', 'maintenance',
-                     'loyalty_enabled', 'gift_enabled', 'low_stock_threshold']) {
+                     'gift_enabled', 'low_stock_threshold']) {
     const el = $('#st-' + key);
     if (el && document.activeElement !== el) el.value = st[key] ?? '';
   }
@@ -390,6 +453,8 @@ function renderSummary(data) {
       loadSummary();
     }));
   }
+
+
   const ft = data.features || {};
   if ($('#ft-count')) {
     $('#ft-count').textContent = `${fa(ft.enabled ?? 0)} از ${fa(ft.total ?? 30)} فعال`;
@@ -421,6 +486,7 @@ function renderSummary(data) {
       await api('/admin/features', { key: c.dataset.feat, value: c.checked ? '1' : '0' });
       loadSummary();
     }));
+    loadF100();
     const sv = ft.survey || {};
     $('#ft-survey').textContent = sv.count ? `میانگین ${sv.avg} از ۵ · ${fa(sv.count)} نظر` : 'هنوز نظری ثبت نشده.';
     $('#ft-tickets').textContent = `${fa(ft.open_tickets || 0)} تیکت باز`;
@@ -433,6 +499,100 @@ function renderSummary(data) {
   $('#conn').className = 'pill ok';
   $('#logout').classList.remove('hidden');
 }
+/* ── v2.0.0 — ۱۰۰ امکانات + عملیات + اپ/سئو ───────────────────────── */
+let F100 = null;
+async function loadF100() {
+  const out = await api('/admin/features100');
+  if (!out.ok) return;
+  F100 = out;
+  const sum = out.summary || { on: 0, total: 0 };
+  const badge = $('#f100-count');
+  if (badge) {
+    badge.textContent = `${fa(sum.on)} از ${fa(sum.total)} فعال`;
+    badge.className = 'pill ' + (sum.on >= 60 ? 'ok' : 'warn');
+  }
+  const gsel = $('#f100-group');
+  if (gsel && gsel.options.length <= 1) {
+    (out.groups || []).forEach((g) => {
+      const o = document.createElement('option');
+      o.value = g.group; o.textContent = `${g.group} (${fa(g.on)}/${fa(g.total)})`;
+      gsel.appendChild(o);
+    });
+  }
+  const tune = out.tuning || {};
+  Object.keys(tune).forEach((k) => {
+    const el = document.getElementById('f2-' + k);
+    if (el && document.activeElement !== el) el.value = tune[k];
+  });
+  renderF100();
+}
+function renderF100() {
+  const box = $('#f100-list');
+  if (!box || !F100) return;
+  const term = ($('#f100-search')?.value || '').trim();
+  const group = $('#f100-group')?.value || '';
+  const items = (F100.features || []).filter((f) =>
+    (!group || f.group === group) &&
+    (!term || f.fa.includes(term) || f.key.includes(term) || (f.desc || '').includes(term)));
+  box.innerHTML = items.map((f) => `
+    <label class="row" style="gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px">
+      <input type="checkbox" data-f2="${f.key}" ${f.enabled ? 'checked' : ''}>
+      <span><b>${String(f.n).padStart(3, '0')}. ${f.fa}</b> <span class="pill">${f.group}</span>
+        <br><span class="sub">${f.desc}</span></span>
+    </label>`).join('') || '<p class="sub">نتیجه‌ای نبود.</p>';
+  $$('[data-f2]').forEach((c) => c.addEventListener('change', async () => {
+    const out = await api('/admin/features100', { key: c.dataset.f2, value: c.checked ? '1' : '0' });
+    toast(out.ok ? 'ذخیره شد' : 'خطا');
+  }));
+}
+if ($('#f100-search')) $('#f100-search').addEventListener('input', renderF100);
+if ($('#f100-group')) $('#f100-group').addEventListener('change', renderF100);
+if ($('#f2-save')) $('#f2-save').addEventListener('click', async () => {
+  const tune = {};
+  $$('[id^="f2-"]').forEach((el) => {
+    if (el.id.startsWith('f2-') && el.id.length > 3) tune[el.id.slice(3)] = el.value;
+  });
+  const out = await api('/admin/features100', { tune });
+  msg('#f2-msg', out.ok ? `✅ ${fa(out.changed || 0)} تنظیم ذخیره شد` : 'خطا در ذخیره');
+  loadF100();
+});
+if ($('#f2-reload')) $('#f2-reload').addEventListener('click', loadF100);
+$$('[data-ops]').forEach((b) => b.addEventListener('click', async () => {
+  const act = b.dataset.ops;
+  if (act === 'export') { window.location = '/api/shop/admin/ops?action=export'; return; }
+  const out = await api('/admin/ops', { action: act });
+  const pre = $('#ops-out');
+  if (pre) pre.textContent = JSON.stringify(out, null, 2);
+}));
+if ($('#app-save')) $('#app-save').addEventListener('click', async () => {
+  const keys = ['app_name', 'app_langs', 'app_default_lang', 'app_theme', 'seo_keywords', 'og_image'];
+  let n = 0;
+  for (const k of keys) {
+    const el = $('#st-' + k);
+    if (!el) continue;
+    const out = await api('/admin/setting', { key: k, value: el.value });
+    if (out.ok) n++;
+  }
+  msg('#app-msg', `✅ ${fa(n)} تنظیم ذخیره شد`);
+});
+async function loadSeoAudit() {
+  const pre = $('#seo-out');
+  if (!pre) return;
+  pre.textContent = 'در حال بررسی…';
+  const cfg = await (await fetch('/api/shop/app-config')).json().catch(() => ({}));
+  const sitemap = await (await fetch('/sitemap.xml')).text().catch(() => '');
+  const urls = (sitemap.match(/<loc>/g) || []).length;
+  const langs = (cfg.config?.langs || []).join('، ');
+  const flags = cfg.config?.flags || {};
+  const on = Object.values(flags).filter(Boolean).length;
+  pre.textContent = [
+    `صفحات در sitemap: ${urls}`,
+    `زبان‌های اپ: ${langs || '—'}`,
+    `امکانات فعال: ${on} از ۱۰۰`,
+    'برای بازرسی کامل: python3 tools/gen_content.py --check'
+  ].join('\n');
+}
+
 function renderUsers(users) {
   $('#user-body').innerHTML = users.map((u) => `
     <tr><td class="mono">${u.username ? '@' + u.username : fa(u.user_id)}</td><td>${u.first_name || '—'}</td>
@@ -479,7 +639,7 @@ $('#cp-add').addEventListener('click', async () => {
 });
 $('#st-save').addEventListener('click', async () => {
   const keys = ['site_url', 'report_chat_id', 'card_number', 'card_holder', 'maintenance',
-                'loyalty_enabled', 'gift_enabled', 'low_stock_threshold'];
+                'gift_enabled', 'low_stock_threshold'];
   let ok = true;
   for (const key of keys) {
     const value = $('#st-' + key)?.value ?? '';
