@@ -380,7 +380,9 @@ curl -s -X POST http://localhost:3000/api/lead -H 'content-type: application/jso
   `hreflang` و بازرس `tools/gen_content.py --check`
 - **حذف** باشگاه وفاداری و لیست‌ها (انتظار/علاقه‌مندی/لیست سیاه)
 - تست‌ها: `test_bot` ۲۳۹ · `test_site` ۱۰۳ · `test_panel` ۴۶ · `test_features100` ۹۱ ·
-  `frontend_qa.js` ۱۰۴ سنجه
+  `test_proxy` ۱۶ · `frontend_qa.js` ۱۰۴ سنجه
+- پراکسی `server.js`: مسیرهای GET `/api/shop/admin/features100` و `/api/shop/admin/ops?action=…`
+  (خروجی CSV به‌صورت دانلود)
 
 ## تغییرات نسخه ۱.۷.۰
 

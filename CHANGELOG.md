@@ -25,6 +25,8 @@ content · app · ops`) و تنظیمات زنده. هر امکان از سه ج
 
 - API: `/site/quote` · `/site/product` · `/site/app/config` · `/site/price-alert` ·
   `/site/admin/features100` · `/site/admin/ops` (`export|integrity|vacuum|logs|health`)
+- پراکسی `server.js` هم مسیرهای **GET** تازه را پاس می‌دهد: `/api/shop/admin/features100`
+  و `/api/shop/admin/ops?action=…` (شامل دانلود CSV با هدر `attachment`)
 - دستورهای تازه: `/features100` · `/f100 on|off <key>` · `/report`
 
 ### 👥 ممبر و بوست (کاتالوگ تازه)
@@ -54,7 +56,7 @@ content · app · ops`) و تنظیمات زنده. هر امکان از سه ج
 
 ### ✅ تست‌ها
 `test_bot` ۲۳۹ · `test_site` ۱۰۳ · `test_panel` ۴۶ · `test_features100` ۹۱ (جدید) ·
-`test_aban` ۴۵ · `test_rates` ۲۵ · `test_runtime` ۱۶ · `frontend_qa.js` ۱۰۴
+`test_aban` ۴۵ · `test_rates` ۲۵ · `test_runtime` ۱۶ · `test_proxy` ۱۶ (جدید) · `frontend_qa.js` ۱۰۴
 
 ## [1.7.0] — 2026-12-29
 
