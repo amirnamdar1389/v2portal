@@ -49,6 +49,40 @@ def fingerprint(cfg: dict | None) -> tuple:
     )
 
 
+WATCHDOG_EVERY = float(os.environ.get("BOT_WATCHDOG_EVERY", "45"))
+WATCHDOG_STALE = float(os.environ.get("BOT_WATCHDOG_STALE", "180"))
+
+
+def watchdog(state: dict) -> None:
+    """v2.1.0 — اگر polling بی‌صدا بخوابد (heartbeat کهنه)، خودش احیا می‌کند.
+
+    هیچ‌گاه raise نمی‌کند و هیچ‌گاه سرویس را نمی‌کشد؛ فقط لاگ و تلاش دوباره.
+    """
+    while True:
+        time.sleep(WATCHDOG_EVERY)
+        try:
+            store = state.get("store")
+            app = state.get("app")
+            if store is None:
+                continue
+            hb = int(store.setting("heartbeat", "0") or 0)
+            age = int(time.time()) - hb if hb else None
+            state["age"] = age
+            stale = (age is None and app is not None) or (age is not None and age > WATCHDOG_STALE)
+            if stale and app is not None:
+                log.warning("heartbeat is %ss old — re-bootstrapping polling", age)
+                try:
+                    store.set_setting("bot_ready", "0")
+                    store.set_setting("watchdog_restarts",
+                                      int(store.setting("watchdog_restarts", "0") or 0) + 1)
+                    app.bootstrap()
+                    log.info("watchdog finished re-bootstrap")
+                except Exception:  # noqa: BLE001
+                    log.exception("watchdog could not re-bootstrap (continuing)")
+        except Exception:  # noqa: BLE001
+            log.exception("watchdog tick failed (continuing)")
+
+
 def main() -> int:
     host = os.environ.get("BOT_HOST", "127.0.0.1")
     port = int(os.environ.get("BOT_PORT", "3010"))
@@ -80,12 +114,16 @@ def main() -> int:
     applied: tuple = ()
     backoff = 2
 
-    try:
-        while True:
+    state: dict = {"store": store, "app": None, "age": None}
+    threading.Thread(target=watchdog, args=(state,), name="watchdog", daemon=True).start()
+
+    while True:
+        try:
             cfg = load_config()
             if not cfg:
                 app = None
                 applied = ()
+                state["app"] = None
                 log.debug("no config yet — open /bot to finish the setup wizard")
                 time.sleep(WATCH_INTERVAL)
                 continue
@@ -99,6 +137,7 @@ def main() -> int:
                         log.exception("cannot open the database")
                         time.sleep(5)
                         continue
+                    state["store"] = store
                 admins = cfg.get("admins") or []
                 if admins and not store.admins():
                     store.set_setting("admins", ",".join(str(a) for a in admins))
@@ -106,6 +145,7 @@ def main() -> int:
                     store.set_setting("bot_username", cfg["bot_username"])
                 api = Api(cfg["bot_token"])
                 app = BotApp(api, store, cfg)
+                state["app"] = app
                 applied = stamp
                 log.info("starting polling for @%s (admins: %s)",
                          cfg.get("bot_username") or "?", ", ".join(map(str, admins)) or "—")
@@ -121,14 +161,23 @@ def main() -> int:
                 backoff = 2
 
             offset = app.poll_once(offset)
-            if not store.setting("bot_ready", "0") == "1":
+            if store.setting("bot_ready", "0") != "1":
                 time.sleep(backoff)
                 backoff = min(backoff * 2, 30)
             else:
                 backoff = 2
-    except KeyboardInterrupt:
-        log.info("bye")
-    return 0
+        except KeyboardInterrupt:
+            log.info("bye")
+            return 0
+        except Exception:  # noqa: BLE001  سرویس هرگز نباید به‌خاطر یک خطای ناشناخته بمیرد
+            log.exception("supervisor loop error — retrying in 3s")
+            try:
+                if store is not None:
+                    store.set_setting("last_error", "supervisor: unexpected error (retrying)")
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(3)
+            continue
 
 
 if __name__ == "__main__":

@@ -223,7 +223,7 @@ async function boot(path) {
 
   console.log('\n── health / sitemap ──');
   const health = await (await fetch(BASE + '/api/health')).json();
-  ok(/^2\.0\./.test(health.version), 'health version ' + health.version);
+  ok(/^\d+\.\d+\./.test(health.version), 'health version ' + health.version);
   ok(health.bot && health.bot.panel === '/bot', 'health exposes bot panel');
   const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
   ok((sitemap.match(/<loc>/g) || []).length >= 85, 'sitemap has ≥85 urls');

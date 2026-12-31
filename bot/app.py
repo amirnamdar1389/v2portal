@@ -124,6 +124,12 @@ class BotApp(FeatureMixin):
         except TelegramError as exc:
             log.error("getMe failed: %s", exc)
             self.db.set_setting("last_error", f"getMe: {exc}")
+        except Exception:  # noqa: BLE001  (شبکه/SSL/پاسخ نامعتبر نباید سرویس را بکشد)
+            log.exception("getMe crashed")
+            try:
+                self.db.set_setting("last_error", "getMe: unexpected error")
+            except Exception:  # noqa: BLE001
+                pass
 
         # A webhook left over from another bot/instance blocks getUpdates with
         # 409 Conflict — the classic "installed but completely silent" case.
@@ -135,6 +141,8 @@ class BotApp(FeatureMixin):
             self.db.set_setting("webhook_url", "")
         except TelegramError as exc:
             log.warning("deleteWebhook failed: %s", exc)
+        except Exception:  # noqa: BLE001
+            log.exception("deleteWebhook crashed")
 
         try:
             self.api.set_my_commands([
@@ -147,6 +155,8 @@ class BotApp(FeatureMixin):
             ])
         except TelegramError as exc:
             log.warning("setMyCommands failed: %s", exc)
+        except Exception:  # noqa: BLE001
+            log.exception("setMyCommands crashed")
 
         self.db.set_setting("bot_ready", "1" if ok else "0")
         return ok

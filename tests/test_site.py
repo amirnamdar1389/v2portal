@@ -5,6 +5,7 @@ Everything stays offline: the Telegram API is never called because no
 `bot_token` is configured in the temporary config.
 """
 import json
+import re
 import os
 import sys
 import tempfile
@@ -312,7 +313,7 @@ ok(status == 200 and app_cfg["config"]["langs"] == ["fa", "en", "ar"],
    "app config exposes the three languages", str(app_cfg)[:100])
 ok(len(app_cfg["config"]["flags"]) == 100, "app receives 100 feature flags",
    len(app_cfg["config"]["flags"]))
-ok(app_cfg["config"]["version"].startswith("2.0."), "app sees the running version")
+ok(re.match(r"^\d+\.\d+\.", app_cfg["config"]["version"]), "app sees the running version")
 
 status, pq = call("/site/product?id=" + str(first["id"]))
 ok(status == 200 and pq["product"]["title_fa"] == first["title_fa"], "product endpoint returns the item",
