@@ -14,6 +14,7 @@ import time
 from . import aban as aban_lib
 from . import features as feat
 from . import features100 as f2
+from . import selfcheck as selfcheck_lib
 from . import ui
 from .api import TelegramError, esc
 
@@ -383,6 +384,12 @@ class FeatureMixin:
                 else:
                     self.features100_menu(uid, lang)
             return True
+        if low.startswith("/doctor") or low.startswith("/دکتر"):
+            if not db.is_admin(uid):
+                self.api.send_message(uid, "این دستور فقط برای مدیر است.")
+                return True
+            self.doctor_report(uid)
+            return True
         if low.startswith("/report") and db.is_admin(uid):
             self.api.send_message(uid, f2.report_text(db))
             return True
@@ -547,6 +554,28 @@ class FeatureMixin:
             [ui.btn("بازگشت به امکانات", "f:feat")], [ui.btn(ui.T(lang, "menu_back"), "adm")]))
 
     # ══════════════════════════════════════════════ v2.0.0 — ۱۰۰ امکان
+    def doctor_report(self, uid: int) -> None:
+        """v2.1.0 — گزارش عیب‌یابی محلی در چت (بدون تماس با تلگرام)."""
+        db = self.db
+        cfg = getattr(self, "cfg", None) or {}
+        try:
+            data = selfcheck_lib.run(
+                db, cfg,
+                db_path=getattr(db, "path", ""),
+                data_dir=os.path.dirname(getattr(db, "path", "") or ""),
+                use_cache=False,
+                version=__import__("bot", fromlist=["__version__"]).__version__,
+            )
+            text = selfcheck_lib.text_report(data)
+        except Exception:  # noqa: BLE001
+            log.exception("doctor report failed")
+            text = "🩺 گزارش عیب‌یابی ساخته نشد؛ لاگ سرویس را ببینید: journalctl -u digitalxsh-bot -n 40"
+        kb = ui.kb([ui.btn("🔄 بررسی دوباره", "f2:doctor"), ui.btn("بازگشت", "home")])
+        try:
+            self.api.send_message(uid, text, reply_markup=kb)
+        except Exception:  # noqa: BLE001
+            self.api.send_message(uid, text)
+
     def features100_menu(self, uid: int, lang: str, group: str | None = None) -> None:
         db = self.db
         if not db.is_admin(uid):
@@ -634,6 +663,9 @@ class FeatureMixin:
         if data.startswith("f2t:"):
             if db.is_admin(uid):
                 self.features100_toggle(uid, lang, data.split(":", 1)[1], "toggle")
+            return True
+        if data in ("f2:doctor", "doctor"):
+            self.doctor_report(uid)
             return True
         return False
 

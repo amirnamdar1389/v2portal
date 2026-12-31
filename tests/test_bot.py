@@ -1014,6 +1014,55 @@ s = db.stats()
 ok(s["users"] >= 4 and s["orders_all"] >= 4, "stats counters", str(s["orders_all"]))
 ok("code,user_id" in db.export_orders_csv(), "CSV export header")
 
+
+print("\n── v2.1.0: self-healing, /doctor, WAL ──")
+ok(db.conn.execute("PRAGMA journal_mode").fetchone()[0].lower() in ("wal", "memory"),
+   "database runs in WAL mode (no 'database is locked' storms)")
+ok(int(db.conn.execute("PRAGMA busy_timeout").fetchone()[0]) >= 5000,
+   "busy_timeout is set so writers wait instead of failing")
+ok(db.quick_check()["ok"] is True, "quick_check reports a healthy database")
+
+from bot import selfcheck as selfcheck_lib  # noqa: E402
+
+sc = selfcheck_lib.run(db, {"bot_token": "123:test", "admins": [ADMIN]}, db_path=db.path,
+                       data_dir=os.path.dirname(db.path), use_cache=False, version="2.1.0")
+ok(isinstance(sc["items"], list) and len(sc["items"]) >= 8,
+   "self-check returns a full checklist", len(sc["items"]))
+ok({"فایل تنظیمات", "توکن ربات", "سلامت دیتابیس", "polling"} <= {i["label"] for i in sc["items"]},
+   "the checklist covers config, token, db and polling")
+ok("🩺" in selfcheck_lib.text_report(sc), "/doctor text renders with the doctor icon")
+
+# /doctor باید برای مدیر پاسخ بدهد و برای کاربر عادی نه
+app.handle_update({"message": msg(ADMIN, "/doctor")})
+ok(any("عیب‌یابی" in t for t in api.texts()[-3:]),
+   "/doctor answers the admin with the checklist")
+
+before = len(api.calls)
+app.handle_update({"message": msg(USER, "/doctor")})
+ok(any("مدیر" in t for t in api.texts()[-2:]), "/doctor is admin-only")
+
+# شبکهٔ خراب نباید TelegramError را رها کند (پاسخ HTML از پروکسی/کلادفلر)
+import urllib.error  # noqa: E402
+import urllib.request  # noqa: E402
+from bot import api as bot_api  # noqa: E402
+
+api_obj = bot_api.Api("123:test")
+original = urllib.request.urlopen
+try:
+    def fake_urlopen(*a, **k):
+        raise ValueError("bad json")
+    urllib.request.urlopen = fake_urlopen
+    try:
+        api_obj.call("getMe")
+        raised = False
+    except bot_api.TelegramError:
+        raised = True
+    except Exception:
+        raised = False
+    ok(raised, "a broken/HTML response becomes TelegramError (never kills polling)")
+finally:
+    urllib.request.urlopen = original
+
 print("\n" + "═" * 56)
 print(f"  PASSED {len(passed)} / {len(passed) + len(failed)}")
 if failed:

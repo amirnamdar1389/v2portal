@@ -36,7 +36,7 @@ from . import aban as aban_lib
 from . import features as feat_lib
 from . import features100 as f2_lib
 from . import site as site_lib
-from . import features100 as f2_lib
+from . import selfcheck as selfcheck_lib
 from . import ui
 from .rates import Rates
 from .store import Store
@@ -537,6 +537,94 @@ def login_page(error: str = "") -> str:
     return layout("ورود", body, *service_state())
 
 
+def selfcheck_snapshot(store: Store | None, cfg: dict | None = None, fresh: bool = False) -> dict:
+    """چک‌لیست محلی (بدون شبکه) — منبع مشترک صفحه و API."""
+    return selfcheck_lib.run(
+        store,
+        cfg or load_config(),
+        db_path=DB_PATH,
+        data_dir=DATA_DIR,
+        use_cache=not fresh,
+        version=__version__,
+    )
+
+
+def selfcheck_page(store: Store | None, fresh: bool = False) -> str:
+    """صفحهٔ «🩺 عیب‌یابی» — چک‌لیست محلی + تست زندهٔ تلگرام."""
+    state, active = service_state()
+    data = selfcheck_snapshot(store, fresh=fresh)
+    rows = "".join(
+        f"""<div class="f2row" data-ok="{1 if i['ok'] else 0}">
+          <span style="font-size:1.1rem">{'✅' if i['ok'] else '⛔️'}</span>
+          <div class="f2txt"><b>{html.escape(i['label'])}</b>
+          <small>{html.escape(i['detail'] or '—')}</small></div>
+        </div>""" for i in data["items"]
+    )
+    st = data["status"]
+    head = (
+        '<div class="alert alert--ok">✅ همه‌چیز سالم است — ربات آماده است.</div>'
+        if data["ok"] else
+        '<div class="alert alert--err">⛔️ موارد نیازمند رسیدگی: <b>'
+        + html.escape("، ".join(data["failing"])) + "</b></div>"
+    )
+    body = f"""
+{head}
+<div class="card">
+  <h2>وضعیت ربات <span class="pill">{html.escape(str(data.get('version') or ''))}</span></h2>
+  <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+    <span class="pill">{'🟢 polling فعال' if st['ready'] else '⚪️ polling خاموش'}</span>
+    <span class="pill">آخرین فعالیت: {html.escape(str(st['age']) + ' ثانیه پیش' if st['age'] is not None else '—')}</span>
+    <span class="pill">احیای خودکار: {st['watchdog_restarts']}</span>
+    <span class="pill">@{html.escape(st['username'] or '—')}</span>
+  </div>
+  <div class="f2grid">{rows}</div>
+  <div class="row" style="margin-top:14px;flex-wrap:wrap">
+    <button class="btn btn--primary" id="sc-refresh">🔄 بررسی دوباره</button>
+    <button class="btn btn--ghost" id="sc-tg">🧪 تست زندهٔ تلگرام</button>
+    <a class="btn btn--ghost" href="/bot">بازگشت به پنل</a>
+    <a class="btn btn--ghost" href="/bot/features">✨ ۱۰۰ امکانات</a>
+  </div>
+  <pre id="sc-out" class="mono" style="white-space:pre-wrap;font-size:.72rem;color:#93a3c2;margin-top:12px"></pre>
+</div>
+<div class="card">
+  <h2>چه کاری انجام دهم؟</h2>
+  <ol class="sub" style="line-height:2.1;padding-inline-start:18px">
+    <li>اگر «polling» قرمز است: در <a href="/bot">پنل</a> دکمهٔ «تست ربات» را بزنید؛ اگر وب‌هوک فعال بود خودکار حذف می‌شود.</li>
+    <li>اگر «سلامت دیتابیس» قرمز است: یک‌بار «🧪 بررسی دیتابیس» در صفحهٔ ۱۰۰ امکانات را بزنید.</li>
+    <li>اگر «توکن ربات» قرمز است: توکن را از BotFather بگیرید و دوباره در پنل ذخیره کنید.</li>
+    <li>در ربات: <code>/doctor</code> همین گزارش را در چت می‌دهد (فقط مدیر).</li>
+    <li>روی سرور: <code>bash doctor.sh --yes</code> برای مشکلات nginx/۵۲۱ و سرویس.</li>
+  </ol>
+</div>
+<style>
+.f2grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}}
+.f2row{{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #ffffff14;border-radius:12px;background:#ffffff08}}
+.f2txt{{flex:1;min-width:0}}
+.f2txt b{{display:block;font-size:.82rem}}
+.f2txt small{{color:#93a3c2;font-size:.7rem;line-height:1.6;display:block}}
+</style>
+<script>
+document.getElementById('sc-refresh')?.addEventListener('click', async function () {{
+  const r = await fetch('/bot/api/selfcheck?fresh=1');
+  const j = await r.json().catch(function () {{ return {{}}; }});
+  document.getElementById('sc-out').textContent = JSON.stringify(j, null, 2);
+  setTimeout(function () {{ location.reload(); }}, 400);
+}});
+document.getElementById('sc-tg')?.addEventListener('click', async function () {{
+  const out = document.getElementById('sc-out');
+  out.textContent = 'در حال تست تلگرام…';
+  const r = await fetch('/bot/api/diagnose', {{method:'POST', headers:{{'Content-Type':'application/json'}},
+    body: JSON.stringify({{ping: false}})}});
+  const j = await r.json().catch(function () {{ return {{}}; }});
+  out.textContent = (j.steps || []).map(function (s) {{
+    return (s.ok ? '✅ ' : '⛔️ ') + s.step + ' — ' + (s.detail || '');
+  }}).join('\n') || JSON.stringify(j, null, 2);
+}});
+</script>
+"""
+    return layout("🩺 عیب‌یابی", body, state, active)
+
+
 def features100_page(store: Store | None) -> str:
     """صفحهٔ مدیریت ۱۰۰ امکان تازه — گروه‌بندی، جستجو و روشن/خاموش فوری."""
     state, active = service_state()
@@ -571,6 +659,10 @@ def features100_page(store: Store | None) -> str:
     <button class="btn btn--ghost" data-ops="integrity">🧪 بررسی دیتابیس</button>
     <button class="btn btn--ghost" data-ops="vacuum">🗜 فشرده‌سازی</button>
   </div>
+  <div class="row" style="margin-top:10px">
+    <button class="btn btn--ghost" data-f2all="1">✅ روشن‌کردن همهٔ ۱۰۰ امکان</button>
+    <button class="btn btn--ghost" data-f2all="0">⚪️ خاموش‌کردن همه</button>
+  </div>
   <pre id="opsout" class="mono" style="white-space:pre-wrap;font-size:.72rem;color:#93a3c2;margin-top:12px"></pre>
 </div>
 {''.join(cards)}
@@ -599,6 +691,21 @@ document.querySelectorAll('.f2btn').forEach(function (b) {{
       b.classList.toggle('is-on', nowOn);
       if (row) row.dataset.on = nowOn ? '1' : '0';
     }} else {{ b.textContent = '✖ خطا'; }}
+  }});
+}});
+document.querySelectorAll('[data-f2all]').forEach(function (b) {{
+  b.addEventListener('click', async function () {{
+    if (!confirm('همهٔ ۱۰۰ امکان تغییر کند؟')) return;
+    b.disabled = true;
+    const val = b.dataset.f2all === '1';
+    const r = await fetch('/site/admin/features100', {{method:'POST', headers:{{'Content-Type':'application/json'}},
+      body: JSON.stringify({{all: val}})}});
+    const j = await r.json().catch(function () {{ return {{}}; }});
+    b.disabled = false;
+    document.getElementById('opsout').textContent = j.ok
+      ? '✅ ' + (j.changed || 0) + ' امکان به‌روزرسانی شد — صفحه بازخوانی می‌شود…'
+      : '⛔️ ' + JSON.stringify(j);
+    if (j.ok) setTimeout(function () {{ location.reload(); }}, 700);
   }});
 }});
 document.querySelectorAll('[data-ops]').forEach(function (b) {{
@@ -678,6 +785,7 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
     <button class="btn btn--ghost" data-act="restart">♻️ ری‌استارت سرویس</button>
     <button class="btn btn--ghost" id="diagBtn">🧪 تست ربات</button>
     <a class="btn btn--primary" href="/bot/features">✨ ۱۰۰ امکانات</a>
+    <a class="btn btn--ghost" href="/bot/selfcheck">🩺 عیب‌یابی</a>
     <a class="btn btn--ghost" href="/bot/logs" target="_blank">📜 لاگ زنده</a>
     <a class="btn btn--danger" href="/bot/logout">خروج</a>
   </div>
@@ -895,6 +1003,21 @@ class PanelHandler(BaseHTTPRequestHandler):
             return self._send(200, dashboard_page(cfg, open_store()))
         if path == "/bot/logout":
             return self._redirect("/bot", f"{COOKIE}=; Path=/bot; Max-Age=0")
+        if path == "/bot/selfcheck":
+            if not cfg:
+                return self._send(200, setup_page())
+            if not self._authed():
+                return self._send(200, login_page())
+            fresh = "fresh=1" in (urlparse(self.path).query or "")
+            return self._send(200, selfcheck_page(open_store(), fresh=fresh))
+        if path == "/bot/api/selfcheck":
+            if not cfg:
+                return self._send(503, json.dumps({"ok": False, "error": "not_configured"}), "application/json")
+            if not self._authed():
+                return self._send(401, json.dumps({"ok": False, "error": "unauthorized"}), "application/json")
+            fresh = "fresh=1" in (urlparse(self.path).query or "")
+            data = selfcheck_snapshot(open_store(), fresh=fresh)
+            return self._send(200, json.dumps(data, ensure_ascii=False), "application/json")
         if path == "/bot/features":
             if not cfg:
                 return self._send(200, setup_page())
@@ -965,6 +1088,14 @@ class PanelHandler(BaseHTTPRequestHandler):
                 "aban_secret": bool((store.setting("aban_webhook_secret", "") or "").strip()) if store else False,
                 "features_enabled": feat_lib.enabled_count(store)[0] if store else 0,
             }
+            try:
+                sc = selfcheck_snapshot(store)
+                payload["selfcheck_ok"] = sc["ok"]
+                payload["selfcheck_failing"] = sc["failing"]
+                payload["db_ok"] = next((i["ok"] for i in sc["items"] if i["label"] == "سلامت دیتابیس"), None)
+                payload["watchdog_restarts"] = sc["status"].get("watchdog_restarts", 0)
+            except Exception:  # noqa: BLE001
+                payload["selfcheck_ok"] = None
             return self._send(200, json.dumps(payload, ensure_ascii=False), "application/json")
         return self._send(404, layout("404", '<div class="card"><h2>صفحه پیدا نشد</h2>'
                                              '<p class="sub"><a href="/bot">بازگشت به پنل</a></p></div>'))
@@ -1494,6 +1625,13 @@ class PanelHandler(BaseHTTPRequestHandler):
                 feat_lib.audit(store, 0, "f2_toggle", f"{key}={int(val)}")
                 return self._json(200 if ok else 400,
                                   {"ok": ok, "summary": f2_lib.summary(store)})
+            if "all" in data:
+                target_on = str(data.get("all")).lower() in ("1", "true", "on", "yes")
+                changed = f2_lib.apply_many(store, {f["key"]: target_on for f in f2_lib.FEATURES})
+                feat_lib.audit(store, 0, "f2_bulk", f"all={int(target_on)}")
+                selfcheck_lib.invalidate()
+                return self._json(200, {"ok": True, "changed": changed,
+                                        "summary": f2_lib.summary(store)})
             if isinstance(data.get("many"), dict):
                 n = f2_lib.apply_many(store, {k: str(v) in ("1", "on", "true")
                                               for k, v in data["many"].items()})

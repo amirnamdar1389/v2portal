@@ -389,11 +389,34 @@ class Store:
     def __init__(self, path: str):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         self.path = path
-        self.conn = sqlite3.connect(path, check_same_thread=False)
+        self.conn = sqlite3.connect(path, check_same_thread=False, timeout=10)
         self.conn.row_factory = sqlite3.Row
+        self._tune()
         self.conn.executescript(SCHEMA)
         self._migrate()
         self.seed()
+
+    def _tune(self) -> None:
+        """v2.1.0 — جلوگیری از «database is locked» وقتی ربات، پنل و سایت هم‌زمان می‌نویسند."""
+        for pragma in (
+            "PRAGMA journal_mode=WAL",
+            "PRAGMA synchronous=NORMAL",
+            "PRAGMA busy_timeout=8000",
+            "PRAGMA temp_store=MEMORY",
+        ):
+            try:
+                self.conn.execute(pragma)
+            except sqlite3.DatabaseError:
+                continue  # برخی فایل‌سیستم‌ها WAL را پشتیبانی نمی‌کنند
+
+    def quick_check(self) -> dict[str, Any]:
+        """PRAGMA quick_check با سقف زمانی کوتاه؛ برای صفحهٔ عیب‌یابی."""
+        try:
+            row = self.conn.execute("PRAGMA quick_check(1)").fetchone()
+            result = (row[0] if row else "") or ""
+            return {"ok": result.lower() == "ok", "detail": result or "—"}
+        except sqlite3.DatabaseError as exc:
+            return {"ok": False, "detail": f"{type(exc).__name__}: {exc}"}
 
     # ------------------------------------------------------------------ basics
     def _migrate(self) -> None:
@@ -430,9 +453,22 @@ class Store:
         return rows[0] if rows else None
 
     def x(self, sql: str, params: Iterable[Any] = ()) -> int:
-        cur = self.conn.execute(sql, tuple(params))
-        self.conn.commit()
-        return cur.lastrowid or cur.rowcount
+        last: Exception | None = None
+        for attempt in range(3):
+            try:
+                cur = self.conn.execute(sql, tuple(params))
+                self.conn.commit()
+                return cur.lastrowid or cur.rowcount
+            except sqlite3.OperationalError as exc:  # «database is locked/busy»
+                last = exc
+                if "lock" not in str(exc).lower() and "busy" not in str(exc).lower():
+                    raise
+                time.sleep(0.15 * (attempt + 1))
+                try:
+                    self.conn.rollback()
+                except sqlite3.Error:
+                    pass
+        raise last if last else sqlite3.OperationalError("write failed")
 
     # --------------------------------------------------------------- settings
     def setting(self, key: str, default: str = "") -> str:

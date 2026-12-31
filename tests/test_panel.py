@@ -4,6 +4,7 @@ Run:  python3 tests/test_panel.py
 No network, no systemd: Telegram's getMe is stubbed and service actions are faked.
 """
 import json
+import re
 import os
 import sys
 import tempfile
@@ -149,7 +150,7 @@ ok("نرخ دستی دلار" in body, "manual USD rate field present")
 status, body, _ = get("/bot/api/stats", cookie)
 ok(status == 200 and json.loads(body)["active"] is True, "stats API works")
 data = json.loads(get("/bot/health")[1])
-ok(data["configured"] is True and data["panel"].startswith("2.0."), "health endpoint reports config", data.get("panel"))
+ok(data["configured"] is True and re.match(r"^\d+\.\d+\.", data["panel"]), "health endpoint reports config", data.get("panel"))
 ok("rates" in data and "emoji" in data, "health reports live rates + emoji state", str(list(data)[-3:]))
 ok(data.get("stars_pay_enabled") is False, "health confirms the Stars gateway is off")
 
@@ -186,6 +187,52 @@ ok(status == 404, "unknown page → 404 page")
 status, body, _ = post("/bot/api/action", {"act": "explode"}, cookie)
 ok(status == 500 and "ok" in body, "invalid service action rejected politely")
 
+
+status, body, _ = get("/bot/selfcheck")
+ok(status == 401 or "ورود" in body, "self-check page needs a login")
+
+status, body, _ = get("/bot/selfcheck", cookie)
+ok(status == 200 and "عیب‌یابی" in body, "self-check page renders")
+ok("polling" in body and "سلامت دیتابیس" in body, "self-check lists polling and database health")
+
+status, body, _ = get("/bot/api/selfcheck")
+data = json.loads(body)
+ok(status == 401 and data.get("error") == "unauthorized", "self-check API requires auth")
+
+status, body, _ = get("/bot/api/selfcheck?fresh=1", cookie)
+data = json.loads(body)
+ok(status == 200 and isinstance(data.get("items"), list) and len(data["items"]) >= 8,
+   "self-check API returns the full checklist", len(data.get("items") or []))
+ok("failing" in data and "status" in data, "self-check API reports failures and status")
+ok(any(i["label"] == "توکن ربات" for i in data["items"]), "self-check verifies the bot token")
+
+status, body, _ = get("/bot/health")
+health = json.loads(body)
+ok("selfcheck_ok" in health and "watchdog_restarts" in health,
+   "health endpoint exposes the self-check summary", str(list(health))[:120])
+
+site_cfg = json.load(open(os.environ["BOT_CONFIG"], encoding="utf-8"))
+exp = int(__import__("time").time()) + 3600
+site_hdr = {"X-DXS-Site-Admin": f"{exp}.{panel.sign(site_cfg['session_secret'], exp)}"}
+
+
+def site_post(payload):
+    req = urllib.request.Request(BASE + "/site/admin/features100", method="POST",
+                                 data=json.dumps(payload).encode(),
+                                 headers={**site_hdr, "Content-Type": "application/json"})
+    with OPENER.open(req, timeout=10) as resp:
+        return resp.status, json.loads(resp.read().decode())
+
+
+status, data = site_post({"all": True})
+ok(status == 200 and data.get("summary", {}).get("on") == 100,
+   "bulk enable turns on all 100 features", str(data)[:120])
+status, data = site_post({"all": False})
+ok(status == 200 and data.get("summary", {}).get("on") == 0,
+   "bulk disable turns everything off", str(data)[:120])
+status, data = site_post({"all": True})
+ok(status == 200 and data.get("summary", {}).get("on") == 100,
+   "bulk enable is repeatable (all features on)")
 
 status, body, _ = get("/bot/features", cookie)
 ok(status == 200 and "۱۰۰ امکانات" in body, "100-feature page renders")

@@ -109,9 +109,15 @@ class Api:
                     time.sleep(int(data.get("parameters", {}).get("retry_after", 2)))
                     continue
                 raise TelegramError(method, data) from exc
-            except (urllib.error.URLError, TimeoutError) as exc:
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 if attempt == 2:
                     raise TelegramError(method, {"description": f"network: {exc}"}) from exc
+                time.sleep(1.5 * (attempt + 1))
+            except Exception as exc:  # noqa: BLE001
+                # پاسخ نامعتبر (Cloudflare/پروکسی HTML)، قطع ناگهانی SSL و … نباید
+                # حلقهٔ polling را بترکاند؛ به TelegramError تبدیل می‌شود.
+                if attempt == 2:
+                    raise TelegramError(method, {"description": f"bad_response: {exc}"}) from exc
                 time.sleep(1.5 * (attempt + 1))
         raise TelegramError(method, {"description": "unreachable"})
 
