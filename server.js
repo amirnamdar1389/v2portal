@@ -35,7 +35,7 @@ const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const STARTED_AT = Date.now();
 
 const PORT = Number(process.env.PORT || 3000);
@@ -507,6 +507,10 @@ const server = http.createServer(async (req, res) => {
     // ---- v1.7.0 AbanGateway: buyer return + server-to-server webhook ----
     if (pathname === '/api/pay/aban') {
       return await handleAbanHook(req, res);
+    }
+    // ---- v2.2.0 ParsPal / Vandar: buyer return (GET) + server callback (POST) ----
+    if (pathname === '/api/pay/parspal' || pathname === '/api/pay/vandar') {
+      return await handleHostedPay(req, res, pathname.endsWith('parspal') ? 'parspal' : 'vandar');
     }
     if (pathname === '/track') {
       res.setHeader('Cache-Control', 'no-store');
@@ -1192,6 +1196,13 @@ ${body}
 </main>
 
 <footer class="page-footer">
+  <div class="page-footer__seal">
+    <a referrerpolicy="origin" target="_blank" rel="noopener" title="نماد اعتماد الکترونیکی اینماد"
+       href="https://trustseal.enamad.ir/?id=9598470&Code=kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW"><img
+       referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9598470&Code=kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW"
+       alt="نماد اعتماد الکترونیکی اینماد" code="kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW"
+       style="width:96px;height:96px;background:#fff;border-radius:14px;padding:6px"></a>
+  </div>
   <div class="page-footer__inner">
     <p>© <span id="py">{year}</span> DigitalXSh — ${esc(t.rights)}</p>
     <div class="page-langs">
@@ -1341,6 +1352,48 @@ async function readLeads(limit) {
 /*  The Python service verifies every invoice with the API key; this     */
 /*  route only relays the buyer's return and the signed webhook.        */
 /* ==================================================================== */
+
+/* ==================================================================== */
+/*  v2.2.0 — ParsPal & Vandar hosted payment return                     */
+/*  پارس‌پال/وندار خریدار را با توکن به این آدرس برمی‌گردانند. تأیید     */
+/*  نهایی در سرویس پایتون و با API خود درگاه انجام می‌شود.              */
+/* ==================================================================== */
+
+async function handleHostedPay(req, res, provider) {
+  const url = new URL(req.url, 'http://localhost');
+  let body = {};
+  let raw = '';
+  if (req.method === 'POST') {
+    try {
+      raw = await readBody(req, 64 * 1024);
+      body = raw ? JSON.parse(raw) : {};
+    } catch {
+      body = raw ? Object.fromEntries(new URLSearchParams(raw)) : {};
+    }
+  }
+  const pick = (key) => String(url.searchParams.get(key) || body[key] || '').slice(0, 160);
+  const token = pick('token') || pick('Token') || pick('Authority') || pick('payment_id') ||
+    pick('authority') || pick('transId') || pick('cid');
+  const orderRef = pick('order_id') || pick('orderId') || pick('factorNumber') || pick('order');
+  const state = pick('state') || pick('status') || pick('paymentStatus');
+
+  const out = await shopCall(`/site/${provider}/callback`, {
+    token, order_id: orderRef, state, provider,
+  });
+  const okState = (out.json && (out.json.state || out.json.error)) || 'pending';
+  const code = (out.json && out.json.code) || orderRef || '';
+
+  if (req.method === 'POST') {
+    return sendJson(res, out.status === 200 ? 200 : out.status, out.json, req);
+  }
+  const qs = new URLSearchParams({
+    state: String(okState).slice(0, 24),
+    code: String(code).slice(0, 40),
+    provider: String(provider),
+  });
+  res.writeHead(303, { Location: `/pay/result?${qs.toString()}`, 'Cache-Control': 'no-store' });
+  return res.end();
+}
 
 async function handleAbanHook(req, res) {
   const url = new URL(req.url, 'http://localhost');
@@ -1504,6 +1557,18 @@ async function handleShop(req, res, pathname) {
     res.setHeader('Cache-Control', 'public, max-age=30');
     return sendJson(res, out.status, out.json, req);
   }
+  // ── v2.2.0: palette / offline catalog for the storefront ──────────
+  if (sub === '/palette') {
+    const out = await shopCall('/site/palette');
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    return sendJson(res, out.status, out.json, req);
+  }
+  if (sub === '/offline') {
+    const out = await shopCall('/site/offline');
+    res.setHeader('Cache-Control', 'public, max-age=120');
+    return sendJson(res, out.status, out.json, req);
+  }
+
   if (sub === '/product') {
     const id = Number(new URL(req.url, 'http://local').searchParams.get('id') || 0);
     if (!id) return sendJson(res, 400, { ok: false, error: 'bad_id' }, req);
@@ -1524,7 +1589,7 @@ async function handleShop(req, res, pathname) {
     const token = jar[SHOP_COOKIE] || '';
     const out = await shopCall('/site/quote', {
       items,
-      method: ['card', 'wallet', 'crypto', 'aban'].includes(data.method) ? data.method : 'card',
+      method: ['card', 'wallet', 'crypto', 'aban', 'parspal', 'vandar'].includes(data.method) ? data.method : 'card',
       coupon: clean(data.coupon, 24),
       express: Boolean(data.express),
       priority: Boolean(data.priority),
@@ -1593,6 +1658,23 @@ async function handleShop(req, res, pathname) {
     });
     return sendJson(res, out.status, out.json, req);
   }
+  // ── v2.2.0: specialised capabilities (see bot/features30.py) ──────
+  const F30_ROUTES = new Set(['/split', '/installment', '/quote-lock', '/quote-check',
+    '/timeline', '/reorder', '/refund', '/warranty', '/gift-note', '/macro', '/birthday']);
+  if (F30_ROUTES.has(sub)) {
+    if (!isPost) return sendJson(res, 405, { ok: false, error: 'method' }, req);
+    const token = jar[SHOP_COOKIE] || '';
+    const payload = Object.assign({}, data, { token });
+    if (sub === '/timeline' || sub === '/reorder' || sub === '/refund' ||
+        sub === '/warranty' || sub === '/gift-note') {
+      if (!rateLimit(`shop-f30:${ip}`, 60, 60_000)) {
+        return sendJson(res, 429, { ok: false, error: 'too_many_requests' }, req);
+      }
+    }
+    const out = await shopCall(`/site${sub}`, payload);
+    return sendJson(res, out.status, out.json, req);
+  }
+
   if (sub === '/gift/redeem' || sub === '/ticket') {
     const token = jar[SHOP_COOKIE] || '';
     if (!token) return sendJson(res, 401, { ok: false, error: 'login_required' }, req);
@@ -1621,7 +1703,7 @@ async function handleShop(req, res, pathname) {
         if (src && src.priority) out.priority = 1;
         return out;
       });
-      payload.method = ['card', 'wallet', 'crypto', 'aban'].includes(data.method) ? data.method : 'card';
+      payload.method = ['card', 'wallet', 'crypto', 'aban', 'parspal', 'vandar'].includes(data.method) ? data.method : 'card';
       payload.note = clean(data.note, 200);
       payload.recipient = clean(data.recipient, 60);
       payload.terms = Boolean(data.terms);
@@ -1660,6 +1742,19 @@ async function handleShop(req, res, pathname) {
     if (sub === '/admin/features100' && !isPost) {
       const group = clean(query.get('group') || '', 40);
       const out = await shopCall(`/site/admin/features100${group ? `?group=${encodeURIComponent(group)}` : ''}`, null, headers);
+      return sendJson(res, out.status, out.json, req);
+    }
+    if (sub === '/admin/insights' && !isPost) {
+      const out = await shopCall('/site/admin/insights', null, headers);
+      return sendJson(res, out.status, out.json, req);
+    }
+    if (sub === '/admin/audit' && !isPost) {
+      const q = new URL(req.url, 'http://local').searchParams.get('q') || '';
+      const out = await shopCall(`/site/admin/audit?q=${encodeURIComponent(clean(q, 60))}`, null, headers);
+      return sendJson(res, out.status, out.json, req);
+    }
+    if (sub === '/admin/flags' && !isPost) {
+      const out = await shopCall('/site/admin/flags', null, headers);
       return sendJson(res, out.status, out.json, req);
     }
     if (sub === '/admin/ops' && !isPost) {

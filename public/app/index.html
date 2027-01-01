@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
-<title>اپلیکیشن دیجیتال ایکس‌ش | خرید ممبر کانال، بوست، پریمیوم و استارز</title>
-<meta name="description" content="اپلیکیشن اختصاصی دیجیتال ایکس‌ش: خرید ممبر کانال و گروه (۲۰۰ تومان هر عدد)، بوست کانال، تلگرام پریمیوم، استارز و کارت گرام با پرداخت کارت‌به‌کارت و تأیید خودکار آبان گیت وی. چندزبانه، نصب‌شدنی و آفلاین.">
-<meta name="keywords" content="خرید ممبر کانال, ممبر تلگرام, بوست کانال, خرید استارز, تلگرام پریمیوم, کارت گرام, دیجیتال ایکس‌ش">
+<title>اپلیکیشن دیجیتال ایکس‌ش | خرید پریمیوم، استارز و کارت ولت تلگرام</title>
+<meta name="description" content="اپلیکیشن اختصاصی دیجیتال ایکس‌ش: خرید تلگرام پریمیوم، استارز و کارت ولت تلگرام با پرداخت پارس‌پال، وندار و کارت‌به‌کارت. چندزبانه، نصب‌شدنی، با کاتالوگ آفلاین و پیگیری سفارش.">
+<meta name="keywords" content="خرید استارز,تلگرام پریمیوم,کارت ولت تلگرام,کارت گرام,اپلیکیشن تلگرام,دیجیتال ایکس‌ش">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#070b16">
 <meta name="color-scheme" content="dark light">
@@ -20,8 +20,8 @@
 <link rel="alternate" hreflang="x-default" href="https://digitalxsh.com/app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DigitalXSh">
-<meta property="og:title" content="اپلیکیشن دیجیتال ایکس‌ش — ممبر، بوست، پریمیوم">
-<meta property="og:description" content="خرید ممبر کانال ۲۰۰ تومان، بوست کانال، پریمیوم و استارز با تحویل خودکار و پرداخت کارت‌به‌کارت تأیید خودکار.">
+<meta property="og:title" content="اپلیکیشن دیجیتال ایکس‌ش — پریمیوم، استارز و کارت ولت">
+<meta property="og:description" content="خرید پریمیوم، استارز و کارت ولت تلگرام با تحویل خودکار و پرداخت امن پارس‌پال/وندار.">
 <meta property="og:url" content="https://digitalxsh.com/app/">
 <meta property="og:image" content="https://digitalxsh.com/assets/img/og-app.png">
 <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
 <meta property="og:locale" content="fa_IR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="اپلیکیشن دیجیتال ایکس‌ش">
-<meta name="twitter:description" content="ممبر کانال، بوست، پریمیوم و استارز — تحویل خودکار و پرداخت امن.">
+<meta name="twitter:description" content="پریمیوم، استارز و کارت ولت تلگرام — تحویل خودکار و پرداخت امن.">
 <meta name="twitter:image" content="https://digitalxsh.com/assets/img/og-app.png">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" href="/assets/img/app-icon.svg" type="image/svg+xml">
@@ -83,10 +83,6 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
-        { "@type": "Question", "name": "خرید ممبر کانال چند تومان است؟",
-          "acceptedAnswer": { "@type": "Answer", "text": "هر ممبر کانال ۲۰۰ تومان است و سه ماه بدون ریزش تضمین می‌شود." } },
-        { "@type": "Question", "name": "بوست کانال چقدر طول می‌کشد؟",
-          "acceptedAnswer": { "@type": "Answer", "text": "بوست از حساب‌های واقعی ارسال می‌شود و سطح کانال تا ۲۴ ساعت بالا می‌رود." } },
         { "@type": "Question", "name": "پرداخت چگونه تأیید می‌شود؟",
           "acceptedAnswer": { "@type": "Answer", "text": "با آبان گیت وی؛ مبلغ دقیق واریز می‌شود و تأیید بدون ارسال رسید انجام می‌گیرد." } }
       ]
@@ -147,5 +143,14 @@
 
 <script src="/app/i18n.js"></script>
 <script src="/app/app.js" defer></script>
+<script>
+  /* service worker: offline shell for /app/ (sw.js lives next to this page) */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(function () {});
+    });
+  }
+</script>
+<footer class="dxs-seal-foot" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px;padding:22px 16px;border-top:1px solid rgba(255,255,255,.08);margin-top:28px;text-align:center;font:14px/1.9 system-ui,Segoe UI,Tahoma,sans-serif;color:#c8d3e6"><a referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=9598470&Code=kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW" title="نماد اعتماد الکترونیکی اینماد"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9598470&Code=kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW" alt="نماد اعتماد الکترونیکی اینماد" code="kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW" style="width:96px;height:96px;border-radius:14px;background:#fff;padding:6px"></a><span>© <b>DigitalXSh</b> — تمامی حقوق محفوظ است · <a href="/fa/terms" style="color:#8ab4ff;text-decoration:none">قوانین</a> · <a href="/fa/faq-all" style="color:#8ab4ff;text-decoration:none">سوالات متداول</a> · <a href="https://t.me/digitalxshagent" target="_blank" rel="noopener" style="color:#8ab4ff;text-decoration:none">پشتیبانی</a></span></footer>
 </body>
 </html>

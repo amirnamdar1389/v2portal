@@ -33,6 +33,8 @@ from .api import Api, TelegramError
 from . import __version__
 from . import emoji as emoji_lib
 from . import aban as aban_lib
+from . import gateways as gw_lib
+from . import features30 as f30_lib
 from . import features as feat_lib
 from . import features100 as f2_lib
 from . import site as site_lib
@@ -269,13 +271,13 @@ def rates_card(store: Store | None, settings: dict[str, str]) -> str:
     stars_pay = settings.get("stars_pay_enabled", "0") == "1"
     pay_cls = "alert--err" if stars_pay else "alert--ok"
     pay_txt = ("⚠️ درگاه استارز روشن است" if stars_pay
-               else "✅ درگاه استارز غیرفعال است (خرید استارز فقط با کارت/گرام/کیف پول)")
+               else "✅ درگاه استارز غیرفعال است (خرید استارز فقط با کارت/درگاه/کیف پول)")
     emoji_on = settings.get("emoji_premium", "1") == "1"
     emoji_txt = f"{'✅' if emoji_on else '⚠️'} ایموجی پرمیوم {'روشن' if emoji_on else 'خاموش'}"
     return f"""
 <div class="card">
   <h2>💱 نرخ لحظه‌ای بازار</h2>
-  <p class="sub">ربات قیمت گرام و استارز را از API زنده می‌گیرد و محصولاتِ نرخ‌محور را خودکار به‌روز می‌کند.</p>
+  <p class="sub">ربات نرخ لحظه‌ای استارز را از API زنده می‌گیرد و محصولاتِ نرخ‌محور را خودکار به‌روز می‌کند.</p>
   <div class="grid">
     <div class="stat"><b>{usd}</b><span>دلار</span></div>
     <div class="stat"><b>{ton}</b><span>گرام (TON) · {ton_usd}</span></div>
@@ -531,6 +533,9 @@ def login_page(error: str = "") -> str:
   {err}
   <form method="post" action="/bot/login">
     <div class="field"><label>رمز پنل</label><input type="password" name="password" autofocus required></div>
+    <div class="field"><label>کد دو مرحله‌ای (اگر 2FA روشن است)</label>
+      <input name="code2fa" inputmode="numeric" autocomplete="one-time-code" class="mono"
+             placeholder="123456" maxlength="6"></div>
     <button class="btn btn--primary" type="submit">ورود</button>
   </form>
 </div>"""
@@ -582,7 +587,8 @@ def selfcheck_page(store: Store | None, fresh: bool = False) -> str:
     <button class="btn btn--primary" id="sc-refresh">🔄 بررسی دوباره</button>
     <button class="btn btn--ghost" id="sc-tg">🧪 تست زندهٔ تلگرام</button>
     <a class="btn btn--ghost" href="/bot">بازگشت به پنل</a>
-    <a class="btn btn--ghost" href="/bot/features">✨ ۱۰۰ امکانات</a>
+    <a class="btn btn--ghost" href="/bot/features">✨ ۱۳۰ امکانات</a>
+    <a class="btn btn--ghost" href="/bot/tools">🧰 ابزارها</a>
   </div>
   <pre id="sc-out" class="mono" style="white-space:pre-wrap;font-size:.72rem;color:#93a3c2;margin-top:12px"></pre>
 </div>
@@ -590,7 +596,7 @@ def selfcheck_page(store: Store | None, fresh: bool = False) -> str:
   <h2>چه کاری انجام دهم؟</h2>
   <ol class="sub" style="line-height:2.1;padding-inline-start:18px">
     <li>اگر «polling» قرمز است: در <a href="/bot">پنل</a> دکمهٔ «تست ربات» را بزنید؛ اگر وب‌هوک فعال بود خودکار حذف می‌شود.</li>
-    <li>اگر «سلامت دیتابیس» قرمز است: یک‌بار «🧪 بررسی دیتابیس» در صفحهٔ ۱۰۰ امکانات را بزنید.</li>
+    <li>اگر «سلامت دیتابیس» قرمز است: یک‌بار «🧪 بررسی دیتابیس» در صفحهٔ ۱۳۰ امکانات را بزنید.</li>
     <li>اگر «توکن ربات» قرمز است: توکن را از BotFather بگیرید و دوباره در پنل ذخیره کنید.</li>
     <li>در ربات: <code>/doctor</code> همین گزارش را در چت می‌دهد (فقط مدیر).</li>
     <li>روی سرور: <code>bash doctor.sh --yes</code> برای مشکلات nginx/۵۲۱ و سرویس.</li>
@@ -625,11 +631,216 @@ document.getElementById('sc-tg')?.addEventListener('click', async function () {{
     return layout("🩺 عیب‌یابی", body, state, active)
 
 
-def features100_page(store: Store | None) -> str:
-    """صفحهٔ مدیریت ۱۰۰ امکان تازه — گروه‌بندی، جستجو و روشن/خاموش فوری."""
+def _money(value: Any) -> str:
+    try:
+        return f"{int(value):,}".replace(",", "٬")
+    except (TypeError, ValueError):
+        return "۰"
+
+
+def insights_page(store: Store | None, cfg: dict[str, Any]) -> str:
+    """📊 بینش فروش — KPI، پیش‌بینی موجودی، کوپن‌ها، مشتری خاموش و تولدها."""
     state, active = service_state()
     if not store:
-        return layout("۱۰۰ امکانات", '<div class="card">دیتابیس باز نشد.</div>', state, active)
+        return layout("بینش فروش", '<div class="card">دیتابیس باز نشد.</div>', state, active)
+    week = f30_lib.kpis(store, days=7)
+    month = f30_lib.kpis(store, days=30)
+    stock = f30_lib.stock_forecast(store)
+    coupons = f30_lib.coupon_stats(store, limit=10)
+    winback = f30_lib.winback_list(store, limit=12)
+    birthdays = f30_lib.birthday_today(store)
+    gateways = gw_lib.flags(store, cfg)
+
+    kpi_cards = "".join(
+        f'<div class="stat"><b>{_money(v)}</b><span>{html.escape(label)}</span></div>'
+        for label, v in (
+            ("درآمد ۷ روز (تومان)", week["revenue"]),
+            ("سفارش ۷ روز", week["orders"]),
+            ("میانگین سبد (۷ روز)", week["aov"]),
+            ("نرخ تأیید (۷ روز) ٪", week["approve_rate"]),
+            ("درآمد ۳۰ روز", month["revenue"]),
+            ("سفارش ۳۰ روز", month["orders"]),
+        )
+    )
+    stock_rows = "".join(
+        f"<tr><td>{html.escape(str(r['title']))}</td><td class='mono'>{r['stock']}</td>"
+        f"<td class='mono'>{r['sold_7d']}</td>"
+        f"<td class='mono'>{'—' if r['days_left'] is None else r['days_left']}</td>"
+        f"<td>{'⛔️ فوری' if r['urgent'] else '✅'}</td></tr>"
+        for r in stock[:10]
+    ) or "<tr><td colspan='5'>محصولی نیست</td></tr>"
+    coupon_rows = "".join(
+        f"<tr><td class='mono'>{html.escape(c['code'])}</td><td class='mono'>{c['percent']}٪</td>"
+        f"<td class='mono'>{c['used']}</td><td class='mono'>{c['orders']}</td>"
+        f"<td class='mono'>{_money(c['discount_given'])}</td>"
+        f"<td>{'🟢' if c['active'] else '⚪️'}</td></tr>" for c in coupons
+    ) or "<tr><td colspan='6'>کوپنی تعریف نشده</td></tr>"
+    win_rows = "".join(
+        f"<tr><td class='mono'>{r['user_id']}</td><td>{html.escape(r['name'] or '—')}</td>"
+        f"<td class='mono'>{html.escape(r['username'] or '—')}</td>"
+        f"<td class='mono'>{html.escape(r['last_seen'])}</td></tr>" for r in winback
+    ) or "<tr><td colspan='4'>همهٔ مشتری‌ها فعال‌اند 🎉</td></tr>"
+    gw_rows = "".join(
+        f"<tr><td>{html.escape(g['label'])}</td>"
+        f"<td class='mono'>{'🟢 آماده' if g['ready'] else '⚪️ تنظیم نشده'}</td>"
+        f"<td class='mono'>{html.escape(g['unit'])}</td>"
+        f"<td class='mono' style='font-size:.7rem'>{html.escape(g['callback'])}</td></tr>"
+        for g in gateways.values()
+    )
+    bday = ("، ".join(str(b["user_id"]) for b in birthdays)
+            if birthdays else "امروز تولدی ثبت نشده")
+    macros = "".join(
+        f"<details><summary>{html.escape(k)}</summary><pre class='mono' style='white-space:pre-wrap'>"
+        f"{html.escape(v)}</pre></details>" for k, v in f30_lib.MACROS.items()
+    )
+    body = f"""
+<div class="alert alert--ok">📊 هر عدد از دیتابیس واقعی همین لحظه محاسبه شده است.</div>
+<div class="grid">{kpi_cards}</div>
+<div class="card"><h2>📦 پیش‌بینی اتمام موجودی <span class="pill">۷ روز</span></h2>
+  <table><thead><tr><th>محصول</th><th>موجودی</th><th>فروش ۷ روز</th><th>روز تا اتمام</th><th>وضعیت</th></tr></thead>
+  <tbody>{stock_rows}</tbody></table></div>
+<div class="card"><h2>🎟 عملکرد کوپن‌ها</h2>
+  <table><thead><tr><th>کد</th><th>درصد</th><th>سقف</th><th>سفارش</th><th>تخفیف داده‌شده</th><th></th></tr></thead>
+  <tbody>{coupon_rows}</tbody></table></div>
+<div class="card"><h2>💤 مشتریان خاموش <span class="pill">{len(winback)}</span></h2>
+  <table><thead><tr><th>آیدی</th><th>نام</th><th>یوزرنیم</th><th>آخرین فعالیت</th></tr></thead>
+  <tbody>{win_rows}</tbody></table></div>
+<div class="card"><h2>🎂 تولدهای امروز</h2><p>{html.escape(bday)}</p></div>
+<div class="card"><h2>💳 درگاه‌های پرداخت</h2>
+  <table><thead><tr><th>درگاه</th><th>وضعیت</th><th>واحد</th><th>کال‌بک</th></tr></thead>
+  <tbody>{gw_rows}</tbody></table>
+  <div class="row" style="margin-top:10px">
+    <a class="btn btn--ghost" href="/bot/settings">⚙️ تنظیم کلید درگاه‌ها</a>
+    <a class="btn btn--ghost" href="/bot/tools">🧰 ابزارهای فروش</a>
+  </div></div>
+<div class="card"><h2>💬 پاسخ‌های آمادهٔ پشتیبانی</h2>{macros}</div>
+"""
+    return layout("بینش فروش", body, state, active)
+
+
+def tools_page(store: Store | None, cfg: dict[str, Any], notice: str = "",
+               error: str = "", audit: str = "", exported: str = "",
+               verify: dict[str, Any] | None = None) -> str:
+    """🧰 ابزارهای فروش — قیمت گروهی، لاگ، فلگ‌ها، بکاپ، ۲FA و IP."""
+    state, active = service_state()
+    if not store:
+        return layout("ابزارها", '<div class="card">دیتابیس باز نشد.</div>', state, active)
+    on, total = f2_lib.count(store)
+    gateways = gw_lib.flags(store, cfg)
+    preview = f30_lib.bulk_price_preview(store, 0)
+    price_rows = "".join(
+        f"<tr><td>{html.escape(str(r['title']))}</td><td class='mono'>{_money(r['before'])}</td></tr>"
+        for r in preview["rows"][:12]
+    )
+    secret = (store.setting("totp_secret", "") or "").strip()
+    totp_block = (
+        f"<p class='mono'>کلید فعال: <b>{html.escape(secret[:8])}…</b> · "
+        f"<a href='{html.escape(f30_lib.totp_uri(secret))}'>افزودن به Google Authenticator</a></p>"
+        f"<p class='mono' style='font-size:.72rem'>کد فعلی: <b>{f30_lib.totp_now(secret)}</b></p>"
+        if secret else "<p>۲FA خاموش است. با دکمهٔ زیر کلید تازه بسازید.</p>"
+    )
+    ips = html.escape(store.setting("ip_allowlist", "") or "همه مجاز")
+    alerts = ""
+    if notice:
+        alerts += f'<div class="alert alert--ok">{html.escape(notice)}</div>'
+    if error:
+        alerts += f'<div class="alert alert--err">{html.escape(error)}</div>'
+    if verify is not None:
+        alerts += (
+            f'<div class="alert {"alert--ok" if verify.get("ok") else "alert--err"}">'
+            f'پشتیبان: {"سالم ✅" if verify.get("ok") else "خراب ⛔️"} · '
+            f'{html.escape(str(verify.get("detail") or verify.get("error") or ""))} · '
+            f'جدول‌ها {verify.get("tables", 0)} · سفارش‌ها {verify.get("orders", 0)}</div>'
+        )
+    gw_rows = "".join(
+        f"<tr><td>{html.escape(g['label'])}</td>"
+        f"<td class='mono'>{'🟢' if g['ready'] else '⚪️'}</td>"
+        f"<td class='mono' style='font-size:.7rem'>{html.escape(g['callback'])}</td></tr>"
+        for g in gateways.values()
+    )
+    audit_html = ""
+    if audit:
+        audit_html = f"<pre class='mono' style='white-space:pre-wrap;font-size:.72rem'>{html.escape(audit)}</pre>"
+    flags_hint = '{"flags": {"kpi_board": true}}'
+    export_html = ""
+    if exported:
+        export_html = (f"<textarea class='mono' rows='10' name='json' "
+                       f"style='width:100%'>{html.escape(exported)}</textarea>")
+    body = f"""
+{alerts}
+<div class="alert alert--ok">🧰 {on} از {total} امکان روشن است · {html.escape(gw_lib.summary(store))}</div>
+
+<div class="card"><h2>💰 تغییر گروهی قیمت‌ها</h2>
+  <form method="post" action="/bot/tools" class="row">
+    <input type="hidden" name="action" value="bulk_price">
+    <div class="field"><label>درصد تغییر (مثلاً 5 یا -3)</label>
+      <input name="pct" class="mono" value="5" required></div>
+    <div class="field"><label>حالت</label>
+      <select name="apply"><option value="0">فقط پیش‌نمایش</option>
+      <option value="1">اعمال کن</option></select></div>
+    <button class="btn btn--primary" type="submit">اجرا</button>
+  </form>
+  <table><thead><tr><th>محصول</th><th>قیمت فعلی</th></tr></thead><tbody>{price_rows}</tbody></table>
+</div>
+
+<div class="card"><h2>🔎 جست‌وجوی لاگ عملیات</h2>
+  <form method="post" action="/bot/tools" class="row">
+    <input type="hidden" name="action" value="audit">
+    <div class="field"><label>عبارت (action یا هدف)</label><input name="q" class="mono" placeholder="order …"></div>
+    <button class="btn btn--ghost" type="submit">جست‌وجو</button>
+  </form>{audit_html}</div>
+
+<div class="card"><h2>🧾 خروجی/ورودی امکانات</h2>
+  <form method="post" action="/bot/tools" class="row">
+    <input type="hidden" name="action" value="flags_export">
+    <button class="btn btn--ghost" type="submit">⬇️ گرفتن JSON همهٔ {total} امکان</button>
+  </form>
+  <form method="post" action="/bot/tools">
+    <input type="hidden" name="action" value="flags_import">
+    {export_html or f"<textarea class='mono' rows='6' name='json' style='width:100%' placeholder='{flags_hint}'></textarea>"}
+    <button class="btn btn--ghost" type="submit">⬆️ بازگردانی از JSON</button>
+  </form></div>
+
+<div class="card"><h2>🗄 بررسی فایل پشتیبان</h2>
+  <form method="post" action="/bot/tools" class="row">
+    <input type="hidden" name="action" value="backup_verify">
+    <div class="field"><label>مسیر فایل SQLite (خالی = دیتابیس فعلی)</label>
+      <input name="path" class="mono" placeholder="{html.escape(store.path)}"></div>
+    <button class="btn btn--ghost" type="submit">بررسی صحت</button>
+  </form></div>
+
+<div class="card"><h2>🔐 امنیت پنل</h2>
+  {totp_block}
+  <div class="row" style="margin-top:8px">
+    <form method="post" action="/bot/tools"><input type="hidden" name="action" value="totp_new">
+      <button class="btn btn--ghost" type="submit">🔑 ساخت کلید ۲FA تازه</button></form>
+    <form method="post" action="/bot/tools"><input type="hidden" name="action" value="totp_off">
+      <button class="btn btn--ghost" type="submit">خاموش کردن ۲FA</button></form>
+    <form method="post" action="/bot/tools"><input type="hidden" name="action" value="rotation_stamp">
+      <button class="btn btn--ghost" type="submit">✅ کلیدها را امروز چرخش دادم</button></form>
+  </div>
+  <form method="post" action="/bot/tools" class="row" style="margin-top:10px">
+    <input type="hidden" name="action" value="ip_save">
+    <div class="field"><label>لیست مجاز IP (خالی = همه، مثلاً 5.6.7.*, 1.2.3.4)</label>
+      <input name="ips" class="mono" value="{html.escape(store.setting('ip_allowlist',''))}"></div>
+    <button class="btn btn--ghost" type="submit">ذخیره</button>
+  </form>
+  <p class="mono" style="font-size:.72rem">وضعیت فعلی: {ips}</p>
+</div>
+
+<div class="card"><h2>💳 درگاه‌ها</h2>
+  <table><thead><tr><th>درگاه</th><th>آماده؟</th><th>آدرس کال‌بک</th></tr></thead><tbody>{gw_rows}</tbody></table>
+  <a class="btn btn--ghost" href="/bot/settings" style="margin-top:10px">⚙️ ویرایش کلیدها</a>
+</div>
+"""
+    return layout("ابزارهای فروش", body, state, active)
+
+
+def features100_page(store: Store | None) -> str:
+    """صفحهٔ مدیریت ۱۳۰ امکان (۱۰۰ + ۳۰ تخصصی) — گروه‌بندی، جستجو و روشن/خاموش فوری."""
+    state, active = service_state()
+    if not store:
+        return layout("۱۳۰ امکانات", '<div class="card">دیتابیس باز نشد.</div>', state, active)
     on, total = f2_lib.count(store)
     groups = f2_lib.groups_summary(store)
     cards = []
@@ -660,7 +871,7 @@ def features100_page(store: Store | None) -> str:
     <button class="btn btn--ghost" data-ops="vacuum">🗜 فشرده‌سازی</button>
   </div>
   <div class="row" style="margin-top:10px">
-    <button class="btn btn--ghost" data-f2all="1">✅ روشن‌کردن همهٔ ۱۰۰ امکان</button>
+    <button class="btn btn--ghost" data-f2all="1">✅ روشن‌کردن همهٔ امکانات</button>
     <button class="btn btn--ghost" data-f2all="0">⚪️ خاموش‌کردن همه</button>
   </div>
   <pre id="opsout" class="mono" style="white-space:pre-wrap;font-size:.72rem;color:#93a3c2;margin-top:12px"></pre>
@@ -695,7 +906,7 @@ document.querySelectorAll('.f2btn').forEach(function (b) {{
 }});
 document.querySelectorAll('[data-f2all]').forEach(function (b) {{
   b.addEventListener('click', async function () {{
-    if (!confirm('همهٔ ۱۰۰ امکان تغییر کند؟')) return;
+    if (!confirm('همهٔ امکانات تغییر کند؟')) return;
     b.disabled = true;
     const val = b.dataset.f2all === '1';
     const r = await fetch('/site/admin/features100', {{method:'POST', headers:{{'Content-Type':'application/json'}},
@@ -720,7 +931,7 @@ document.querySelectorAll('[data-ops]').forEach(function (b) {{
   }});
 }});
 </script>"""
-    return layout("۱۰۰ امکانات اختصاصی", body, state, active)
+    return layout("۱۳۰ امکانات اختصاصی", body, state, active)
 
 
 def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", error: str = "") -> str:
@@ -784,7 +995,9 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
     <a class="btn btn--primary" href="https://t.me/{html.escape((cfg.get('bot_username') or '').lstrip('@'))}" target="_blank" rel="noopener">باز کردن ربات</a>
     <button class="btn btn--ghost" data-act="restart">♻️ ری‌استارت سرویس</button>
     <button class="btn btn--ghost" id="diagBtn">🧪 تست ربات</button>
-    <a class="btn btn--primary" href="/bot/features">✨ ۱۰۰ امکانات</a>
+    <a class="btn btn--primary" href="/bot/features">✨ ۱۳۰ امکانات</a>
+    <a class="btn btn--ghost" href="/bot/insights">📊 بینش فروش</a>
+    <a class="btn btn--ghost" href="/bot/tools">🧰 ابزارها</a>
     <a class="btn btn--ghost" href="/bot/selfcheck">🩺 عیب‌یابی</a>
     <a class="btn btn--ghost" href="/bot/logs" target="_blank">📜 لاگ زنده</a>
     <a class="btn btn--danger" href="/bot/logout">خروج</a>
@@ -857,6 +1070,46 @@ def dashboard_page(cfg: dict[str, Any], store: Store | None, notice: str = "", e
           <option value="1" {'selected' if settings.get('aban_show_card','1')=='1' else ''}>بله</option>
           <option value="0" {'selected' if settings.get('aban_show_card')=='0' else ''}>نه</option>
         </select></div>
+      <div class="field"><label>درگاه پارس‌پال</label>
+        <select name="parspal_enabled">
+          <option value="1" {'selected' if settings.get('parspal_enabled','1')=='1' else ''}>روشن</option>
+          <option value="0" {'selected' if settings.get('parspal_enabled','1')=='0' else ''}>خاموش</option>
+        </select></div>
+      <div class="field"><label>کلید API پارس‌پال</label>
+        <input name="parspal_api_key" type="password" autocomplete="off" class="mono"
+               value="{html.escape(settings.get('parspal_api_key',''))}" placeholder="pp_live_…"></div>
+      <div class="field"><label>واحد مبلغ پارس‌پال</label>
+        <select name="parspal_amount_unit">
+          <option value="rial" {'selected' if settings.get('parspal_amount_unit','rial')=='rial' else ''}>ریال (پیش‌فرض رسمی)</option>
+          <option value="toman" {'selected' if settings.get('parspal_amount_unit')=='toman' else ''}>تومان</option>
+        </select></div>
+      <div class="field"><label>پارس‌پال — حالت تست (sandbox)</label>
+        <select name="parspal_sandbox">
+          <option value="0" {'selected' if settings.get('parspal_sandbox','0')=='0' else ''}>پرداخت واقعی</option>
+          <option value="1" {'selected' if settings.get('parspal_sandbox')=='1' else ''}>سندباکس</option>
+        </select></div>
+      <div class="field"><label>درگاه وندار</label>
+        <select name="vandar_enabled">
+          <option value="1" {'selected' if settings.get('vandar_enabled','1')=='1' else ''}>روشن</option>
+          <option value="0" {'selected' if settings.get('vandar_enabled','1')=='0' else ''}>خاموش</option>
+        </select></div>
+      <div class="field"><label>کلید API وندار</label>
+        <input name="vandar_api_key" type="password" autocomplete="off" class="mono"
+               value="{html.escape(settings.get('vandar_api_key',''))}" placeholder="کلید درگاه وندار"></div>
+      <div class="field"><label>واحد مبلغ وندار</label>
+        <select name="vandar_amount_unit">
+          <option value="toman" {'selected' if settings.get('vandar_amount_unit','toman')=='toman' else ''}>تومان (پیش‌فرض رسمی)</option>
+          <option value="rial" {'selected' if settings.get('vandar_amount_unit')=='rial' else ''}>ریال</option>
+        </select></div>
+      <div class="field"><label>نشانی کال‌بک پارس‌پال/وندار (خالی = آدرس سایت + /api/pay/…)</label>
+        <input name="parspal_callback_url" class="mono" placeholder="https://your-site.ir/api/pay/parspal"
+               value="{html.escape(settings.get('parspal_callback_url',''))}"></div>
+      <div class="field"><label>نشانی کال‌بک وندار</label>
+        <input name="vandar_callback_url" class="mono" placeholder="https://your-site.ir/api/pay/vandar"
+               value="{html.escape(settings.get('vandar_callback_url',''))}"></div>
+      <div class="field"><label>آدرس پایه سایت (برای کال‌بک خودکار)</label>
+        <input name="public_base_url" class="mono" placeholder="https://digitalxsh.ir"
+               value="{html.escape(settings.get('public_base_url',''))}"></div>
       <div class="field"><label>لینک عضویت کانال (برای کانال خصوصی)</label>
         <input name="channel_link" class="mono" placeholder="https://t.me/+xxxx"
                value="{html.escape(settings.get('channel_link',''))}"></div>
@@ -948,6 +1201,35 @@ class PanelHandler(BaseHTTPRequestHandler):
                     return v
         return ""
 
+    def _ip_allowed(self) -> bool:
+        """v2.2.0 — لیست مجاز IP برای پنل (خالی = همه)."""
+        try:
+            store = open_store()
+        except Exception:  # noqa: BLE001
+            return True
+        if not store:
+            return True
+        raw = (store.setting("ip_allowlist", "") or "").strip()
+        if not raw:
+            return True
+        client = self.client_address[0] if self.client_address else ""
+        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        ip = forwarded or client
+        return f30_lib.ip_allowed(store, ip) or f30_lib.ip_allowed(store, client)
+
+    def _totp_ok(self, code: str = "") -> bool:
+        """v2.2.0 — اگر کلید ۲FA تنظیم شده باشد، کد ۶ رقمی اجباری است."""
+        try:
+            store = open_store()
+        except Exception:  # noqa: BLE001
+            return True
+        if not store:
+            return True
+        secret = (store.setting("totp_secret", "") or "").strip()
+        if not secret:
+            return True
+        return f30_lib.totp_verify(secret, code)
+
     def _authed(self) -> bool:
         cfg = load_config() or {}
         secret = cfg.get("session_secret", "")
@@ -1024,6 +1306,80 @@ class PanelHandler(BaseHTTPRequestHandler):
             if not self._authed():
                 return self._send(200, login_page())
             return self._send(200, features100_page(open_store()))
+        if path == "/bot/insights":
+            if not cfg:
+                return self._send(200, setup_page())
+            if not self._authed():
+                return self._send(200, login_page())
+            if not self._ip_allowed():
+                return self._send(403, "IP not allowed", "text/plain; charset=utf-8")
+            return self._send(200, insights_page(open_store(), cfg))
+        if path == "/bot/tools":
+            if not cfg:
+                return self._send(200, setup_page())
+            if not self._authed():
+                return self._send(200, login_page())
+            if not self._ip_allowed():
+                return self._send(403, "IP not allowed", "text/plain; charset=utf-8")
+            store = open_store()
+            if self.command == "POST":
+                form = self._form()
+                action = (form.get("action") or "").strip()
+                notice, error, audit, exported, verify = "", "", "", "", None
+                if store is None:
+                    error = "دیتابیس باز نشد."
+                elif action == "bulk_price":
+                    try:
+                        pct = float(form.get("pct") or 0)
+                    except ValueError:
+                        pct = 0.0
+                    if str(form.get("apply") or "0") == "1":
+                        res = f30_lib.bulk_price_apply(store, pct)
+                        notice = (f"✅ {res['applied']} محصول با {res['pct']}٪ تغییر کرد — "
+                                  f"جمع: {res['total_before']:,} → {res['total_after']:,}")
+                    else:
+                        prev = f30_lib.bulk_price_preview(store, pct)
+                        lines = [f"{r['title']}: {r['before']:,} → {r['after']:,}"
+                                 for r in prev["rows"]]
+                        audit = "\n".join(lines)
+                        notice = f"پیش‌نمایش {pct}٪ — برای اعمال، حالت «اعمال کن» را بزنید."
+                elif action == "audit":
+                    rows = f30_lib.audit_search(store, str(form.get("q") or ""))
+                    audit = "\n".join(f"{r['at']}  {r['action']:<18} {r['target']}" for r in rows) or "موردی نیست."
+                    notice = f"{len(rows)} رویداد"
+                elif action == "flags_export":
+                    exported = f30_lib.export_flags(store)
+                    notice = "JSON آماده است — کپی کنید و جای امن نگه دارید."
+                elif action == "flags_import":
+                    res = f30_lib.import_flags(store, str(form.get("json") or ""))
+                    if res.get("ok"):
+                        notice = (f"✅ {res['changed']} تغییر اعمال شد "
+                                  f"({res['unknown']} کلید ناشناخته نادیده گرفته شد)")
+                    else:
+                        error = f"ورودی نامعتبر: {res.get('error')}"
+                elif action == "backup_verify":
+                    verify = f30_lib.verify_backup(str(form.get("path") or "").strip() or store.path)
+                elif action == "totp_new":
+                    secret = f30_lib.new_totp_secret()
+                    store.set_setting("totp_secret", secret)
+                    store.set_setting("secret_rotated_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                    notice = "🔑 کلید ۲FA ساخته شد — لینک otpauth را در برنامهٔ Authenticator باز کنید."
+                elif action == "totp_off":
+                    store.set_setting("totp_secret", "")
+                    notice = "۲FA خاموش شد."
+                elif action == "rotation_stamp":
+                    store.set_setting("secret_rotated_at",
+                                      time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                    notice = "تاریخ چرخش کلیدها ثبت شد ✅"
+                elif action == "ip_save":
+                    store.set_setting("ip_allowlist", str(form.get("ips") or "").strip()[:400])
+                    notice = "لیست مجاز IP ذخیره شد."
+                else:
+                    error = "دستور ناشناخته"
+                store.log(0, "panel_tools", action)
+                return self._send(200, tools_page(store, cfg, notice=notice, error=error,
+                                                   audit=audit, exported=exported, verify=verify))
+            return self._send(200, tools_page(store, cfg))
         if path == "/bot/logs":
             if not self._authed():
                 return self._send(401, "unauthorized", "text/plain; charset=utf-8")
@@ -1036,6 +1392,21 @@ class PanelHandler(BaseHTTPRequestHandler):
             form = self._form()
             result = diagnose(cfg, store, ping_admin=form.get("ping") == "1")
             return self._send(200, json.dumps(result, ensure_ascii=False), "application/json")
+
+        if path == "/bot/api/gateways":
+            if not self._session_ok():
+                return self._json(401, {"ok": False, "error": "unauthorized"})
+            if not store:
+                return self._json(503, {"ok": False, "error": "db_unavailable"})
+            if self.command == "POST" and data.get("save"):
+                for provider in ("parspal", "vandar"):
+                    for field in ("enabled", "api_key", "amount_unit", "sandbox", "callback_url"):
+                        key = f"{provider}_{field}"
+                        if key in data:
+                            store.set_setting(key, str(data[key]).strip()[:200])
+                store.log(0, "gateways_saved")
+            return self._json(200, {"ok": True, "gateways": gw_lib.flags(store),
+                                    "summary": gw_lib.summary(store)})
 
         if path == "/bot/api/aban/test":
             if not self._authed():
@@ -1106,13 +1477,29 @@ class PanelHandler(BaseHTTPRequestHandler):
         if path.startswith("/site/"):
             return self.handle_site(path, load_config())
 
+        if path in ("/bot/tools", "/bot/insights", "/bot/features", "/bot/selfcheck"):
+            return self.route_get()  # these pages render their own POST result
+
         if path == "/bot/setup":
             return self.handle_setup()
 
         if path == "/bot/login":
             cfg = load_config() or {}
             form = self._form()
+            if not self._ip_allowed():
+                return self._send(403, "IP not allowed", "text/plain; charset=utf-8")
             if verify_password(form.get("password", ""), cfg):
+                if not self._totp_ok(str(form.get("code2fa") or "")):
+                    time.sleep(0.4)
+                    return self._send(401, login_page("کد دو مرحله‌ای (2FA) نادرست است."))
+                try:
+                    store = open_store()
+                    if store:
+                        alert = f30_lib.record_login(store, self.client_address[0] if self.client_address else "",
+                                                     self.headers.get("User-Agent") or "")
+                        store.log(0, "panel_login", alert["text"].replace("\n", " | ")[:160])
+                except Exception:  # noqa: BLE001
+                    pass
                 exp = int(time.time()) + 12 * 3600
                 cookie = (f"{COOKIE}={exp}.{sign(cfg.get('session_secret',''), exp)}; "
                           "Path=/bot; HttpOnly; SameSite=Lax; Max-Age=43200")
@@ -1132,6 +1519,10 @@ class PanelHandler(BaseHTTPRequestHandler):
                             "stars_markup_percent", "ton_markup_percent", "emoji_premium",
                             "emoji_overrides", "report_chat_id", "site_url", "maintenance",
                             "gift_enabled", "low_stock_threshold",
+                            "parspal_enabled", "parspal_api_key", "parspal_amount_unit",
+                            "parspal_sandbox", "parspal_callback_url",
+                            "vandar_enabled", "vandar_api_key", "vandar_amount_unit",
+                            "vandar_callback_url", "public_base_url",
                             "aban_enabled", "aban_api_key", "aban_webhook_secret", "aban_callback_url",
                             "aban_return_to_bot", "aban_expiry_min", "aban_show_card",
                             "channel_link", "order_ttl_min", "golden_hour", "golden_hour_pct",
@@ -1261,6 +1652,19 @@ class PanelHandler(BaseHTTPRequestHandler):
             status = int(result.pop("status", 200))
             store.log(0, "aban_callback",
                       f"{data.get('payment_id')} {result.get('state') or result.get('error')}")
+            return self._json(status, result)
+
+        if path in ("/site/parspal/callback", "/site/vandar/callback"):
+            provider = "parspal" if "parspal" in path else "vandar"
+            result = site_lib.deliver_gateway_payment(
+                store, cfg, provider,
+                token=str(data.get("token") or data.get("payment_id") or data.get("Authority") or ""),
+                order_ref=str(data.get("order_id") or data.get("order") or ""),
+                state=str(data.get("state") or data.get("status") or ""),
+            )
+            status = int(result.pop("status", 200))
+            store.log(0, f"{provider}_callback",
+                      f"{result.get('state') or result.get('error')}")
             return self._json(status, result)
 
         if path == "/site/catalog":
@@ -1479,6 +1883,94 @@ class PanelHandler(BaseHTTPRequestHandler):
                            (tg,))
             return self._json(200, {"ok": True, "tickets": [dict(r) for r in rows]})
 
+        # ── v2.2.0 — قابلیت‌های تخصصی (۱۰۱ تا ۱۳۰) ──────────────────────
+        if path == "/site/palette" or path == "/site/offline":
+            if path == "/site/palette":
+                if not f2_lib.on(store, "command_palette"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                return self._json(200, {"ok": True, "items": f30_lib.palette_items(store)})
+            if not f2_lib.on(store, "offline_catalog"):
+                return self._json(404, {"ok": False, "error": "feature_off"})
+            return self._json(200, {"ok": True, **f30_lib.offline_payload(store)})
+
+        if path in ("/site/quote-lock", "/site/quote-check", "/site/split", "/site/installment"):
+            if path == "/site/quote-lock":
+                if not f2_lib.on(store, "price_hold"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                total = int(data.get("total") or 0)
+                if total <= 0:
+                    return self._json(400, {"ok": False, "error": "bad_total"})
+                return self._json(200, {"ok": True, **f30_lib.lock_quote(store, total)})
+            if path == "/site/quote-check":
+                res = f30_lib.check_quote(store, str(data.get("token") or "")[:40])
+                return self._json(200 if res.get("valid") else 409, {"ok": res.get("valid", False), **res})
+            if path == "/site/split":
+                if not f2_lib.on(store, "split_wallet"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                acc = self._account_from(data, query)[1]
+                wallet = 0
+                if acc and acc["telegram_id"]:
+                    user = store.user(int(acc["telegram_id"]))
+                    wallet = int(user["wallet"] or 0) if user else 0
+                return self._json(200, {"ok": True, "wallet_balance": wallet,
+                                        **f30_lib.split_payment(int(data.get("total") or 0), wallet)})
+            if not f2_lib.on(store, "installments"):
+                return self._json(404, {"ok": False, "error": "feature_off"})
+            plan = f30_lib.installment_plan(store, int(data.get("total") or 0),
+                                            int(data.get("months") or 0))
+            return self._json(200, {"ok": True, **plan})
+
+        if path in ("/site/timeline", "/site/reorder", "/site/refund", "/site/warranty",
+                    "/site/gift-note", "/site/support/macro", "/site/birthday"):
+            order = None
+            code = str(data.get("code") or "").strip()[:40]
+            if code:
+                order = store.order_by_code(code)
+                if order is None and code.isdigit():
+                    order = store.order(int(code))
+            if path == "/site/support/macro":
+                fields = {k: str(v)[:120] for k, v in (data.get("fields") or {}).items()} \
+                    if isinstance(data.get("fields"), dict) else {}
+                text = f30_lib.macro_reply(str(data.get("key") or ""), **fields)
+                return self._json(200 if text else 404, {"ok": bool(text), "text": text})
+            if path == "/site/birthday":
+                acc = self._account_from(data, query)[1]
+                if not acc:
+                    return self._json(401, {"ok": False, "error": "login_required"})
+                res = f30_lib.set_birthday(store, int(acc["telegram_id"] or acc["id"]),
+                                           str(data.get("value") or ""))
+                return self._json(200 if res.get("ok") else 400, res)
+            if order is None:
+                return self._json(404, {"ok": False, "error": "order_not_found"})
+            if path == "/site/timeline":
+                if not f2_lib.on(store, "order_timeline"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                return self._json(200, {"ok": True, "code": order["code"],
+                                        "timeline": f30_lib.timeline(store, order["id"]),
+                                        "sla": f30_lib.sla_badge(store, order),
+                                        "queue": f30_lib.queue_position(store, order)})
+            if path == "/site/reorder":
+                if not f2_lib.on(store, "reorder_link"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                return self._json(200, f30_lib.reorder_payload(store, order))
+            if path == "/site/refund":
+                if not f2_lib.on(store, "refund_flow"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                res = f30_lib.refund_request(store, order, str(data.get("reason") or ""))
+                return self._json(200 if res.get("ok") else 409, res)
+            if path == "/site/warranty":
+                if not f2_lib.on(store, "warranty_claim"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                res = f30_lib.warranty_claim(store, order, str(data.get("note") or ""))
+                return self._json(200 if res.get("ok") else 409, res)
+            if path == "/site/gift-note":
+                if not f2_lib.on(store, "gift_note"):
+                    return self._json(404, {"ok": False, "error": "feature_off"})
+                res = f30_lib.gift_card_text(store, order, str(data.get("note") or ""),
+                                             str(data.get("sender") or "")[:60])
+                return self._json(200, {"ok": True, **res})
+            return self._json(404, {"ok": False, "error": "not_found"})
+
         if path == "/site/admin/login":
             password = str(data.get("password") or "")
             if not cfg:
@@ -1537,9 +2029,66 @@ class PanelHandler(BaseHTTPRequestHandler):
                                        "status": p["status"],
                                        "created_at": str(p["created_at"] or "")[:16]}
                                       for p in store.payments(20)]},
+                "payment_gateways": gw_lib.flags(store, cfg),
                 "features": feat_lib.summary(store),
                 "rates": rates_snapshot(store),
             })
+
+        if path == "/site/admin/gateways":
+            if data.get("save"):
+                for provider in ("parspal", "vandar"):
+                    for field in ("enabled", "api_key", "amount_unit", "sandbox", "callback_url"):
+                        key = f"{provider}_{field}"
+                        if key in data:
+                            store.set_setting(key, str(data[key]).strip()[:200])
+                store.log(0, "gateways_saved", "site-admin")
+            return self._json(200, {"ok": True, "gateways": gw_lib.flags(store, cfg),
+                                    "summary": gw_lib.summary(store)})
+
+        if path == "/site/admin/insights":
+            return self._json(200, {
+                "ok": True,
+                "kpis": f30_lib.kpis(store),
+                "kpis30": f30_lib.kpis(store, days=30),
+                "stock": f30_lib.stock_forecast(store)[:12],
+                "coupons": f30_lib.coupon_stats(store, limit=12),
+                "winback": f30_lib.winback_list(store, limit=40),
+                "birthdays": f30_lib.birthday_today(store),
+                "macros": list(f30_lib.MACROS),
+                "features": f2_lib.summary(store),
+                "gateways": gw_lib.flags(store, cfg),
+            })
+
+        if path == "/site/admin/bulk-price":
+            try:
+                pct = float(data.get("pct") or 0)
+            except (TypeError, ValueError):
+                return self._json(400, {"ok": False, "error": "bad_pct"})
+            if not f2_lib.on(store, "bulk_price"):
+                return self._json(404, {"ok": False, "error": "feature_off"})
+            if data.get("apply"):
+                return self._json(200, {"ok": True, **f30_lib.bulk_price_apply(store, pct)})
+            return self._json(200, {"ok": True, **f30_lib.bulk_price_preview(store, pct)})
+
+        if path == "/site/admin/audit":
+            if not f2_lib.on(store, "audit_search"):
+                return self._json(404, {"ok": False, "error": "feature_off"})
+            q = str(data.get("q") or (query.get("q", [""])[0]) or "")
+            return self._json(200, {"ok": True, "rows": f30_lib.audit_search(store, q)})
+
+        if path == "/site/admin/flags":
+            if not f2_lib.on(store, "flags_export"):
+                return self._json(404, {"ok": False, "error": "feature_off"})
+            if data.get("import"):
+                return self._json(200, {"ok": True,
+                                        **f30_lib.import_flags(store, str(data.get("json") or ""))})
+            return self._json(200, {"ok": True, "json": f30_lib.export_flags(store)})
+
+        if path == "/site/admin/backup-verify":
+            if not f2_lib.on(store, "backup_verify"):
+                return self._json(404, {"ok": False, "error": "feature_off"})
+            target = str(data.get("path") or store.path)
+            return self._json(200, {"ok": True, **f30_lib.verify_backup(target)})
 
         if path == "/site/admin/product":
             try:

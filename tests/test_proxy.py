@@ -125,9 +125,9 @@ ok(status == 200 and out.get("ok") is True, "admin login through the proxy", str
 
 status, out, _ = req("/api/shop/admin/features100")
 feats = out.get("features") or []
-ok(status == 200 and len(feats) == 100, "GET /api/shop/admin/features100 returns 100 features",
+ok(status == 200 and len(feats) == 130, "GET /api/shop/admin/features100 returns 130 features",
    f"{status} {len(feats)}")
-ok(len(out.get("groups") or []) == 8, "eight groups come back", str(out.get("groups"))[:80])
+ok(len(out.get("groups") or []) == 12, "twelve groups come back", str(out.get("groups"))[:80])
 ok(all("enabled" in f for f in feats), "each feature carries its live state")
 first = feats[0]["key"]
 status, out2, _ = req("/api/shop/admin/features100", {"key": first,
@@ -135,6 +135,21 @@ status, out2, _ = req("/api/shop/admin/features100", {"key": first,
 ok(status == 200 and out2.get("ok") is True, "POST toggles a feature through the proxy", str(out2)[:80])
 status, out3, _ = req("/api/shop/admin/features100")
 ok(out3["features"][0]["enabled"] != feats[0]["enabled"], "the toggle persisted")
+
+# ── PWA / آفلاین برای اپ دسکتاپ ──
+status, body, _ = req("/app/", raw=True)
+ok(status == 200 and "<html" in body.lower(), "/app/ shell is served", f"{status}")
+ok("manifest.webmanifest" in body and "sw.js" in body, "/app/ links its manifest and service worker")
+status, body, _ = req("/app/manifest.webmanifest", raw=True)
+ok(status == 200 and "name" in body, "the app manifest is served", f"{status}")
+status, body, _ = req("/app/offline.html", raw=True)
+ok(status == 200 and "آفلاین" in body, "the offline fallback page is served")
+status, body, _ = req("/app/sw.js", raw=True)
+ok(status == 200 and "offline.html" in body and "CACHE" in body.upper(),
+   "the service worker caches the shell for offline use")
+status, body, _ = req("/assets/data/seo.json", raw=True)
+seo = json.loads(body)
+ok(status == 200 and isinstance(seo, dict), "seo.json is valid JSON", f"{status}")
 
 status, out, _ = req("/api/shop/admin/ops")
 ok(status == 200 and "health" in out, "GET /api/shop/admin/ops reports health", str(out)[:90])
@@ -201,7 +216,7 @@ ok("text/plain" in (verify_h.get("Content-Type") or ""), "ownership file is text
 ok(verify_body == "", "ownership file is empty as requested", repr(verify_body[:20]))
 
 status, app_cfg, _ = req("/api/shop/app-config")
-ok(status == 200 and len(app_cfg["config"]["flags"]) == 100, "app config exposes 100 flags")
+ok(status == 200 and len(app_cfg["config"]["flags"]) == 130, "app config exposes 130 flags")
 
 node.terminate()
 try:

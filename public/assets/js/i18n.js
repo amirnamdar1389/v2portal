@@ -33,10 +33,10 @@
       'cta.m2': 'ضمانت ۱۰۰٪',
       'cta.m3': '۱۸٫۰۰۰+ کاربر',
 
-      'hero.badge': 'پریمیوم · استارز · گرام — با ضمانت و تحویل آنی',
+      'hero.badge': 'پریمیوم · استارز · کارت ولت — با ضمانت و تحویل آنی',
       'hero.title1': 'گران نخرید،',
       'hero.title2': 'ارزان بخرید',
-      'hero.sub': 'تلگرام پریمیوم، استارز و گرام را با ارزان‌ترین قیمت بازار و تحویل خودکار از ربات اختصاصی ما تهیه کنید. پرداخت امن، پشتیبانی ۲۴ ساعته و ضمانت بازگشت وجه.',
+      'hero.sub': 'تلگرام پریمیوم، استارز و کارت ولت تلگرام را با ارزان‌ترین قیمت بازار و تحویل خودکار از ربات اختصاصی ما تهیه کنید. پرداخت امن، پشتیبانی ۲۴ ساعته و ضمانت بازگشت وجه.',
       'hero.cta1': 'سفارش از ربات تلگرام',
       'hero.cta2': 'مشاهده خدمات',
       'hero.t1': 'تحویل در چند ثانیه',
@@ -59,7 +59,7 @@
       'mock.btn': 'ثبت سفارش',
 
       'float.stars': '۱٫۰۰۰ استارز',
-      'float.gift': 'گرام هدیه',
+      'float.gift': 'کارت ولت',
       'float.fast': '۵ ثانیه',
       'float.fastSub': 'تحویل فوری',
 
@@ -73,7 +73,7 @@
 
       'services.kicker': 'خدمات ما',
       'services.title': 'همه‌چیز برای تلگرام شما',
-      'services.sub': 'از پریمیوم و استارز تا گرام و بوست کانال — همه با قیمت رقابتی و تحویل خودکار.',
+      'services.sub': 'سه سرویس رسمی تلگرام — پریمیوم، استارز و کارت ولت — با قیمت رقابتی و تحویل خودکار.',
       'services.note': 'قیمت‌ها لحظه‌ای در ربات به‌روزرسانی می‌شود؛ برای قیمت نهایی روی «خرید از ربات» بزنید.',
       'services.buy': 'خرید از ربات',
       'services.delivery': 'تحویل',
@@ -116,7 +116,7 @@
       'faq.title': 'هر چیزی که باید بدانید',
       'faq.sub': 'اگر پاسخ سؤالتان اینجا نبود، در تلگرام بپرسید — سریع جواب می‌دهیم.',
 
-      'footer.about': 'فروشگاه تخصصی سرویس‌های تلگرام: پریمیوم، استارز، گرام و بوست. ارزان‌ترین قیمت، تحویل آنی و پشتیبانی واقعی.',
+      'footer.about': 'فروشگاه تخصصی سرویس‌های رسمی تلگرام: پریمیوم، استارز و کارت ولت. ارزان‌ترین قیمت، تحویل آنی، پرداخت امن و پشتیبانی واقعی.',
       'footer.services': 'خدمات',
       'footer.links': 'دسترسی سریع',
       'footer.contact': 'ارتباط با ما',
@@ -135,39 +135,30 @@
       'legal.privacyTitle': 'حریم خصوصی',
       'legal.privacyBody': '<p>حریم خصوصی شما برای ما ارزشمند است. ما هیچ اطلاعات حساسی مانند رمز عبور، کد ورود یا کد تأیید دو مرحله‌ای را درخواست نمی‌کنیم.</p><p><strong>چه اطلاعاتی ذخیره می‌شود؟</strong></p><ul><li>آیدی تلگرام شما، فقط برای تحویل سفارش.</li><li>شماره پیگیری پرداخت (در صورت نیاز به پشتیبانی).</li><li>آمار بازدید سایت به‌صورت ناشناس و تجمیعی.</li></ul><p><strong>چه اطلاعاتی ذخیره نمی‌شود؟</strong> رمز عبور، سشن تلگرام، کدهای ورود و اطلاعات کارت بانکی شما. هیچ‌گاه از شما نمی‌خواهیم وارد لینک ناشناس شوید.</p><p>در صورت حذف حساب یا پایان سفارش، اطلاعات مرتبط با سفارش شما حداکثر تا ۳۰ روز بعد پاک می‌شود.</p>',
       'legal.termsTitle': 'قوانین و شرایط',
-      'legal.termsBody': '<p>با ثبت سفارش در ربات، شرایط زیر را می‌پذیرید:</p><p><strong>۱. تحویل خدمات</strong> — سفارش‌های خودکار معمولاً در چند ثانیه و حداکثر ۳۰ دقیقه تحویل داده می‌شوند. سرویس‌های تدریجی (بوست و ممبر) طبق زمان اعلام‌شده در ربات انجام می‌شوند.</p><p><strong>۲. بازگشت وجه</strong> — اگر سفارش به هر دلیلی از سمت ما انجام نشود، مبلغ کامل بازگردانده می‌شود.</p><p><strong>۳. مسئولیت کاربر</strong> — وارد کردن آیدی اشتباه بر عهده خریدار است. در صورت ارسال به آیدی اشتباه، امکان بازگشت وجه وجود ندارد.</p><p><strong>۴. سوءاستفاده</strong> — خرید برای فعالیت‌های غیرقانونی، کلاهبرداری یا نقض قوانین تلگرام ممنوع است و سفارش لغو می‌شود.</p><p><strong>۵. پشتیبانی</strong> — همه تیکت‌ها از طریق ربات و آیدی پشتیبانی پاسخ داده می‌شوند.</p>'
+      'legal.termsBody': '<p>با ثبت سفارش در ربات، شرایط زیر را می‌پذیرید:</p><p><strong>۱. تحویل خدمات</strong> — پریمیوم و استارز معمولاً زیر ۵ دقیقه و کارت ولت تلگرام تا ۳۰ دقیقه تحویل داده می‌شوند.</p><p><strong>۲. بازگشت وجه</strong> — اگر سفارش به هر دلیلی از سمت ما انجام نشود، مبلغ کامل بازگردانده می‌شود.</p><p><strong>۳. مسئولیت کاربر</strong> — وارد کردن آیدی اشتباه بر عهده خریدار است. در صورت ارسال به آیدی اشتباه، امکان بازگشت وجه وجود ندارد.</p><p><strong>۴. سوءاستفاده</strong> — خرید برای فعالیت‌های غیرقانونی، کلاهبرداری یا نقض قوانین تلگرام ممنوع است و سفارش لغو می‌شود.</p><p><strong>۵. پشتیبانی</strong> — همه تیکت‌ها از طریق ربات و آیدی پشتیبانی پاسخ داده می‌شوند.</p>'
     },
 
     svc: {
       premium: { title: 'تلگرام پریمیوم', desc: 'اشتراک رسمی تلگرام پریمیوم با همه امکانات: آپلود ۴ گیگابایتی، استیکر اختصاصی، بدون تبلیغ و سرعت بیشتر.', f: ['۳ / ۶ / ۱۲ ماهه', 'فعال‌سازی روی اکانت خودتان', 'بدون نیاز به رمز و کد'] },
-      stars: { title: 'استارز تلگرام', desc: 'خرید استارز برای هدیه دادن، خرید سرویس ربات‌ها و پرداخت درون‌تلگرامی — با قیمت پله‌ای.', f: ['از ۵۰ تا ۱۰٫۰۰۰+', 'واریز آنی', 'قابل استفاده در همه ربات‌ها'] },
-      gifts: { title: 'گرام و هدیه', desc: 'گرام و گیفت تلگرام برای تولد، سالگرد و مناسبت‌ها؛ هدیه‌های کمیاب و NFT با تحویل مستقیم.', f: ['هدیه‌های رسمی تلگرام', 'پشتیبانی از کیف پول TON', 'تحویل تا ۵ دقیقه'] },
-      boost: { title: 'بوست کانال', desc: 'لِوِل کانال را بالا ببرید، استوری و قابلیت‌های بیشتر بگیرید.', f: ['لِوِل ۱ تا ۳', 'تحویل تدریجی و امن', 'مناسب کانال‌های بزرگ'] },
-      number: { title: 'نمبر مجازی', desc: 'شماره مجازی برای ثبت‌نام تلگرام و سرویس‌های دیگر، بدون نیاز به سیم‌کارت واقعی.', f: ['تأیید کد آنی', 'کشورهای متنوع', 'تضمین تحویل کد'] },
-      members: { title: 'ممبر و بازدید', desc: 'افزایش ممبر واقعی و بازدید پست برای رشد سریع کانال و اعتماد بیشتر مخاطب.', f: ['ممبر واقعی و فعال', 'بدون ریزش محسوس', 'شروع از ۱٫۰۰۰ ممبر'] }
+      stars: { title: 'استارز تلگرام', desc: 'خرید استارز برای هدیه دادن، خرید سرویس ربات‌ها و پرداخت درون‌تلگرامی — با قیمت پله‌ای.', f: ['از ۱۰۰ تا ۵۰۰+', 'واریز آنی', 'قابل استفاده در همه ربات‌ها'] },
+      wallet: { title: 'کارت ولت تلگرام', desc: 'کارت ولت تلگرام (Gram) فعال با موجودی، همراه راهنمای اتصال — آمادهٔ استفاده برای هدیه و پرداخت.', f: ['کارت فعال با موجودی', 'تحویل بعد از پرداخت', 'همراه راهنمای اتصال'] }
     },
 
     plans: {
       premium: { '3m': '۳ ماهه', '6m': '۶ ماهه', '12m': '۱۲ ماهه' },
-      stars: { s50: '۵۰ استارز', s100: '۱۰۰ استارز', s250: '۲۵۰ استارز', s500: '۵۰۰ استارز', s1000: '۱٫۰۰۰ استارز' },
-      gifts: { gStarter: 'هدیه پایه', gPro: 'هدیه حرفه‌ای', gNft: 'هدیه NFT' },
-      boost: { b1: '۱ بوست', b5: '۵ بوست', b10: '۱۰ بوست' },
-      number: { nFa: 'شماره مجازی ایران', nIntl: 'شماره مجازی بین‌المللی' },
-      members: { m1k: '۱٫۰۰۰ ممبر', m5k: '۵٫۰۰۰ ممبر', m10k: '۱۰٫۰۰۰ ممبر' }
+      stars: { s100: '۱۰۰ استارز', s200: '۲۰۰ استارز', s500: '۵۰۰ استارز' },
+      wallet: { card: 'کارت ولت (۱ عدد)' }
     },
 
     delivery: {
       premium: '۱ تا ۵ دقیقه',
       stars: 'کمتر از ۱ دقیقه',
-      gifts: '۵ تا ۳۰ دقیقه',
-      boost: 'تدریجی — تا ۴۸ ساعت',
-      number: '۵ تا ۶۰ دقیقه',
-      members: 'تدریجی — تا ۷۲ ساعت'
+      wallet: '۵ تا ۳۰ دقیقه'
     },
 
     steps: [
       { title: 'ربات را باز کنید', desc: 'روی دکمه «خرید از ربات» بزنید تا تلگرام باز شود.' },
-      { title: 'سرویس را انتخاب کنید', desc: 'پریمیوم، استارز یا گرام — پلن دلخواه را بزنید.' },
+      { title: 'سرویس را انتخاب کنید', desc: 'پریمیوم، استارز یا کارت ولت تلگرام — پلن دلخواه را بزنید.' },
       { title: 'پرداخت کنید', desc: 'کارت‌به‌کارت، درگاه ریالی یا تتر؛ رسید خودکار تأیید می‌شود.' },
       { title: 'تحویل بگیرید', desc: 'سفارش بلافاصله فعال و در ربات تأیید می‌شود.' }
     ],
@@ -184,9 +175,9 @@
     reviews: [
       { name: 'علی رضایی', meta: 'خریدار پریمیوم', text: 'پریمیوم ۶ ماهه گرفتم، ۱۰ ثانیه بعد فعال شد. قیمتش واقعاً از همه‌جا کمتر بود.', rating: 5 },
       { name: 'سارا محمدی', meta: 'خریدار استارز', text: 'دو بار ۵۰۰ استارز خریدم؛ هر دو بار آنی واریز شد. پشتیبانی هم توی یک دقیقه جواب داد.', rating: 5 },
-      { name: 'محمد کریمی', meta: 'مدیر کانال', text: 'بوست ۵ تایی گرفتم و لِوِل کانال بالا رفت. راهنمایی کامل هم دادند.', rating: 5 },
+      { name: 'محمد کریمی', meta: 'کاربر پریمیوم', text: 'پریمیوم ۶ ماهه گرفتم، پنج دقیقه‌ای روی اکانتم فعال شد. راهنمایی کامل هم دادند.', rating: 5 },
       { name: 'أحمد العتیبی', meta: 'مشتری استارز', text: 'سرویس سریع و قابل اعتماد؛ استارز در کمتر از یک دقیقه تحویل داده شد.', rating: 5 },
-      { name: 'نگار احمدی', meta: 'خرید گرام', text: 'برای تولد دوستم گرام گرفتم، دقیقاً سر وقت رسید. عالی بود.', rating: 5 },
+      { name: 'نگار احمدی', meta: 'خرید کارت ولت', text: 'برای تولد دوستم کارت ولت گرفتم، دقیقاً سر وقت رسید. عالی بود.', rating: 5 },
       { name: 'رضا دِو', meta: 'کاربر ربات', text: 'ربات خیلی ساده‌ست، بدون دردسر سفارش دادم. چند بار هم پیام دادم سریع جواب دادن.', rating: 5 }
     ],
 
@@ -194,7 +185,7 @@
       { q: 'پریمیوم چند وقت فعال می‌ماند؟', a: 'بسته به پلن: ۳، ۶ یا ۱۲ ماه. اشتراک روی اکانت خودتان و بدون تداخل با سرویس‌های دیگر فعال می‌شود.' },
       { q: 'آیا به رمز یا کد ورود نیاز دارید؟', a: 'هرگز. فقط آیدی تلگرام شما لازم است. ما هیچ‌وقت رمز، کد ورود یا کد دو مرحله‌ای نمی‌خواهیم.' },
       { q: 'پرداخت چطور انجام می‌شود؟', a: 'کارت‌به‌کارت، درگاه پرداخت ریالی، تتر (TRC20) و استارز. رسید به‌صورت خودکار در ربات تأیید می‌شود.' },
-      { q: 'زمان تحویل چقدر است؟', a: 'اکثر سفارش‌ها خودکار و در چند ثانیه تحویل داده می‌شوند. سفارش‌های تدریجی مانند بوست و ممبر طبق زمان اعلام‌شده انجام می‌شوند.' },
+      { q: 'زمان تحویل چقدر است؟', a: 'اکثر سفارش‌ها خودکار و در چند ثانیه تحویل داده می‌شوند. کارت ولت تلگرام بین ۵ تا ۳۰ دقیقه تحویل داده می‌شود.' },
       { q: 'اگر سفارش انجام نشد چه می‌شود؟', a: 'کافی است در ربات تیکت بزنید؛ مبلغ کامل بازگردانده می‌شود یا سفارش دوباره انجام می‌شود.' },
       { q: 'استارز به چه کاری می‌آید؟', a: 'هدیه به دوستان، خرید از ربات‌ها، پرداخت محتوا و سرویس‌های درون تلگرام.' },
       { q: 'می‌توانم برای شخص یا کانال دیگری خرید کنم؟', a: 'بله. کافی است آیدی مقصد را در سفارش بنویسید؛ تحویل روی همان آیدی انجام می‌شود.' },
@@ -208,7 +199,7 @@
     meta: { code: 'en', label: 'English', dir: 'ltr', htmlLang: 'en', locale: 'en-US' },
     strings: {
       'a11y.skip': 'Skip to main content',
-      'brand.fa': 'Premium · Stars · Gram',
+      'brand.fa': 'Premium · Stars · Wallet card',
 
       'nav.home': 'Home',
       'nav.services': 'Services',
@@ -229,10 +220,10 @@
       'cta.m2': '100% guaranteed',
       'cta.m3': '18,000+ users',
 
-      'hero.badge': 'Premium · Stars · Gram — guaranteed & instant delivery',
+      'hero.badge': 'Premium · Stars · Wallet card — guaranteed & instant delivery',
       'hero.title1': "Don't overpay —",
       'hero.title2': 'buy for less',
-      'hero.sub': 'Get Telegram Premium, Stars and Gram at the lowest market price, delivered automatically by our own bot. Secure payment, 24-hour human support and a money-back guarantee.',
+      'hero.sub': 'Get Telegram Premium, Stars and Telegram wallet cards at the lowest market price, delivered automatically by our own bot. Secure payment, 24-hour human support and a money-back guarantee.',
       'hero.cta1': 'Order from the Telegram bot',
       'hero.cta2': 'Explore services',
       'hero.t1': 'Delivered in seconds',
@@ -269,7 +260,7 @@
 
       'services.kicker': 'Our services',
       'services.title': 'Everything for your Telegram',
-      'services.sub': 'From Premium and Stars to Gram and channel boosts — all at competitive prices with automatic delivery.',
+      'services.sub': 'Three official Telegram services — Premium, Stars and wallet cards — at competitive prices with automatic delivery.',
       'services.note': 'Prices are updated live in the bot — tap “Order via bot” for the final price.',
       'services.buy': 'Order via bot',
       'services.delivery': 'Delivery',
@@ -312,7 +303,7 @@
       'faq.title': 'Everything you need to know',
       'faq.sub': 'Not answered here? Ask us on Telegram — we reply fast.',
 
-      'footer.about': 'A specialised Telegram store: Premium, Stars, Gram and Boosts. Lowest prices, instant delivery and real support.',
+      'footer.about': 'A specialised Telegram store: Premium, Stars and Telegram wallet cards. Lowest prices, instant delivery and real support.',
       'footer.services': 'Services',
       'footer.links': 'Quick links',
       'footer.contact': 'Contact us',
@@ -331,34 +322,25 @@
       'legal.privacyTitle': 'Privacy policy',
       'legal.privacyBody': '<p>Your privacy matters to us. We never ask for your password, login code or two-step verification code.</p><p><strong>What we store</strong></p><ul><li>Your Telegram ID, only to deliver the order.</li><li>Payment reference, in case you need support.</li><li>Anonymous, aggregated website analytics.</li></ul><p><strong>What we never store</strong> — passwords, Telegram sessions, login codes or bank card details. We will never ask you to open an unknown link.</p><p>Order-related data is deleted within 30 days after delivery or account deletion.</p>',
       'legal.termsTitle': 'Terms of service',
-      'legal.termsBody': '<p>By placing an order in the bot you accept the following terms:</p><p><strong>1. Delivery</strong> — automatic orders are usually delivered within seconds and at most 30 minutes. Gradual services (boosts, members) follow the timing announced in the bot.</p><p><strong>2. Refunds</strong> — if an order cannot be delivered by us, you receive a full refund.</p><p><strong>3. Customer responsibility</strong> — entering a wrong username is the buyer’s responsibility. Orders sent to a wrong ID cannot be refunded.</p><p><strong>4. Abuse</strong> — purchasing for illegal activity, fraud or violating Telegram’s rules is forbidden and the order will be cancelled.</p><p><strong>5. Support</strong> — all tickets are handled through the bot and our support ID.</p>'
+      'legal.termsBody': '<p>By placing an order in the bot you accept the following terms:</p><p><strong>1. Delivery</strong> — automatic orders are usually delivered within seconds and at most 30 minutes. Wallet cards are delivered with a short setup guide right after the payment is verified.</p><p><strong>2. Refunds</strong> — if an order cannot be delivered by us, you receive a full refund.</p><p><strong>3. Customer responsibility</strong> — entering a wrong username is the buyer’s responsibility. Orders sent to a wrong ID cannot be refunded.</p><p><strong>4. Abuse</strong> — purchasing for illegal activity, fraud or violating Telegram’s rules is forbidden and the order will be cancelled.</p><p><strong>5. Support</strong> — all tickets are handled through the bot and our support ID.</p>'
     },
 
     svc: {
       premium: { title: 'Telegram Premium', desc: 'Official Telegram Premium with everything unlocked: 4 GB uploads, exclusive stickers, no ads and faster downloads.', f: ['3 / 6 / 12 months', 'Activated on your own account', 'No password or code needed'] },
-      stars: { title: 'Telegram Stars', desc: 'Top up Stars for gifts, in-bot purchases and in-app payments — at wholesale prices.', f: ['From 50 to 10,000+', 'Instant top-up', 'Works in every bot'] },
-      gifts: { title: 'Gram & Gifts', desc: 'Gram and Telegram Gifts for birthdays and special moments — including rare and NFT gifts, delivered directly.', f: ['Official Telegram gifts', 'TON wallet supported', 'Delivered in ~5 minutes'] },
-      boost: { title: 'Channel Boost', desc: 'Push your channel to the next level and unlock stories plus extra features.', f: ['Level 1 to 3', 'Safe gradual delivery', 'Great for large channels'] },
-      number: { title: 'Virtual Number', desc: 'Virtual numbers for Telegram and other services — no physical SIM required.', f: ['Instant code delivery', 'Multiple countries', 'Delivery guaranteed'] },
-      members: { title: 'Members & Views', desc: 'Real members and post views to grow your channel and build trust fast.', f: ['Real, active members', 'Minimal drop-off', 'Starting at 1,000 members'] }
+      stars: { title: 'Telegram Stars', desc: 'Top up Stars for gifts, in-bot purchases and in-app payments — at wholesale prices.', f: ['From 100 to 500+', 'Instant top-up', 'Works in every bot'] },
+      wallet: { title: 'Telegram wallet card', desc: 'An active Telegram wallet (Gram) card with balance and a short setup guide — ready for gifting and payments.', f: ['Active card with balance', 'Delivered after payment', 'Setup guide included'] }
     },
 
     plans: {
       premium: { '3m': '3 months', '6m': '6 months', '12m': '12 months' },
-      stars: { s50: '50 Stars', s100: '100 Stars', s250: '250 Stars', s500: '500 Stars', s1000: '1,000 Stars' },
-      gifts: { gStarter: 'Starter gift', gPro: 'Pro gift', gNft: 'NFT gift' },
-      boost: { b1: '1 boost', b5: '5 boosts', b10: '10 boosts' },
-      number: { nFa: 'Iran number', nIntl: 'International number' },
-      members: { m1k: '1,000 members', m5k: '5,000 members', m10k: '10,000 members' }
+      stars: { s100: '100 Stars', s200: '200 Stars', s500: '500 Stars' },
+      wallet: { card: 'Wallet card (1)' }
     },
 
     delivery: {
       premium: '1–5 minutes',
       stars: 'under 1 minute',
-      gifts: '5–30 minutes',
-      boost: 'gradual — up to 48h',
-      number: '5–60 minutes',
-      members: 'gradual — up to 72h'
+      wallet: '5–30 minutes'
     },
 
     steps: [
@@ -380,7 +362,7 @@
     reviews: [
       { name: 'Ali Rezaei', meta: 'Premium buyer', text: 'Bought 6 months of Premium — it was active 10 seconds later. Cheaper than everywhere else.', rating: 5 },
       { name: 'Sara Mohammadi', meta: 'Stars buyer', text: 'Ordered 500 stars twice, both delivered instantly. Support replied within a minute too.', rating: 5 },
-      { name: 'Mohammad Karimi', meta: 'Channel owner', text: 'Grabbed 5 boosts and my channel level went up. They walked me through everything.', rating: 5 },
+      { name: 'Mohammad Karimi', meta: 'Premium customer', text: 'Premium landed in 3 minutes and the wallet card came with a clear setup guide. Everything was smooth.', rating: 5 },
       { name: 'Ahmed Al-Otaibi', meta: 'Stars customer', text: 'Fast and trustworthy service — the stars arrived in less than a minute.', rating: 5 },
       { name: 'Negar Ahmadi', meta: 'Gram gift buyer', text: 'Got a Gram gift for my friend’s birthday, arrived right on time. Perfect.', rating: 5 },
       { name: 'Reza Dev', meta: 'Bot user', text: 'The bot is dead simple, ordering took no effort. Messaged support a few times, always quick.', rating: 5 }
@@ -390,7 +372,7 @@
       { q: 'How long does Premium last?', a: 'Depending on the plan: 3, 6 or 12 months. It is activated on your own account and does not conflict with other services.' },
       { q: 'Do you need my password or login code?', a: 'Never. We only need your Telegram username. We will never ask for passwords, login codes or 2FA codes.' },
       { q: 'How do I pay?', a: 'Card transfer, local payment gateway, USDT (TRC20) and Stars. Receipts are verified automatically in the bot.' },
-      { q: 'How fast is delivery?', a: 'Most orders are automatic and delivered within seconds. Gradual services such as boosts and members follow the timing shown in the bot.' },
+      { q: 'How fast is delivery?', a: 'Most orders are automatic and delivered within seconds. Wallet cards are sent after the payment is verified, together with a short setup guide.' },
       { q: 'What if my order fails?', a: 'Simply open a ticket in the bot — you will receive a full refund or the order will be completed again.' },
       { q: 'What are Stars used for?', a: 'Sending gifts to friends, buying from bots, paying for content and in-app Telegram services.' },
       { q: 'Can I buy for someone else or for a channel?', a: 'Yes. Just enter the target username in your order — delivery goes to that ID.' },
@@ -425,7 +407,7 @@
       'cta.m2': 'ضمان ١٠٠٪',
       'cta.m3': 'أكثر من ١٨٫٠٠٠ مستخدم',
 
-      'hero.badge': 'بريميوم · نجوم · جرام — بضمان وتسليم فوري',
+      'hero.badge': 'بريميوم · نجوم · بطاقة محفظة — بضمان وتسليم فوري',
       'hero.title1': 'لا تشترِ بغالٍ،',
       'hero.title2': 'اشترِ برخيص',
       'hero.sub': 'احصل على تيليجرام بريميوم والنجوم والجرام بأقل سعر في السوق مع تسليم تلقائي عبر روبوتنا الخاص. دفع آمن، ودعم بشري على مدار الساعة، وضمان استرداد المبلغ.',
@@ -465,7 +447,7 @@
 
       'services.kicker': 'خدماتنا',
       'services.title': 'كل ما يحتاجه حسابك على تيليجرام',
-      'services.sub': 'من البريميوم والنجوم إلى الجرام وبوست القناة — بأسعار منافسة وتسليم تلقائي.',
+      'services.sub': 'ثلاث خدمات تيليجرام رسمية — بريميوم، نجوم وبطاقة محفظة — بأسعار منافسة وتسليم تلقائي.',
       'services.note': 'الأسعار تُحدَّث لحظياً في الروبوت — اضغط «الطلب من الروبوت» لمعرفة السعر النهائي.',
       'services.buy': 'الطلب من الروبوت',
       'services.delivery': 'التسليم',
@@ -508,7 +490,7 @@
       'faq.title': 'كل ما تحتاج معرفته',
       'faq.sub': 'لم تجد إجابتك؟ اسألنا في تيليجرام — نرد بسرعة.',
 
-      'footer.about': 'متجر متخصص في خدمات تيليجرام: بريميوم، نجوم، جرام وبوست. أرخص الأسعار وتسليم فوري ودعم حقيقي.',
+      'footer.about': 'متجر متخصص في خدمات تيليجرام الرسمية: بريميوم، نجوم وبطاقة محفظة. أرخص الأسعار وتسليم فوري ودعم حقيقي.',
       'footer.services': 'الخدمات',
       'footer.links': 'روابط سريعة',
       'footer.contact': 'تواصل معنا',
@@ -527,34 +509,25 @@
       'legal.privacyTitle': 'سياسة الخصوصية',
       'legal.privacyBody': '<p>خصوصيتك تهمنا. لا نطلب أبداً كلمة المرور أو رمز الدخول أو رمز التحقق بخطوتين.</p><p><strong>ما نحفظه</strong></p><ul><li>معرّف تيليجرام الخاص بك، فقط لتسليم الطلب.</li><li>رقم مرجع الدفع عند الحاجة للدعم.</li><li>إحصاءات زيارة مجهولة ومجمّعة.</li></ul><p><strong>ما لا نحفظه أبداً</strong> — كلمات المرور وجلسات تيليجرام ورموز الدخول وبيانات البطاقة البنكية. لن نطلب منك فتح أي رابط مجهول.</p><p>تُحذف بيانات الطلب خلال ٣٠ يوماً من التسليم أو حذف الحساب.</p>',
       'legal.termsTitle': 'الشروط والأحكام',
-      'legal.termsBody': '<p>بإتمام الطلب في الروبوت فإنك توافق على الشروط التالية:</p><p><strong>١. التسليم</strong> — الطلبات التلقائية تُسلَّم عادة في ثوانٍ وأقصاها ٣٠ دقيقة. الخدمات التدريجية (البوست والأعضاء) تُنفَّذ حسب المدة المعلنة في الروبوت.</p><p><strong>٢. استرداد المبلغ</strong> — إذا لم نتمكن من تنفيذ الطلب يُعاد المبلغ كاملاً.</p><p><strong>٣. مسؤولية العميل</strong> — إدخال معرّف خاطئ مسؤولية المشتري، ولا يمكن استرداد المبلغ في هذه الحالة.</p><p><strong>٤. إساءة الاستخدام</strong> — يُمنع الشراء لأغراض غير قانونية أو الاحتيال أو مخالفة قواعد تيليجرام، ويُلغى الطلب.</p><p><strong>٥. الدعم</strong> — تُعالج جميع التذاكر عبر الروبوت ومعرّف الدعم.</p>'
+      'legal.termsBody': '<p>بإتمام الطلب في الروبوت فإنك توافق على الشروط التالية:</p><p><strong>١. التسليم</strong> — الطلبات التلقائية تُسلَّم عادة في ثوانٍ وأقصاها ٣٠ دقيقة. يُسلَّم بريميوم والنجوم عادة خلال ٥ دقائق، وبطاقة المحفظة خلال ٣٠ دقيقة.</p><p><strong>٢. استرداد المبلغ</strong> — إذا لم نتمكن من تنفيذ الطلب يُعاد المبلغ كاملاً.</p><p><strong>٣. مسؤولية العميل</strong> — إدخال معرّف خاطئ مسؤولية المشتري، ولا يمكن استرداد المبلغ في هذه الحالة.</p><p><strong>٤. إساءة الاستخدام</strong> — يُمنع الشراء لأغراض غير قانونية أو الاحتيال أو مخالفة قواعد تيليجرام، ويُلغى الطلب.</p><p><strong>٥. الدعم</strong> — تُعالج جميع التذاكر عبر الروبوت ومعرّف الدعم.</p>'
     },
 
     svc: {
-      premium: { title: 'تيليجرام بريميوم', desc: 'اشتراك رسمي في تيليجرام بريميوم مع كل المزايا: رفع حتى ٤ جيجابايت، ملصقات حصرية، بدون إعلانات وسرعة أعلى.', f: ['٣ / ٦ / ١٢ شهراً', 'يُفعَّل على حسابك الشخصي', 'بدون كلمة مرور أو رمز'] },
-      stars: { title: 'نجوم تيليجرام', desc: 'اشترِ النجوم للهدايا والشراء من الروبوتات والدفع داخل تيليجرام — بأسعار الجملة.', f: ['من ٥٠ إلى ١٠٫٠٠٠+', 'إيداع فوري', 'تعمل في كل الروبوتات'] },
-      gifts: { title: 'جرام والهدايا', desc: 'جرام وهدايا تيليجرام للأعياد والمناسبات — بما فيها الهدايا النادرة وNFT مع تسليم مباشر.', f: ['هدايا تيليجرام الرسمية', 'دعم محفظة TON', 'تسليم خلال ٥ دقائق'] },
-      boost: { title: 'بوست القناة', desc: 'ارفع مستوى قناتك واحصل على القصص والمزايا الإضافية.', f: ['المستوى ١ إلى ٣', 'تسليم تدريجي وآمن', 'مناسب للقنوات الكبيرة'] },
-      number: { title: 'رقم وهمي', desc: 'أرقام وهمية للتسجيل في تيليجرام وخدمات أخرى، بدون شريحة حقيقية.', f: ['تأكيد الرمز فوراً', 'دول متعددة', 'ضمان تسليم الرمز'] },
-      members: { title: 'الأعضاء والمشاهدات', desc: 'أعضاء حقيقيون ومشاهدات للمنشورات لتنمية قناتك وبناء الثقة بسرعة.', f: ['أعضاء حقيقيون ونشطون', 'انخفاض طفيف جداً', 'ابتداءً من ١٫٠٠٠ عضو'] }
+      premium: { title: 'تيليجرام بريميوم', desc: 'اشتراك تيليجرام بريميوم الرسمي بكل المزايا: رفع 4 غيغابايت، ملصقات حصرية، بلا إعلانات وسرعة أعلى.', f: ['3 / 6 / 12 شهراً', 'يُفعَّل على حسابك', 'بدون كلمة مرور أو رمز'] },
+      stars: { title: 'نجوم تيليجرام', desc: 'شراء النجوم للهدايا والخدمات والدفع داخل التطبيق بأسعار الجملة.', f: ['من 100 إلى 500+', 'إيداع فوري', 'تعمل في كل البوتات'] },
+      wallet: { title: 'بطاقة محفظة تيليجرام', desc: 'بطاقة محفظة (Gram) نشطة مع رصيد ودليل ربط مختصر، جاهزة للاستخدام.', f: ['بطاقة نشطة برصيد', 'تُسلَّم بعد الدفع', 'مع دليل الربط'] }
     },
 
     plans: {
       premium: { '3m': '٣ أشهر', '6m': '٦ أشهر', '12m': '١٢ شهراً' },
-      stars: { s50: '٥٠ نجمة', s100: '١٠٠ نجمة', s250: '٢٥٠ نجمة', s500: '٥٠٠ نجمة', s1000: '١٫٠٠٠ نجمة' },
-      gifts: { gStarter: 'هدية أساسية', gPro: 'هدية احترافية', gNft: 'هدية NFT' },
-      boost: { b1: 'بوست واحد', b5: '٥ بوستات', b10: '١٠ بوستات' },
-      number: { nFa: 'رقم إيراني', nIntl: 'رقم دولي' },
-      members: { m1k: '١٫٠٠٠ عضو', m5k: '٥٫٠٠٠ عضو', m10k: '١٠٫٠٠٠ عضو' }
+      stars: { s100: '١٠٠ نجمة', s200: '٢٠٠ نجمة', s500: '٥٠٠ نجمة' },
+      wallet: { card: 'بطاقة محفظة (١)' }
     },
 
     delivery: {
       premium: '١ إلى ٥ دقائق',
       stars: 'أقل من دقيقة',
-      gifts: '٥ إلى ٣٠ دقيقة',
-      boost: 'تدريجي — حتى ٤٨ ساعة',
-      number: '٥ إلى ٦٠ دقيقة',
-      members: 'تدريجي — حتى ٧٢ ساعة'
+      wallet: '٥ إلى ٣٠ دقيقة'
     },
 
     steps: [
@@ -576,7 +549,7 @@
     reviews: [
       { name: 'علي رضائي', meta: 'مشترٍ بريميوم', text: 'اشتريت بريميوم ٦ أشهر وتفعّل بعد ١٠ ثوانٍ. سعره أقل من كل مكان.', rating: 5 },
       { name: 'سارا محمدي', meta: 'مشترية نجوم', text: 'اشتريت ٥٠٠ نجمة مرتين، ووصلت في الحال. والدعم رد خلال دقيقة.', rating: 5 },
-      { name: 'محمد كريمي', meta: 'مالك قناة', text: 'أخذت ٥ بوستات وارتفع مستوى قناتي، وقدّموا لي شرحاً كاملاً.', rating: 5 },
+      { name: 'محمد كريمي', meta: 'مستخدم بريميوم', text: 'اشتريت بريميوم ٦ أشهر وتم تفعيله على حسابي في خمس دقائق.', rating: 5 },
       { name: 'أحمد العتيبي', meta: 'عميل نجوم', text: 'خدمة سريعة وموثوقة، تم تسليم النجوم خلال أقل من دقيقة.', rating: 5 },
       { name: 'نيغار أحمدي', meta: 'شراء جرام', text: 'أخذت هدية جرام لعيد ميلاد صديقي ووصلت في الوقت المحدد تماماً.', rating: 5 },
       { name: 'رضا ديف', meta: 'مستخدم الروبوت', text: 'الروبوت بسيط جداً، والطلب تم بسهولة. راسلت الدعم عدة مرات وردوا بسرعة.', rating: 5 }
@@ -586,7 +559,7 @@
       { q: 'كم مدة تفعيل بريميوم؟', a: 'حسب الباقة: ٣ أو ٦ أو ١٢ شهراً. يُفعَّل على حسابك الشخصي دون تعارض مع الخدمات الأخرى.' },
       { q: 'هل تحتاجون كلمة المرور أو رمز الدخول؟', a: 'أبداً. نحتاج اسم المستخدم فقط، ولا نطلب كلمة المرور أو رمز الدخول أو رمز التحقق بخطوتين.' },
       { q: 'كيف يتم الدفع؟', a: 'تحويل بطاقة، بوابة دفع محلية، USDT (TRC20) والنجوم. يُتحقق من الإيصال تلقائياً في الروبوت.' },
-      { q: 'كم يستغرق التسليم؟', a: 'معظم الطلبات تلقائية وتُسلَّم في ثوانٍ. الخدمات التدريجية مثل البوست والأعضاء تُنفَّذ حسب المدة المعلنة في الروبوت.' },
+      { q: 'كم يستغرق التسليم؟', a: 'بريميوم والنجوم عادة أقل من ٥ دقائق، وبطاقة المحفظة بين ٥ و٣٠ دقيقة.' },
       { q: 'ماذا لو لم يُنفَّذ طلبي؟', a: 'افتح تذكرة في الروبوت، وسيُعاد المبلغ كاملاً أو يُنفَّذ الطلب مرة أخرى.' },
       { q: 'فيما تُستخدم النجوم؟', a: 'إرسال الهدايا للأصدقاء، والشراء من الروبوتات، ودفع المحتوى والخدمات داخل تيليجرام.' },
       { q: 'هل يمكنني الشراء لشخص أو قناة أخرى؟', a: 'نعم، اكتب معرّف الهدف في الطلب وسيُسلَّم إليه.' },

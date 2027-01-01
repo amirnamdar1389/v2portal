@@ -277,6 +277,11 @@ html[dir="rtl"] .timeline li { padding: 12px 52px 12px 14px; }
   font-size: 0.76rem; color: var(--muted, #8e9dbb);
 }
 .page-footer p { margin: 0; }
+.page-footer__seal {
+  display: flex; justify-content: center; margin-block-end: 14px;
+}
+.page-footer__seal img { display: block; }
+
 
 @media (max-width: 720px) {
   .page-nav { display: none; }

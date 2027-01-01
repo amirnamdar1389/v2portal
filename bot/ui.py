@@ -7,10 +7,10 @@ from typing import Any
 TEXTS: dict[str, dict[str, str]] = {
     "welcome": {
         "fa": "سلام <b>{name}</b> 👋\nبه <b>دیجیتال ایکسش</b> خوش آمدید.\n\n"
-              "💎 پریمیوم · ⭐ استارز · 🎁 گرام · 🚀 بوست\n"
+              "💎 پریمیوم · ⭐ استارز · 💳 کارت ولت تلگرام\n"
               "«گران نخرید، ارزان بخرید»\n\nاز منوی زیر انتخاب کنید:",
         "en": "Hi <b>{name}</b> 👋\nWelcome to <b>DigitalXSh</b>.\n\n"
-              "💎 Premium · ⭐ Stars · 🎁 Gram · 🚀 Boosts\n"
+              "💎 Premium · ⭐ Stars · 💳 Telegram wallet card\n"
               "“Don’t overpay, buy for less”\n\nPick an option below:",
     },
     "menu_shop": {"fa": "🛍 فروشگاه", "en": "🛍 Shop"},

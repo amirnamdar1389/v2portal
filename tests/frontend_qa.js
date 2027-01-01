@@ -104,7 +104,7 @@ async function boot(path) {
   const totalEl = d.querySelector('#orderTotal');
   ok(!!svc && !!plan && !!totalEl, 'order wizard elements exist');
   if (svc && plan && totalEl) {
-    ok(svc.options.length >= 5, 'service options: ' + svc.options.length);
+    ok(svc.options.length === 3, 'service options: ' + svc.options.length + ' (premium / stars / wallet only)');
     ok(plan.options.length >= 2, 'plan options: ' + plan.options.length);
     ok(/[\d۰-۹]/.test(totalEl.textContent), 'total shows a number');
     const codeInput = d.querySelector('#codeInput');
@@ -226,7 +226,7 @@ async function boot(path) {
   ok(/^\d+\.\d+\./.test(health.version), 'health version ' + health.version);
   ok(health.bot && health.bot.panel === '/bot', 'health exposes bot panel');
   const sitemap = await (await fetch(BASE + '/sitemap.xml')).text();
-  ok((sitemap.match(/<loc>/g) || []).length >= 85, 'sitemap has ≥85 urls');
+  ok((sitemap.match(/<loc>/g) || []).length >= 70, 'sitemap has ≥70 urls');
 
   console.log('\n── /app web application ──');
   const appDom = await boot('/app/');
@@ -295,7 +295,7 @@ async function boot(path) {
   const blogIndex = await (await fetch(BASE + '/blog')).text();
   ok(blogIndex.includes('application/ld+json'), 'blog index carries JSON-LD');
   ok((blogIndex.match(/href="\/blog\//g) || []).length >= 6, 'blog index links all posts');
-  const post = await (await fetch(BASE + '/blog/member-guide.html')).text();
+  const post = await (await fetch(BASE + '/blog/wallet-card-guide.html')).text();
   ok(post.includes('"@type": "Article"'), 'article schema on posts');
   ok(post.includes('rel="canonical"') && post.includes('hreflang'), 'posts are canonical + hreflang');
   ok(/<h1[ >]/.test(post), 'posts have exactly one H1 head');

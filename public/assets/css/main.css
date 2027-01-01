@@ -539,10 +539,7 @@ html[lang='fa'] .kicker,html[lang='ar'] .kicker{letter-spacing:0;text-transform:
 .svc-card:hover::before{opacity:1}
 .svc-card--premium{--a:247 201 72}
 .svc-card--stars{--a:180 120 255}
-.svc-card--gift{--a:255 138 190}
-.svc-card--boost{--a:77 195 255}
-.svc-card--number{--a:53 230 183}
-.svc-card--members{--a:120 155 255}
+.svc-card--wallet{--a:53 230 183}
 
 .svc-card__top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .svc-card__icon{
@@ -1306,9 +1303,8 @@ html[dir='rtl'] .mega__svc:hover{transform:translateX(-2px)}
 .mega__svc-ico--premium{background:rgba(247,201,72,.15);color:var(--gold)}
 .mega__svc-ico--stars{background:rgba(180,120,255,.16);color:#c39cff}
 .mega__svc-ico--gift{background:rgba(255,120,170,.15);color:#ff9ec3}
-.mega__svc-ico--boost{background:rgba(77,211,255,.15);color:#7fd8ff}
-.mega__svc-ico--number{background:rgba(53,230,183,.14);color:#5fe3c0}
-.mega__svc-ico--members{background:rgba(91,139,255,.15);color:#9db9ff}
+.mega__svc-ico--app{background:rgba(77,211,255,.15);color:#7fd8ff}
+.mega__svc-ico--wallet{background:rgba(53,230,183,.14);color:#5fe3c0}
 .mega__svc b{display:block;font-size:.83rem;line-height:1.5}
 .mega__svc small{display:block;font-size:.68rem;color:var(--muted);line-height:1.6}
 .mega__link{

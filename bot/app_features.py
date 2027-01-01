@@ -15,10 +15,21 @@ from . import aban as aban_lib
 from . import features as feat
 from . import features100 as f2
 from . import selfcheck as selfcheck_lib
+from . import features30 as f30
 from . import ui
 from .api import TelegramError, esc
 
 log = logging.getLogger("dxs.feat")
+
+
+def f30_overview_gateways(db) -> str:
+    """خط خلاصهٔ درگاه‌ها برای گزارش چت."""
+    from . import gateways as gw
+
+    try:
+        return gw.summary(db)
+    except Exception:  # noqa: BLE001
+        return "—"
 
 
 def now_iso() -> str:
@@ -384,6 +395,12 @@ class FeatureMixin:
                 else:
                     self.features100_menu(uid, lang)
             return True
+        if low.startswith("/tools") or low.startswith("/ابزار") or low.startswith("/گزارش"):
+            if not db.is_admin(uid):
+                self.api.send_message(uid, "این دستور فقط برای مدیر است.")
+                return True
+            self.tools_report(uid)
+            return True
         if low.startswith("/doctor") or low.startswith("/دکتر"):
             if not db.is_admin(uid):
                 self.api.send_message(uid, "این دستور فقط برای مدیر است.")
@@ -498,7 +515,7 @@ class FeatureMixin:
         return False
 
     def product_extra_rows(self, uid: int, product) -> list:
-        """v2.0.0 — جای لیست‌ها: هشدار قیمت و برچسب نوع مقصد (کانال/گروه/بوست)."""
+        """جای لیست‌ها: هشدار کاهش قیمت (بدون نیاز به آیدی مقصد)."""
         rows = []
         if f2.on(self.db, "price_alert"):
             watching = self.db.one("SELECT 1 FROM product_alerts WHERE user_id=? AND product_id=?",
@@ -506,11 +523,8 @@ class FeatureMixin:
             label = "🔕 قطع هشدار قیمت" if watching else "🔔 هشدار کاهش قیمت"
             rows.append([ui.btn(label, f"f:alert:{product['id']}")])
         kind = (product["target_kind"] or "") if "target_kind" in product.keys() else ""
-        if kind in ("channel", "group", "boost"):
-            tip = {"channel": "📢 این محصول برای «کانال» است",
-                   "group": "🗣 این محصول برای «گروه» است",
-                   "boost": "🚀 این محصول «بوست» است"}[kind]
-            rows.append([ui.btn(tip, "noop")])
+        if kind:
+            rows.append([ui.btn("این محصول روی اکانت خودتان فعال می‌شود", "noop")])
         return rows
 
     # ══════════════════════════════════════════════ منو و مدیریت امکانات
@@ -554,6 +568,36 @@ class FeatureMixin:
             [ui.btn("بازگشت به امکانات", "f:feat")], [ui.btn(ui.T(lang, "menu_back"), "adm")]))
 
     # ══════════════════════════════════════════════ v2.0.0 — ۱۰۰ امکان
+    def tools_report(self, uid: int) -> None:
+        """v2.2.0 — داشبورد عملیاتی در چت: KPI، موجودی، صف و درگاه‌ها."""
+        db = self.db
+        try:
+            week = f30.kpis(db, days=7)
+            stock = [r for r in f30.stock_forecast(db) if r["urgent"]][:4]
+            queue = db.one("SELECT COUNT(*) n FROM orders WHERE status='pending'")
+            pending = int(queue["n"] if queue else 0)
+            gateways = f30_overview_gateways(db)
+            lines = [
+                "🧰 <b>ابزارهای فروش</b>",
+                "",
+                f"💰 درآمد ۷ روز: <b>{week['revenue']:,}</b> تومان",
+                f"🧾 سفارش ۷ روز: <b>{week['orders']}</b> · تأییدشده: <b>{week['approved']}</b>",
+                f"📊 میانگین سبد: <b>{week['aov']:,}</b> تومان",
+                f"⏳ در انتظار پرداخت: <b>{pending}</b>",
+                "",
+                ("⛔️ <b>موجودی بحرانی:</b> " + "، ".join(str(r["title"]) for r in stock))
+                if stock else "✅ موجودی همهٔ محصولات امن است.",
+                f"💳 درگاه‌ها: {gateways}",
+                "",
+                "دستورهای مرتبط: /doctor · /report · /features",
+            ]
+            self.api.send_message(uid, "\n".join(lines),
+                                  reply_markup=ui.kb([ui.btn("📊 بینش فروش", "home"),
+                                                      ui.btn("🩺 عیب‌یابی", "f2:doctor")]))
+        except Exception:  # noqa: BLE001
+            log.exception("tools report failed")
+            self.api.send_message(uid, "گزارش ساخته نشد؛ لاگ سرویس را ببینید.")
+
     def doctor_report(self, uid: int) -> None:
         """v2.1.0 — گزارش عیب‌یابی محلی در چت (بدون تماس با تلگرام)."""
         db = self.db
@@ -803,12 +847,13 @@ class FeatureMixin:
         feat.mark_digest(self.db)
 
     def member_reminder_tick(self) -> None:
+        """یادآوری پایان اشتراک پریمیوم (نام تابع برای سازگاری حفظ شده است)."""
         for sub in feat.due_subs(self.db):
             try:
                 self.api.send_message(
                     int(sub["user_id"]),
-                    f"⏳ اشتراک ممبر شما ({sub['target'] or '—'}) تا {str(sub['expires_at'])[:10]} اعتبار دارد.\n"
-                    "برای تمدید ۳ ماهه، محصول «ممبر ۳ ماهه بدون ریزش» را از فروشگاه بخرید.")
+                    f"⏳ اشتراک پریمیوم شما تا {str(sub['expires_at'])[:10]} اعتبار دارد.\n"
+                    "برای تمدید، یکی از بسته‌های پریمیوم ۳ / ۶ / ۱۲ ماهه را از فروشگاه بخرید.")
             except TelegramError:
                 pass
             feat.mark_sub_reminded(self.db, int(sub["id"]))

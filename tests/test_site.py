@@ -223,19 +223,18 @@ status, cat3 = call("/site/catalog")
 ok(cat3.get("gateways", {}).get("aban") is False, "turning the gateway off hides it from the site")
 db.set_setting("aban_enabled", "1")
 
-print("\n── v1.7.0: member products need a channel on the site ──")
-member = [p for p in db.products(active_only=False) if int(p["requires_target"] or 0)]
-ok(bool(member), "a product requires a target channel")
-mid = next(p["id"] for p in member if (p["target_kind"] or "") == "channel")
-db.update_product(mid, stock=50)
-status, no_target = call("/site/checkout", {"token": token, "items": [{"id": mid, "qty": 2}]})
-ok(no_target.get("error") == "target_required", "checkout without a channel is refused", str(no_target)[:120])
-status, with_target = call("/site/checkout", {"token": token, "items": [{"id": mid, "qty": 2, "target": "@mychannel"}],
-                                              "method": "card"})
-ok(with_target.get("ok") is True, "checkout with a channel works", str(with_target)[:120])
-torder = db.order(with_target["orders"][0]["id"])
-ok(torder["target"] == "@mychannel", "the channel is stored on the site order")
-ok(int(torder["amount"]) == 200 * 2, "2 members cost 2 × 200 Toman", torder["amount"])
+print("\n── v2.2.0: members/boosts retired, wallet card is the third service ──")
+retired = [p for p in db.products(active_only=False) if int(p["requires_target"] or 0)]
+ok(not retired, "no product needs a channel target any more", str(retired)[:120])
+slugs = {c["slug"] for c in db.categories()}
+ok(slugs == {"premium", "stars", "gramcard"}, "only premium, stars and gramcard remain", str(slugs))
+wallet_card = [p for p in db.products(active_only=False) if "ولت" in (p["title_fa"] or "")][0]
+ok(int(wallet_card["price_toman"]) == 37000, "wallet card price is 37,000 Toman")
+status, wres = call("/site/checkout", {"token": token, "items": [{"id": wallet_card["id"], "qty": 1}],
+                                       "method": "card", "terms": True, "phone": "09120000000"})
+ok(wres.get("ok") is True, "wallet card checkout works", str(wres)[:140])
+torder = db.order(wres["orders"][0]["id"])
+ok(int(torder["amount"]) == 37000, "wallet card order total is exact", torder["amount"])
 
 print("\n── v1.7.0: storefront feature endpoints ──")
 status, track = call("/site/track?code=" + torder["code"])
@@ -307,11 +306,11 @@ status, bk = call("/site/admin/backup", {}, headers=hdr)
 ok(status == 200 and bk.get("ok") is True, "admin backup endpoint writes a snapshot", str(bk)[:80])
 
 
-print("\n── v2.0.0: app config, quote, members & boosts, ops ──")
+print("\n── v2.0.0 + v2.2.0: app config, quote and storefront capabilities ──")
 status, app_cfg = call("/site/app/config")
 ok(status == 200 and app_cfg["config"]["langs"] == ["fa", "en", "ar"],
    "app config exposes the three languages", str(app_cfg)[:100])
-ok(len(app_cfg["config"]["flags"]) == 100, "app receives 100 feature flags",
+ok(len(app_cfg["config"]["flags"]) == 130, "app receives all 130 feature flags",
    len(app_cfg["config"]["flags"]))
 ok(re.match(r"^\d+\.\d+\.", app_cfg["config"]["version"]), "app sees the running version")
 
@@ -322,21 +321,45 @@ ok("total" in pq["quote"] and pq["quote"]["total"] > 0, "product endpoint embeds
 status, pq2 = call("/site/product?id=999999")
 ok(status == 404, "unknown products return 404")
 
-status, q3 = call("/site/quote", {"items": [{"id": mid, "qty": 5}], "method": "card"})
+status, q3 = call("/site/quote", {"items": [{"id": first["id"], "qty": 5}], "method": "card"})
 ok(status == 200 and q3["quote"]["discount"] > 0, "quote applies the tier discount", str(q3)[:120])
 ok(q3["quote"]["total"] < q3["quote"]["subtotal"], "quote total is discounted")
 status, q4 = call("/site/quote", {"items": []})
 ok(status == 400 and q4["error"] == "bad_items", "empty quotes are rejected")
 
-boost = [p for p in db.products(active_only=False) if (p["target_kind"] or "") == "boost"]
-ok(bool(boost), "a boost product exists")
-status, bres = call("/site/checkout", {"token": token,
-                                       "items": [{"id": boost[0]["id"], "qty": 2, "target": "@mychan"}]})
-ok(bres.get("ok") is True and int(db.order(bres["orders"][0]["id"])["amount"]) == 9500 * 2,
-   "2 boosts cost 2 × 9,500 Toman", str(bres)[:120])
-b_order = db.order(bres["orders"][0]["id"])
-ok((b_order["target"] or "") == "@mychan", "the boost target is stored")
-ok(b_order["source"] in ("site", "app"), "boost order carries the source")
+print("\n── v2.2.0: 30 specialised capabilities ──")
+status, pal = call("/site/palette")
+ok(status == 200 and any(i["type"] == "product" for i in pal["items"]), "command palette lists products")
+ok(any(i["type"] == "page" for i in pal["items"]), "command palette lists pages")
+status, off = call("/site/offline")
+ok(status == 200 and off.get("checksum") and all("p" in p for p in off["products"]),
+   "offline catalog carries prices and a checksum")
+status, lock = call("/site/quote-lock", {"total": 37000})
+ok(status == 200 and lock.get("token"), "price lock issues a token")
+status, chk = call("/site/quote-check", {"token": lock["token"]})
+ok(chk.get("valid") is True and chk["total"] == 37000, "price lock is valid and keeps the total")
+status, chk2 = call("/site/quote-check", {"token": "nope"})
+ok(status == 409 and chk2.get("valid") is False, "an unknown price lock is rejected")
+status, inst = call("/site/installment", {"total": 5000000, "months": 3})
+ok(status == 200 and len(inst["schedule"]) == 3 and inst["grand"] >= inst["total"],
+   "installment plan has three parts and a fee", str(inst)[:120])
+status, split = call("/site/split", {"total": 100000})
+ok(status == 200 and split["gateway"] == 100000, "split payment without wallet credit goes to the gateway")
+status, tl = call("/site/timeline", {"code": torder["code"]})
+ok(status == 200 and isinstance(tl["timeline"], list) and tl["sla"]["level"] in ("ok", "warn", "late"),
+   "order timeline returns events and an SLA badge", str(tl)[:120])
+status, ro = call("/site/reorder", {"code": torder["code"]})
+ok(ro.get("ok") is True and ro["id"] == wallet_card["id"], "reorder rebuilds the same cart line")
+status, wr = call("/site/warranty", {"code": torder["code"], "note": "تست"})
+ok(wr.get("ok") is True and wr["ref"].startswith("WR-"), "warranty claim gets a reference")
+status, rf = call("/site/refund", {"code": torder["code"], "reason": "تست"})
+ok(rf.get("ok") is True and rf["ref"].startswith("RF-"), "refund request gets a reference")
+status, gn = call("/site/gift-note", {"code": torder["code"], "note": "تولدت مبارک"})
+ok(status == 200 and "تولدت مبارک" in gn["text"], "gift card text includes the note")
+status, mc = call("/site/support/macro", {"key": "welcome", "fields": {"name": "علی"}})
+ok(status == 200 and "علی" in mc["text"], "support macro renders the buyer name")
+status, mc2 = call("/site/support/macro", {"key": "nope"})
+ok(status == 404, "unknown macros are a 404")
 
 status, al = call("/site/price-alert", {"token": token, "id": first["id"]})
 ok(status == 200 and al.get("watching") is True, "price alert can be enabled", str(al)[:100])
@@ -346,7 +369,7 @@ status, al3 = call("/site/price-alert", {"id": first["id"]})
 ok(status == 401, "price alerts need a login")
 
 status, f100 = call("/site/admin/features100", {}, headers=hdr)
-ok(status == 200 and len(f100["features"]) == 100, "admin reads all 100 features",
+ok(status == 200 and len(f100["features"]) == 130, "admin reads all 130 features",
    len(f100.get("features") or []))
 ok(len(f100["groups"]) == len({f["group"] for f in f100["features"]}), "features are grouped")
 status, tog = call("/site/admin/features100", {"key": "vat", "value": "1"}, headers=hdr)
