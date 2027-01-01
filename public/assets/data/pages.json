@@ -1,279 +1,279 @@
 {
- "founder": {
-  "fa": "امیرسام نامدار حاجی خانلو",
-  "en": "Amirsam Namdar Hajikhanloo",
-  "ar": "امیرسام نامدار حاجی خانلو",
-  "ko": "Amirsam Namdar Hajikhanloo",
-  "zh": "Amirsam Namdar Hajikhanloo"
- },
- "langs": [
-  "fa",
-  "en",
-  "ar",
-  "ko",
-  "zh"
- ],
- "pages": {
-  "about": {
-   "icon": "sparkle",
-   "nav": true,
-   "fa": {
-    "title": "درباره دیجیتال ایکسش",
-    "lead": "از یک ایده ساده شروع کردیم: هیچ‌کس نباید برای خدمات تلگرام گران بپردازد.",
-    "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft founder\">\n    <div class=\"founder__avatar\">AN</div>\n    <div>\n      <h3>امیرسام نامدار حاجی خانلو</h3>\n      <p class=\"founder__role\">بنیان‌گذار، طراح و مدیرعامل</p>\n      <p>طراحی تجربه کاربری، توسعه فرانت‌اند، مدیریت سفارش‌ها و پشتیبانی مستقیم مشتریان — همه از یک‌جا و با یک استاندارد: ساده، سریع، بدون ریسک.</p>\n      <div class=\"chips\"><span class=\"chip\">UI / UX</span><span class=\"chip\">Front-end</span><span class=\"chip\">پشتیبانی</span><span class=\"chip\">مدیریت محصول</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft\">\n    <h3>داستان ما</h3>\n    <p>دیجیتال ایکسش با یک فروشگاه کوچک تلگرامی شروع شد. مشکل همیشگی مشتری‌ها یکی بود: قیمت‌های متفاوت، فروشنده‌های ناشناس و تحویل‌های چندساعته.</p>\n    <p>امروز همه‌چیز در یک ربات رسمی انجام می‌شود؛ قیمت روی سایت شفاف است، پرداخت امن است و تحویل معمولاً چند ثانیه طول می‌کشد. بیش از ۱۸٬۰۰۰ کاربر به ما اعتماد کرده‌اند.</p>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">ارزش‌های ما</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>قیمت منصفانه</h4><p>بدون واسطه خرید می‌کنیم؛ اختلاف قیمت هم به جیب شما برمی‌گردد، نه ما.</p></div>\n  <div class=\"card-soft\"><h4>شفافیت کامل</h4><p>هر قیمت روی سایت و در ربات یکی است. هیچ هزینه پنهانی وجود ندارد.</p></div>\n  <div class=\"card-soft\"><h4>سرعت و ضمانت</h4><p>تحویل خودکار در چند ثانیه؛ اگر سفارشی انجام نشود، مبلغ کامل برمی‌گردد.</p></div>\n</div>\n\n<div class=\"stat-row\">\n  <div class=\"stat-box\"><b>۱۸٬۰۰۰+</b><span>مشتری راضی</span></div>\n  <div class=\"stat-box\"><b>۴۵٬۰۰۰+</b><span>سفارش تحویل‌شده</span></div>\n  <div class=\"stat-box\"><b>۹۹.۲٪</b><span>رضایت مشتری</span></div>\n  <div class=\"stat-box\"><b>۲۴/۷</b><span>پشتیبانی انسانی</span></div>\n</div>\n\n<h2 class=\"page-h2\">چطور کار می‌کنیم؟</h2>\n<ol class=\"timeline\">\n  <li><b>انتخاب سرویس</b><span>سرویس و پلن را انتخاب می‌کنید و مبلغ تقریبی را می‌بینید.</span></li>\n  <li><b>ثبت سفارش در ربات</b><span>ربات روش پرداخت را می‌دهد و سفارش را ثبت می‌کند.</span></li>\n  <li><b>تحویل خودکار</b><span>سفارش در چند ثانیه فعال می‌شود و پشتیبانی تا آخر همراه شماست.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>آماده شروع هستید؟</h3><p>در کمتر از یک دقیقه سفارش خود را ثبت کنید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">خرید از ربات</a>\n</div>\n"
-   },
-   "en": {
-    "title": "About DigitalXSh",
-    "lead": "We started with one simple idea: nobody should overpay for Telegram services.",
-    "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft founder\">\n    <div class=\"founder__avatar\">AN</div>\n    <div>\n      <h3>Amirsam Namdar Hajikhanloo</h3>\n      <p class=\"founder__role\">Founder, designer &amp; CEO</p>\n      <p>Interface design, front-end development, order management and direct customer support — one standard for all of it: simple, fast, risk-free.</p>\n      <div class=\"chips\"><span class=\"chip\">UI / UX</span><span class=\"chip\">Front-end</span><span class=\"chip\">Support</span><span class=\"chip\">Product</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft\">\n    <h3>Our story</h3>\n    <p>DigitalXSh began as a small Telegram shop. Customers had the same complaints: random prices, anonymous sellers and deliveries that took hours.</p>\n    <p>Today everything runs through one official bot. Prices on the site are transparent, payments are safe and delivery usually takes seconds. More than 18,000 users trust us.</p>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">What we stand for</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Fair pricing</h4><p>We buy directly — the difference stays in your pocket, not ours.</p></div>\n  <div class=\"card-soft\"><h4>Full transparency</h4><p>Prices on the site and in the bot are identical. No hidden fees.</p></div>\n  <div class=\"card-soft\"><h4>Speed &amp; guarantee</h4><p>Automatic delivery in seconds; if an order fails you get a full refund.</p></div>\n</div>\n\n<div class=\"stat-row\">\n  <div class=\"stat-box\"><b>18,000+</b><span>happy customers</span></div>\n  <div class=\"stat-box\"><b>45,000+</b><span>orders delivered</span></div>\n  <div class=\"stat-box\"><b>99.2%</b><span>satisfaction</span></div>\n  <div class=\"stat-box\"><b>24/7</b><span>human support</span></div>\n</div>\n\n<h2 class=\"page-h2\">How we work</h2>\n<ol class=\"timeline\">\n  <li><b>Pick a service</b><span>Choose a service and plan, see the estimate.</span></li>\n  <li><b>Order in the bot</b><span>The bot shows payment options and records your order.</span></li>\n  <li><b>Automatic delivery</b><span>Activated within seconds — support stays with you.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>Ready to start?</h3><p>Place your order in under a minute.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Order in the bot</a>\n</div>\n"
-   },
-   "ar": {
-    "title": "من نحن — DigitalXSh",
-    "lead": "بدأنا بفكرة واحدة: لا أحد يجب أن يدفع أكثر من اللازم لخدمات تلغرام.",
-    "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft founder\">\n    <div class=\"founder__avatar\">AN</div>\n    <div>\n      <h3>Amirsam Namdar Hajikhanloo</h3>\n      <p class=\"founder__role\">المؤسس والمصمم والمدير التنفيذي</p>\n      <p>تصميم الواجهات، تطوير الواجهة الأمامية، إدارة الطلبات والدعم المباشر — بمعيار واحد: بسيط وسريع وبلا مخاطر.</p>\n      <div class=\"chips\"><span class=\"chip\">UI / UX</span><span class=\"chip\">Front-end</span><span class=\"chip\">الدعم</span><span class=\"chip\">المنتج</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft\">\n    <h3>قصتنا</h3>\n    <p>بدأت DigitalXSh متجراً صغيراً على تلغرام، وكانت الشكوى نفسها: أسعار متباينة وبائعون مجهولون وتسليم يستغرق ساعات.</p>\n    <p>اليوم يتم كل شيء عبر بوت رسمي واحد: أسعار واضحة، دفع آمن وتسليم في ثوانٍ. أكثر من ١٨٬٠٠٠ مستخدم يثقون بنا.</p>\n  </div>\n</div>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>سعر عادل</h4><p>نشتري مباشرة، والفرق يبقى في جيبك.</p></div>\n  <div class=\"card-soft\"><h4>شفافية كاملة</h4><p>السعر في الموقع والبوت واحد، بلا رسوم خفية.</p></div>\n  <div class=\"card-soft\"><h4>سرعة وضمان</h4><p>تسليم تلقائي في ثوانٍ، واسترداد كامل عند الفشل.</p></div>\n</div>\n<div class=\"stat-row\">\n  <div class=\"stat-box\"><b>+١٨٬٠٠٠</b><span>عميل</span></div>\n  <div class=\"stat-box\"><b>+٤٥٬٠٠٠</b><span>طلب مُسلَّم</span></div>\n  <div class=\"stat-box\"><b>٩٩.٢٪</b><span>رضا</span></div>\n  <div class=\"stat-box\"><b>٢٤/٧</b><span>دعم بشري</span></div>\n</div>\n<div class=\"cta-box\">\n  <div><h3>جاهز للبدء؟</h3><p>سجّل طلبك في أقل من دقيقة.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">اطلب من البوت</a>\n</div>\n"
-   },
-   "ko": {
-    "title": "회사 소개 — DigitalXSh",
-    "lead": "텔레그램 서비스에 돈을 더 낼 이유는 없습니다."
-   },
-   "zh": {
-    "title": "关于我们 — DigitalXSh",
-    "lead": "我们从一个简单的想法开始：没有人应该为 Telegram 服务多付钱。"
-   }
+  "founder": {
+    "fa": "امیرسام نامدار حاجی خانلو",
+    "en": "Amirsam Namdar Hajikhanloo",
+    "ar": "امیرسام نامدار حاجی خانلو",
+    "ko": "Amirsam Namdar Hajikhanloo",
+    "zh": "Amirsam Namdar Hajikhanloo"
   },
-  "team": {
-   "icon": "users",
-   "fa": {
-    "title": "همکاران و تیم",
-    "lead": "تیمی کوچک، متخصص و در دسترس — انسان‌ها و ابزارهای هوش مصنوعی که دیجیتال ایکسش را می‌سازند.",
-    "html": "\n<h2 class=\"page-h2\">بنیان‌گذار</h2>\n<div class=\"card-soft person person--lead\">\n  <div class=\"founder__avatar\">AN</div>\n  <div>\n    <h3>امیرسام نامدار حاجی خانلو</h3>\n    <p class=\"founder__role\">بنیان‌گذار · طراح · مدیرعامل</p>\n    <p>مسئول طراحی محصول، تجربه کاربری، توسعه سمت مرورگر، مدیریت سفارش‌ها و پاسخ‌گویی مستقیم به مشتریان.</p>\n    <div class=\"chips\"><span class=\"chip\">Product Design</span><span class=\"chip\">Front-end</span><span class=\"chip\">Operations</span></div>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">همکاران</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft person\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <div>\n      <h3>AI AGENT</h3>\n      <p class=\"founder__role\">دستیار هوش مصنوعی توسعه</p>\n      <p>طراحی رابط کاربری، نوشتن کدهای سمت سرور و مرورگر، تست‌های خودکار، سئو و مستندسازی. تمام تغییرات کد با بازبینی انسانی منتشر می‌شوند.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena Agent</span><span class=\"chip\">Code</span><span class=\"chip\">QA</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft person\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-bolt\"/></svg></div>\n    <div>\n      <h3>ARENA</h3>\n      <p class=\"founder__role\">پلتفرم توسعه و اجرا</p>\n      <p>محیط اجرای ایجنت‌ها، مدیریت نسخه‌ها و انتشار خودکار روی گیت‌هاب؛ تضمین می‌کند هر آپدیت سریع، تست‌شده و قابل بازگشت باشد.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena.ai</span><span class=\"chip\">CI</span><span class=\"chip\">Deploy</span></div>\n    </div>\n  </div>\n</div>\n\n<div class=\"note-box\">\n  <b>شفافیت درباره هوش مصنوعی</b>\n  <p>بخشی از کد و محتوای این سایت با کمک هوش مصنوعی تولید و سپس توسط تیم انسانی بازبینی، تست و تأیید می‌شود. هیچ داده‌ای از مشتریان در اختیار ابزارهای هوش مصنوعی قرار نمی‌گیرد.</p>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>می‌خواهید همکار شوید؟</h3><p>اگر در پشتیبانی یا توسعه مهارت دارید، در ربات پیام بدهید.</p></div>\n  <a class=\"btn btn--primary\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">ارسال پیام</a>\n</div>\n"
-   },
-   "en": {
-    "title": "Team & collaborators",
-    "lead": "A small, focused team of people and AI tooling that builds DigitalXSh.",
-    "html": "\n<h2 class=\"page-h2\">Founder</h2>\n<div class=\"card-soft person person--lead\">\n  <div class=\"founder__avatar\">AN</div>\n  <div>\n    <h3>Amirsam Namdar Hajikhanloo</h3>\n    <p class=\"founder__role\">Founder · Designer · CEO</p>\n    <p>Product design, UX, browser-side development, order operations and direct customer support.</p>\n    <div class=\"chips\"><span class=\"chip\">Product Design</span><span class=\"chip\">Front-end</span><span class=\"chip\">Operations</span></div>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">Collaborators</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft person\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <div>\n      <h3>AI AGENT</h3>\n      <p class=\"founder__role\">AI development agent</p>\n      <p>Interface work, server and browser code, automated tests, SEO and documentation. Every change ships after human review.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena Agent</span><span class=\"chip\">Code</span><span class=\"chip\">QA</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft person\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-bolt\"/></svg></div>\n    <div>\n      <h3>ARENA</h3>\n      <p class=\"founder__role\">Development &amp; release platform</p>\n      <p>Agent runtime, version control and GitHub release automation that keeps every update fast, tested and reversible.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena.ai</span><span class=\"chip\">CI</span><span class=\"chip\">Deploy</span></div>\n    </div>\n  </div>\n</div>\n\n<div class=\"note-box\">\n  <b>Transparency about AI</b>\n  <p>Part of the code and content is produced with AI assistance and then reviewed, tested and approved by humans. No customer data is ever shared with AI tools.</p>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>Want to join us?</h3><p>If you are good at support or development, message us in the bot.</p></div>\n  <a class=\"btn btn--primary\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Send a message</a>\n</div>\n"
-   },
-   "ar": {
-    "title": "الفريق والمتعاونون",
-    "lead": "فريق صغير ومركّز من الأشخاص وأدوات الذكاء الاصطناعي.",
-    "html": "\n<h2 class=\"page-h2\">المؤسس</h2>\n<div class=\"card-soft person person--lead\">\n  <div class=\"founder__avatar\">AN</div>\n  <div>\n    <h3>Amirsam Namdar Hajikhanloo</h3>\n    <p class=\"founder__role\">المؤسس · المصمم · المدير التنفيذي</p>\n    <p>تصميم المنتج وتجربة المستخدم وتطوير الواجهة وإدارة الطلبات والدعم المباشر.</p>\n    <div class=\"chips\"><span class=\"chip\">Product Design</span><span class=\"chip\">Front-end</span><span class=\"chip\">Operations</span></div>\n  </div>\n</div>\n<h2 class=\"page-h2\">المتعاونون</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft person\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <div><h3>AI AGENT</h3><p class=\"founder__role\">مساعد تطوير بالذكاء الاصطناعي</p>\n    <p>الواجهات، كود الخادم والمتصفح، الاختبارات الآلية، تحسين محركات البحث والتوثيق — مع مراجعة بشرية قبل النشر.</p></div>\n  </div>\n  <div class=\"card-soft person\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-bolt\"/></svg></div>\n    <div><h3>ARENA</h3><p class=\"founder__role\">منصة التطوير والنشر</p>\n    <p>بيئة تشغيل الوكلاء وإدارة الإصدارات والنشر الآلي على GitHub.</p></div>\n  </div>\n</div>\n<div class=\"note-box\"><b>شفافية بشأن الذكاء الاصطناعي</b><p>جزء من الكود والمحتوى يُنتج بمساعدة الذكاء الاصطناعي ثم يُراجع ويُختبر بشرياً. لا تُشارك بيانات العملاء مع أي أداة.</p></div>\n"
-   },
-   "ko": {
-    "title": "팀과 협력사",
-    "lead": "DigitalXSh를 만드는 사람과 AI 도구로 구성된 작고 집중된 팀입니다."
-   },
-   "zh": {
-    "title": "团队与合作伙伴",
-    "lead": "一个由人与 AI 工具组成的小而专注的团队。"
-   }
-  },
-  "contact": {
-   "icon": "telegram",
-   "fa": {
-    "title": "تماس با ما",
-    "lead": "سریع‌ترین راه، تلگرام است. معمولاً زیر ۵ دقیقه پاسخ می‌دهیم.",
-    "html": "\n<div class=\"grid-3\">\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-telegram\"/></svg></div>\n    <h3>ربات سفارش</h3><p class=\"mono\">@digitalxshagent</p><p>ثبت سفارش، پرداخت و پیگیری — ۲۴ ساعته.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxsh\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <h3>کانال اطلاع‌رسانی</h3><p class=\"mono\">@digitalxsh</p><p>قیمت‌های جدید، کد تخفیف و اخبار.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"mailto:support@digitalxsh.ir\">\n    <div class=\"person__ico person__ico--mint\"><svg class=\"icon\"><use href=\"#i-chat\"/></svg></div>\n    <h3>ایمیل</h3><p class=\"mono\">support@digitalxsh.ir</p><p>برای همکاری و امور غیر فوری.</p>\n  </a>\n</div>\n\n<h2 class=\"page-h2\">پاسخ سریع</h2>\n<div class=\"faq-list\">\n  <details open><summary>ساعت پاسخ‌گویی</summary><p>پشتیبانی انسانی ۲۴ ساعت شبانه‌روز فعال است؛ میانگین زمان پاسخ زیر ۵ دقیقه.</p></details>\n  <details><summary>پیگیری سفارش</summary><p>شماره سفارش را در ربات سفارش ارسال کنید. اگر شماره را ندارید، از آیدی تلگرام سفارش استفاده می‌کنیم.</p></details>\n  <details><summary>مشکل پرداخت</summary><p>اگر مبلغ کسر شد ولی سفارش ثبت نشد، رسید را در ربات بفرستید؛ حداکثر ۲۴ ساعت بررسی و جبران می‌شود.</p></details>\n  <details><summary>همکاری و نمایندگی</summary><p>برای نمایندگی یا سفارش حجمی، کلمه «همکاری» را در ربات ارسال کنید.</p></details>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>همین حالا بنویسید</h3><p>یک پیام آماده با موضوع «پشتیبانی» باز کنید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=%D8%B3%D9%84%D8%A7%D9%85%D8%8C%20%D9%BE%D8%B4%D8%AA%DB%8C%D8%A8%D8%A7%D9%86%DB%8C%20%D9%84%D8%A7%D8%B2%D9%85%20%D8%AF%D8%A7%D8%B1%D9%85\" target=\"_blank\" rel=\"noopener\">ارسال پیام در تلگرام</a>\n</div>\n"
-   },
-   "en": {
-    "title": "Contact us",
-    "lead": "Telegram is the fastest way — we usually reply within 5 minutes.",
-    "html": "\n<div class=\"grid-3\">\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-telegram\"/></svg></div>\n    <h3>Order bot</h3><p class=\"mono\">@digitalxshagent</p><p>Orders, payment and tracking — 24/7.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxsh\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <h3>Channel</h3><p class=\"mono\">@digitalxsh</p><p>New prices, discount codes and news.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"mailto:support@digitalxsh.ir\">\n    <div class=\"person__ico person__ico--mint\"><svg class=\"icon\"><use href=\"#i-chat\"/></svg></div>\n    <h3>Email</h3><p class=\"mono\">support@digitalxsh.ir</p><p>For partnerships and non-urgent matters.</p>\n  </a>\n</div>\n\n<h2 class=\"page-h2\">Quick answers</h2>\n<div class=\"faq-list\">\n  <details open><summary>Support hours</summary><p>Human support runs 24/7; the average first reply is under 5 minutes.</p></details>\n  <details><summary>Track an order</summary><p>Send your order ID to the bot. If you lost it, we can find the order by your Telegram username.</p></details>\n  <details><summary>Payment issue</summary><p>If money left your account but no order was created, send the receipt in the bot — we resolve it within 24 hours.</p></details>\n  <details><summary>Partnerships</summary><p>For resellers or bulk orders, send the word “partner” to the bot.</p></details>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>Message us now</h3><p>Opens a ready-made support message.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=Hi%2C%20I%20need%20support\" target=\"_blank\" rel=\"noopener\">Open Telegram</a>\n</div>\n"
-   },
-   "ar": {
-    "title": "اتصل بنا",
-    "lead": "أسرع طريق هو تلغرام — عادة نجيب خلال ٥ دقائق.",
-    "html": "\n<div class=\"grid-3\">\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\"><div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-telegram\"/></svg></div><h3>بوت الطلبات</h3><p class=\"mono\">@digitalxshagent</p><p>الطلب والدفع والمتابعة ٢٤/٧.</p></a>\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxsh\" target=\"_blank\" rel=\"noopener\"><div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div><h3>القناة</h3><p class=\"mono\">@digitalxsh</p><p>الأسعار وأكواد الخصم والأخبار.</p></a>\n  <a class=\"card-soft card-link\" href=\"mailto:support@digitalxsh.ir\"><div class=\"person__ico person__ico--mint\"><svg class=\"icon\"><use href=\"#i-chat\"/></svg></div><h3>البريد</h3><p class=\"mono\">support@digitalxsh.ir</p><p>للتعاون والأمور غير العاجلة.</p></a>\n</div>\n<div class=\"cta-box\"><div><h3>راسلنا الآن</h3><p>يفتح رسالة دعم جاهزة.</p></div><a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">افتح تلغرام</a></div>\n"
-   },
-   "ko": {
-    "title": "문의하기",
-    "lead": "가장 빠른 방법은 텔레그램입니다 — 보통 5분 내에 답변합니다."
-   },
-   "zh": {
-    "title": "联系我们",
-    "lead": "Telegram 是最快的方式 — 通常 5 分钟内回复。"
-   }
-  },
-  "faq-all": {
-   "icon": "chat",
-   "fa": {
-    "title": "سوالات متداول",
-    "lead": "هر چیزی که قبل و بعد از خرید باید بدانید — کوتاه و بدون پیچیدگی.",
-    "html": "<div class=\"faq-list\">\n<details open><summary>پریمیوم چه فرقی با استارز دارد؟</summary><p>پریمیوم یک اشتراک ماهانه است که آپلود ۴ گیگابایتی، استیکر اختصاصی، سرعت بیشتر و حذف تبلیغات را فعال می‌کند. استارز واحد پول داخلی تلگرام است که برای خرید سرویس‌های دیگر و ارسال هدیه استفاده می‌شود.</p></details>\n<details><summary>فعال‌سازی پریمیوم روی اکانت خودم انجام می‌شود؟</summary><p>بله. فقط آیدی تلگرام یا شماره‌ای که در ربات تأیید می‌کنید لازم است؛ نیازی به رمز، کد ورود یا دسترسی به اکانت نیست.</p></details>\n<details><summary>چقدر طول می‌کشد سفارش برسد؟</summary><p>استارز و پریمیوم معمولاً زیر ۵ دقیقه به‌صورت خودکار فعال می‌شوند. بوست و ممبر به شکل تدریجی و طبق زمان اعلام‌شده در ربات انجام می‌شود.</p></details>\n<details><summary>اگر سفارش انجام نشد چه می‌شود؟</summary><p>اگر به هر دلیلی تحویل انجام نشود، مبلغ کامل بازگردانده می‌شود یا سرویس جایگزین می‌گیرید — انتخاب با شماست.</p></details>\n<details><summary>پرداخت چگونه است؟</summary><p>کارت‌به‌کارت، درگاه داخلی، USDT (TRC20) و استارز. همه پرداخت‌ها از داخل ربات با رسید قابل پیگیری انجام می‌شوند.</p></details>\n<details><summary>آیا ریسک محدودیت اکانت وجود دارد؟</summary><p>خیر. ما فقط از روش‌های رسمی و هدیه رسمی تلگرام استفاده می‌کنیم؛ هیچ ابزار غیرمجاز یا لاگین غیرعادی انجام نمی‌شود.</p></details>\n<details><summary>برای کانال می‌توانم بوست و ممبر بخرم؟</summary><p>بله. پلن‌های کانال به‌صورت توافقی و بر اساس تعداد و زمان‌بندی در ربات قیمت‌گذاری می‌شوند.</p></details>\n<details><summary>قیمت‌ها در سایت با ربات یکی است؟</summary><p>همیشه. اگر تخفیف یا پیشنهاد ویژه‌ای فعال باشد، در فاکتور ربات اعمال می‌شود و کد تخفیف سایت هم همان کد در ربات است.</p></details>\n<details><summary>کد تخفیف چطور کار می‌کند؟</summary><p>کد را در مرحله اول سفارش‌ساز وارد کنید تا مبلغ به‌روز شود؛ همان کد در ربات هم قابل استفاده است. کدهای فعال: DIGITAL10, STARS5, PREMIUM15.</p></details>\n<details><summary>پشتیبانی چه ساعتی پاسخ می‌دهد؟</summary><p>۲۴ ساعت شبانه‌روز، هفت روز هفته. میانگین پاسخ زیر ۵ دقیقه و حداکثر چند ساعت در ساعات پرترافیک.</p></details>\n</div>\n<div class=\"cta-box\">\n  <div><h3>جواب سؤالتان نبود؟</h3><p>در ربات بپرسید؛ پشتیبانی انسانی پاسخ می‌دهد.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">پرسیدن در تلگرام</a>\n</div>\n"
-   },
-   "en": {
-    "title": "Frequently asked questions",
-    "lead": "Everything you should know before and after buying — short and clear.",
-    "html": "<div class=\"faq-list\">\n<details open><summary>What is the difference between Premium and Stars?</summary><p>Premium is a monthly subscription that unlocks 4 GB uploads, exclusive stickers, faster speeds and removes ads. Stars are Telegram's internal currency used to buy other services and send gifts.</p></details>\n<details><summary>Is Premium activated on my own account?</summary><p>Yes. You only provide the Telegram ID you confirm in the bot. We never ask for your password, login code or account access.</p></details>\n<details><summary>How long does delivery take?</summary><p>Stars and Premium are usually activated automatically within 5 minutes. Boosts and members are gradual, following the timing announced in the bot.</p></details>\n<details><summary>What if my order is not delivered?</summary><p>If delivery fails for any reason you get a full refund or a replacement — your choice.</p></details>\n<details><summary>How can I pay?</summary><p>Card transfer, local gateway, USDT (TRC20) and Stars. Every payment happens inside the bot and is traceable by receipt.</p></details>\n<details><summary>Is there a risk of account restriction?</summary><p>No. We only use official methods and official Telegram gifts — no unofficial tools and no unusual logins.</p></details>\n<details><summary>Can I buy boosts and members for my channel?</summary><p>Yes. Channel plans are quoted individually in the bot depending on quantity and timing.</p></details>\n<details><summary>Are the site prices the same as in the bot?</summary><p>Always. Any discount is applied in the bot invoice, and the coupon on the site is the same code you use in the bot.</p></details>\n<details><summary>How do coupon codes work?</summary><p>Enter the code in step one of the order builder to update the total; the same code works in the bot. Active codes: DIGITAL10, STARS5, PREMIUM15.</p></details>\n<details><summary>When is support available?</summary><p>24 hours a day, seven days a week. Average reply is under 5 minutes, longer only during peak traffic.</p></details>\n</div>\n<div class=\"cta-box\">\n  <div><h3>Didn't find your answer?</h3><p>Ask in the bot — a human will reply.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Ask on Telegram</a>\n</div>\n"
-   },
-   "ar": {
-    "title": "الأسئلة الشائعة",
-    "lead": "كل ما تحتاج معرفته قبل وبعد الشراء — باختصار.",
-    "html": "<div class=\"faq-list\">\n<details open><summary>پریمیوم چه فرقی با استارز دارد؟</summary><p>پریمیوم یک اشتراک ماهانه است که آپلود ۴ گیگابایتی، استیکر اختصاصی، سرعت بیشتر و حذف تبلیغات را فعال می‌کند. استارز واحد پول داخلی تلگرام است که برای خرید سرویس‌های دیگر و ارسال هدیه استفاده می‌شود.</p></details>\n<details><summary>فعال‌سازی پریمیوم روی اکانت خودم انجام می‌شود؟</summary><p>بله. فقط آیدی تلگرام یا شماره‌ای که در ربات تأیید می‌کنید لازم است؛ نیازی به رمز، کد ورود یا دسترسی به اکانت نیست.</p></details>\n<details><summary>چقدر طول می‌کشد سفارش برسد؟</summary><p>استارز و پریمیوم معمولاً زیر ۵ دقیقه به‌صورت خودکار فعال می‌شوند. بوست و ممبر به شکل تدریجی و طبق زمان اعلام‌شده در ربات انجام می‌شود.</p></details>\n<details><summary>اگر سفارش انجام نشد چه می‌شود؟</summary><p>اگر به هر دلیلی تحویل انجام نشود، مبلغ کامل بازگردانده می‌شود یا سرویس جایگزین می‌گیرید — انتخاب با شماست.</p></details>\n<details><summary>پرداخت چگونه است؟</summary><p>کارت‌به‌کارت، درگاه داخلی، USDT (TRC20) و استارز. همه پرداخت‌ها از داخل ربات با رسید قابل پیگیری انجام می‌شوند.</p></details>\n<details><summary>آیا ریسک محدودیت اکانت وجود دارد؟</summary><p>خیر. ما فقط از روش‌های رسمی و هدیه رسمی تلگرام استفاده می‌کنیم؛ هیچ ابزار غیرمجاز یا لاگین غیرعادی انجام نمی‌شود.</p></details>\n</div>"
-   },
-   "ko": {
-    "title": "자주 묻는 질문",
-    "lead": "구매 전후에 알아야 할 모든 것 — 짧고 명확하게."
-   },
-   "zh": {
-    "title": "常见问题",
-    "lead": "购买前后你需要了解的一切 — 简洁明了。"
-   }
-  },
-  "guides": {
-   "icon": "book",
-   "fa": {
-    "title": "آموزش خرید",
-    "lead": "پنج دقیقه وقت بگذارید تا مطمئن‌ترین خرید را انجام دهید.",
-    "html": "\n<h2 class=\"page-h2\">۱. سرویس مناسب را بشناسید</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft\"><h4>تلگرام پریمیوم</h4><p>برای کسانی که از تلگرام حرفه‌ای استفاده می‌کنند: آپلود ۴ گیگابایت، استیکر و ایموجی اختصاصی، داستان بلندتر، بدون تبلیغ، سرعت دانلود بالاتر.</p></div>\n  <div class=\"card-soft\"><h4>استارز (Stars)</h4><p>واحد پول داخلی تلگرام؛ برای ارسال هدیه، خرید سرویس‌های داخل برنامه و حمایت از کانال‌ها. بلافاصله به حساب شما اضافه می‌شود.</p></div>\n  <div class=\"card-soft\"><h4>گرام (Gram)</h4><p>دارایی رسمی تلگرام روی بلاک‌چین TON. قیمت‌ها توافقی است و در ربات اعلام می‌شود.</p></div>\n  <div class=\"card-soft\"><h4>بوست، ممبر و نمبر</h4><p>برای رشد کانال و ساخت اکانت: بوست سطح کانال را بالا می‌برد، ممبر تعداد اعضا را واقعی‌تر می‌کند و نمبر مجازی برای ثبت‌نام استفاده می‌شود.</p></div>\n</div>\n\n<h2 class=\"page-h2\">۲. قبل از خرید چک‌لیست</h2>\n<ol class=\"timeline\">\n  <li><b>آیدی خود را آماده کنید</b><span>نام کاربری تلگرام (@username) یا شماره‌ای که روی اکانت ثبت است.</span></li>\n  <li><b>روش پرداخت را انتخاب کنید</b><span>کارت، درگاه داخلی یا USDT — همه از داخل ربات.</span></li>\n  <li><b>کد تخفیف را وارد کنید</b><span>در مرحله اول سفارش‌ساز یا در ربات؛ کدها همه‌جا یکی هستند.</span></li>\n  <li><b>رسید را نگه دارید</b><span>تا پایان تحویل، رسید پرداخت را در چت ربات داشته باشید.</span></li>\n</ol>\n\n<h2 class=\"page-h2\">۳. بعد از خرید</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>تحویل</h4><p>پریمیوم و استارز خودکار فعال می‌شوند. اگر بیشتر از ۳۰ دقیقه طول کشید، در ربات پیام بدهید.</p></div>\n  <div class=\"card-soft\"><h4>بررسی فعال‌سازی</h4><p>در تلگرام → Settings → Premium یا Stars موجودی خود را ببینید.</p></div>\n  <div class=\"card-soft\"><h4>مشکل داشتید</h4><p>شماره سفارش + اسکرین‌شات را در ربات بفرستید؛ حداکثر ۲۴ ساعت بررسی می‌شود.</p></div>\n</div>\n\n<div class=\"note-box\">\n  <b>هشدار امنیتی</b>\n  <p>هیچ‌وقت رمز، کد ورود دو مرحله‌ای یا کد SMS خود را در اختیار کسی قرار ندهید. ما هرگز این اطلاعات را نمی‌خواهیم.</p>\n</div>\n"
-   },
-   "en": {
-    "title": "Buying guide",
-    "lead": "Five minutes now saves you from a bad purchase later.",
-    "html": "\n<h2 class=\"page-h2\">1. Know the service</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft\"><h4>Telegram Premium</h4><p>For heavy users: 4 GB uploads, exclusive stickers and emoji, longer stories, no ads, faster downloads.</p></div>\n  <div class=\"card-soft\"><h4>Stars</h4><p>Telegram's internal currency for gifts, in-app services and supporting channels. Credited instantly.</p></div>\n  <div class=\"card-soft\"><h4>Gram</h4><p>The official Telegram asset on the TON blockchain. Prices are negotiated inside the bot.</p></div>\n  <div class=\"card-soft\"><h4>Boosts, members, numbers</h4><p>For growing channels and creating accounts: boosts level up a channel, members grow a community, virtual numbers handle sign-ups.</p></div>\n</div>\n\n<h2 class=\"page-h2\">2. Checklist before buying</h2>\n<ol class=\"timeline\">\n  <li><b>Have your ID ready</b><span>Your Telegram username (@username) or the phone number on the account.</span></li>\n  <li><b>Pick a payment method</b><span>Card, local gateway or USDT — all inside the bot.</span></li>\n  <li><b>Enter your coupon</b><span>In step one of the order builder or in the bot — the codes are identical.</span></li>\n  <li><b>Keep the receipt</b><span>Stay in the bot chat until delivery is complete.</span></li>\n</ol>\n\n<h2 class=\"page-h2\">3. After the purchase</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Delivery</h4><p>Premium and Stars activate automatically. If it takes longer than 30 minutes, message the bot.</p></div>\n  <div class=\"card-soft\"><h4>Verify</h4><p>Check Settings → Premium in Telegram, or your Stars balance.</p></div>\n  <div class=\"card-soft\"><h4>Something wrong?</h4><p>Send the order ID and a screenshot in the bot; we review within 24 hours.</p></div>\n</div>\n\n<div class=\"note-box\"><b>Security warning</b><p>Never share your password, two-step code or SMS code. We will never ask for them.</p></div>\n"
-   },
-   "ar": {
-    "title": "دليل الشراء",
-    "lead": "خمس دقائق الآن توفّر عليك شراءً سيئاً لاحقاً.",
-    "html": "\n<h2 class=\"page-h2\">١. اعرف الخدمة</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft\"><h4>تلغرام بريميوم</h4><p>رفع ٤ غيغابايت، ملصقات خاصة، بلا إعلانات وسرعة أعلى.</p></div>\n  <div class=\"card-soft\"><h4>النجوم</h4><p>عملة تلغرام الداخلية للهدايا والخدمات — تُضاف فوراً.</p></div>\n  <div class=\"card-soft\"><h4>غرام</h4><p>أصل تلغرام على شبكة TON — السعر بالاتفاق داخل البوت.</p></div>\n  <div class=\"card-soft\"><h4>البوست والأعضاء والأرقام</h4><p>لتنمية القنوات وإنشاء الحسابات.</p></div>\n</div>\n<h2 class=\"page-h2\">٢. قبل الشراء</h2>\n<ol class=\"timeline\">\n  <li><b>جهّز معرّفك</b><span>اسم المستخدم أو رقم الهاتف المسجل.</span></li>\n  <li><b>اختر طريقة الدفع</b><span>بطاقة أو بوابة محلية أو USDT.</span></li>\n  <li><b>أدخل كود الخصم</b><span>في الموقع أو البوت — نفس الأكواد.</span></li>\n  <li><b>احفظ الإيصال</b><span>حتى اكتمال التسليم.</span></li>\n</ol>\n<div class=\"note-box\"><b>تنبيه أمني</b><p>لا تشارك كلمة المرور أو رمز التحقق أبداً — نحن لا نطلبها.</p></div>\n"
-   },
-   "ko": {
-    "title": "구매 가이드",
-    "lead": "5분만 투자하면 안전하게 구매할 수 있습니다."
-   },
-   "zh": {
-    "title": "购买指南",
-    "lead": "花五分钟，避免糟糕的购买体验。"
-   }
-  },
-  "track": {
-   "icon": "clock",
-   "fa": {
-    "title": "پیگیری سفارش",
-    "lead": "وضعیت سفارش را در چند ثانیه ببینید — همه‌چیز در ربات ثبت می‌شود.",
-    "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft\">\n    <h3>شماره سفارش دارم</h3>\n    <p>شماره سفارش (مثل DX-1042) را در ربات بفرستید تا وضعیت لحظه‌ای را ببینید.</p>\n    <div class=\"track-form\">\n      <input id=\"trackInput\" type=\"text\" placeholder=\"DX-0000\" autocomplete=\"off\">\n      <a class=\"btn btn--primary\" id=\"trackBtn\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">پیگیری در ربات</a>\n    </div>\n    <p class=\"muted\">اگر شماره را گم کردید، نام کاربری تلگرام کافی است.</p>\n  </div>\n  <div class=\"card-soft\">\n    <h3>مراحل سفارش</h3>\n    <ol class=\"timeline timeline--compact\">\n      <li><b>ثبت شد</b><span>سفارش در صف پردازش قرار گرفت.</span></li>\n      <li><b>پرداخت تأیید شد</b><span>رسید بررسی و تأیید شد.</span></li>\n      <li><b>در حال تحویل</b><span>در حال فعال‌سازی روی اکانت شما.</span></li>\n      <li><b>تحویل شد</b><span>سرویس فعال است — فاکتور در ربات موجود است.</span></li>\n    </ol>\n  </div>\n</div>\n<div class=\"cta-box\">\n  <div><h3>مشکلی هست؟</h3><p>اگر وضعیت بیشتر از ۳۰ دقیقه تغییر نکرد، در ربات پیام بدهید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">پشتیبانی</a>\n</div>\n"
-   },
-   "en": {
-    "title": "Track your order",
-    "lead": "See order status in seconds — everything is recorded in the bot.",
-    "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft\">\n    <h3>I have an order ID</h3>\n    <p>Send your order ID (e.g. DX-1042) to the bot for a live status.</p>\n    <div class=\"track-form\">\n      <input id=\"trackInput\" type=\"text\" placeholder=\"DX-0000\" autocomplete=\"off\">\n      <a class=\"btn btn--primary\" id=\"trackBtn\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Track in the bot</a>\n    </div>\n    <p class=\"muted\">Lost the ID? Your Telegram username is enough.</p>\n  </div>\n  <div class=\"card-soft\">\n    <h3>Order stages</h3>\n    <ol class=\"timeline timeline--compact\">\n      <li><b>Created</b><span>Your order joined the processing queue.</span></li>\n      <li><b>Payment verified</b><span>Receipt checked and approved.</span></li>\n      <li><b>Delivering</b><span>Activating on your account.</span></li>\n      <li><b>Delivered</b><span>Service active — invoice is in the bot.</span></li>\n    </ol>\n  </div>\n</div>\n<div class=\"cta-box\">\n  <div><h3>Something stuck?</h3><p>If the status has not changed in 30 minutes, message the bot.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Support</a>\n</div>\n"
-   },
-   "ar": {
-    "title": "تتبع الطلب",
-    "lead": "حالة الطلب في ثوانٍ — كل شيء مسجّل في البوت.",
-    "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft\"><h3>لدي رقم طلب</h3><p>أرسل رقم الطلب إلى البوت للحصول على الحالة.</p>\n  <div class=\"track-form\"><input id=\"trackInput\" type=\"text\" placeholder=\"DX-0000\"><a class=\"btn btn--primary\" id=\"trackBtn\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">تابع في البوت</a></div></div>\n  <div class=\"card-soft\"><h3>المراحل</h3><ol class=\"timeline timeline--compact\"><li><b>تم الإنشاء</b><span>الطلب في قائمة الانتظار.</span></li><li><b>تأكيد الدفع</b><span>تم التحقق من الإيصال.</span></li><li><b>جاري التسليم</b><span>يتم التنشيط على حسابك.</span></li><li><b>تم التسليم</b><span>الخدمة نشطة.</span></li></ol></div>\n</div>\n"
-   },
-   "ko": {
-    "title": "주문 조회",
-    "lead": "몇 초 만에 주문 상태를 확인하세요."
-   },
-   "zh": {
-    "title": "订单查询",
-    "lead": "几秒钟即可查看订单状态。"
-   }
-  },
-  "status": {
-   "icon": "signal",
-   "fa": {
-    "title": "وضعیت سرویس",
-    "lead": "شاخص‌های زنده سایت و ربات — به‌روزرسانی هر ۳۰ ثانیه.",
-    "html": "\n<div class=\"status-hero\" id=\"statusHero\">\n  <span class=\"status-dot\" id=\"statusDot\"></span>\n  <div>\n    <b id=\"statusTitle\">در حال بررسی…</b>\n    <small id=\"statusSub\">اتصال به سرور برای خواندن وضعیت</small>\n  </div>\n  <span class=\"status-pill\" id=\"statusPill\">—</span>\n</div>\n\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>نسخه</h4><p class=\"mono\" id=\"statVersion\">—</p></div>\n  <div class=\"card-soft\"><h4>زمان پاسخ</h4><p class=\"mono\" id=\"statLatency\">—</p></div>\n  <div class=\"card-soft\"><h4>Uptime سرور</h4><p class=\"mono\" id=\"statUptime\">—</p></div>\n</div>\n\n<h2 class=\"page-h2\">سرویس‌ها</h2>\n<div class=\"status-list\">\n  <div class=\"status-row\"><span>ربات تلگرام</span><b class=\"ok\" data-status-bot>آنلاین</b></div>\n  <div class=\"status-row\"><span>پرداخت کارت‌به‌کارت</span><b class=\"ok\">فعال</b></div>\n  <div class=\"status-row\"><span>پرداخت USDT (TRC20)</span><b class=\"ok\">فعال</b></div>\n  <div class=\"status-row\"><span>تحویل پریمیوم و استارز</span><b class=\"ok\">خودکار</b></div>\n  <div class=\"status-row\"><span>بوست و ممبر</span><b class=\"warn\">تدریجی</b></div>\n</div>\n<p class=\"muted\">اگر وضعیت قرمز شد، ابتدا ۳۰ ثانیه صبر کنید و صفحه را تازه کنید؛ اگر ادامه داشت در ربات اطلاع دهید.</p>\n"
-   },
-   "en": {
-    "title": "Service status",
-    "lead": "Live metrics for the site and the bot — refreshed every 30 seconds.",
-    "html": "\n<div class=\"status-hero\" id=\"statusHero\">\n  <span class=\"status-dot\" id=\"statusDot\"></span>\n  <div>\n    <b id=\"statusTitle\">Checking…</b>\n    <small id=\"statusSub\">Contacting the server for live status</small>\n  </div>\n  <span class=\"status-pill\" id=\"statusPill\">—</span>\n</div>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Version</h4><p class=\"mono\" id=\"statVersion\">—</p></div>\n  <div class=\"card-soft\"><h4>Latency</h4><p class=\"mono\" id=\"statLatency\">—</p></div>\n  <div class=\"card-soft\"><h4>Server uptime</h4><p class=\"mono\" id=\"statUptime\">—</p></div>\n</div>\n<h2 class=\"page-h2\">Services</h2>\n<div class=\"status-list\">\n  <div class=\"status-row\"><span>Telegram bot</span><b class=\"ok\">Online</b></div>\n  <div class=\"status-row\"><span>Card transfer</span><b class=\"ok\">Operational</b></div>\n  <div class=\"status-row\"><span>USDT (TRC20)</span><b class=\"ok\">Operational</b></div>\n  <div class=\"status-row\"><span>Premium &amp; Stars delivery</span><b class=\"ok\">Automatic</b></div>\n  <div class=\"status-row\"><span>Boosts &amp; members</span><b class=\"warn\">Gradual</b></div>\n</div>\n<p class=\"muted\">If something turns red, wait 30 seconds and refresh; if it persists, tell us in the bot.</p>\n"
-   },
-   "ar": {
-    "title": "حالة الخدمة",
-    "lead": "مؤشرات حيّة للموقع والبوت — تُحدَّث كل ٣٠ ثانية.",
-    "html": "\n<div class=\"status-hero\" id=\"statusHero\"><span class=\"status-dot\" id=\"statusDot\"></span><div><b id=\"statusTitle\">جارٍ الفحص…</b><small id=\"statusSub\">جارٍ الاتصال بالخادم</small></div><span class=\"status-pill\" id=\"statusPill\">—</span></div>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>الإصدار</h4><p class=\"mono\" id=\"statVersion\">—</p></div>\n  <div class=\"card-soft\"><h4>زمن الاستجابة</h4><p class=\"mono\" id=\"statLatency\">—</p></div>\n  <div class=\"card-soft\"><h4>زمن التشغيل</h4><p class=\"mono\" id=\"statUptime\">—</p></div>\n</div>\n"
-   },
-   "ko": {
-    "title": "서비스 상태",
-    "lead": "사이트와 봇의 실시간 지표 — 30초마다 갱신."
-   },
-   "zh": {
-    "title": "服务状态",
-    "lead": "网站与机器人的实时状态指标 — 每 30 秒刷新。"
-   }
-  },
-  "refund": {
-   "icon": "refund",
-   "fa": {
-    "title": "ضمانت و بازگشت وجه",
-    "lead": "اگر ما نتوانیم سفارش را انجام دهیم، پول شما بدون بحث برمی‌گردد.",
-    "html": "\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>ضمانت تحویل</h4><p>اگر سرویس فعال نشود، تا ۲۴ ساعت بررسی و مبلغ کامل بازگردانده می‌شود.</p></div>\n  <div class=\"card-soft\"><h4>ضمانت اصالت</h4><p>همه سرویس‌ها از روش رسمی تلگرام انجام می‌شوند؛ در صورت تخلف، جبران کامل.</p></div>\n  <div class=\"card-soft\"><h4>ضمانت پاسخ</h4><p>اگر از پاسخ پشتیبانی راضی نبودید، تیکت را ارجاع می‌دهیم به مدیر.</p></div>\n</div>\n\n<h2 class=\"page-h2\">شرایط بازگشت وجه</h2>\n<ul class=\"bullet-list\">\n  <li>سفارش به دلیل مشکل داخلی ما تحویل نشده باشد.</li>\n  <li>پرداخت انجام شده ولی سفارشی در ربات ثبت نشده باشد.</li>\n  <li>سرویس فعال‌شده مغایر با پلن خریداری‌شده باشد.</li>\n  <li>بازگشت وجه برای سرویس‌های کاملاً تحویل‌شده (استارز و پریمیوم فعال) امکان‌پذیر نیست.</li>\n</ul>\n\n<h2 class=\"page-h2\">مراحل درخواست</h2>\n<ol class=\"timeline\">\n  <li><b>ارسال شماره سفارش</b><span>در ربات، همراه با اسکرین‌شات رسید.</span></li>\n  <li><b>بررسی</b><span>حداکثر ۲۴ ساعت کاری.</span></li>\n  <li><b>جبران</b><span>بازگشت مبلغ یا سرویس جایگزین — انتخاب با شماست.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>درخواست بازگشت وجه</h3><p>یک پیام آماده باز می‌شود؛ شماره سفارش را اضافه کنید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=%D8%AF%D8%B1%D8%AE%D9%88%D8%A7%D8%B3%D8%AA%20%D8%A8%D8%A7%D8%B2%DA%AF%D8%B4%D8%AA%20%D9%88%D8%AC%D9%87%20-%20%D8%B4%D9%85%D8%A7%D8%B1%D9%87%20%D8%B3%D9%81%D8%A7%D8%B1%D8%B4%3A%20\" target=\"_blank\" rel=\"noopener\">ارسال درخواست</a>\n</div>\n"
-   },
-   "en": {
-    "title": "Guarantee & refunds",
-    "lead": "If we cannot deliver, your money comes back — no arguments.",
-    "html": "\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Delivery guarantee</h4><p>If the service does not activate, we review within 24 hours and refund in full.</p></div>\n  <div class=\"card-soft\"><h4>Authenticity guarantee</h4><p>All services use official Telegram methods; any deviation is fully compensated.</p></div>\n  <div class=\"card-soft\"><h4>Support guarantee</h4><p>Unhappy with a support answer? The ticket is escalated to the manager.</p></div>\n</div>\n\n<h2 class=\"page-h2\">Refund conditions</h2>\n<ul class=\"bullet-list\">\n  <li>The order was not delivered because of a problem on our side.</li>\n  <li>Payment went through but no order was created in the bot.</li>\n  <li>The activated service differs from the purchased plan.</li>\n  <li>Fully delivered services (activated Stars or Premium) cannot be refunded.</li>\n</ul>\n\n<h2 class=\"page-h2\">How to request</h2>\n<ol class=\"timeline\">\n  <li><b>Send the order ID</b><span>In the bot, together with the payment screenshot.</span></li>\n  <li><b>Review</b><span>Within 24 working hours.</span></li>\n  <li><b>Resolution</b><span>Refund or replacement — your choice.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>Request a refund</h3><p>Opens a ready message — add your order ID.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=Refund%20request%20-%20order%20ID%3A%20\" target=\"_blank\" rel=\"noopener\">Send request</a>\n</div>\n"
-   },
-   "ar": {
-    "title": "الضمان واسترداد المال",
-    "lead": "إن لم نستطع التسليم، يُعاد المال كاملاً.",
-    "html": "\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>ضمان التسليم</h4><p>إن لم تُنشّط الخدمة نعيد المبلغ كاملاً خلال ٢٤ ساعة.</p></div>\n  <div class=\"card-soft\"><h4>ضمان الأصالة</h4><p>كل الخدمات بطرق تلغرام الرسمية.</p></div>\n  <div class=\"card-soft\"><h4>ضمان الاستجابة</h4><p>تُحوّل الشكوى إلى المدير عند عدم الرضا.</p></div>\n</div>\n<h2 class=\"page-h2\">شروط الاسترداد</h2>\n<ul class=\"bullet-list\"><li>لم يُسلَّم الطلب بسبب خطأ منّا.</li><li>تم الدفع دون إنشاء طلب.</li><li>الخدمة المفعّلة تخالف الخطة.</li></ul>\n"
-   },
-   "ko": {
-    "title": "보장 및 환불",
-    "lead": "저희가 전달하지 못하면 전액 환불해 드립니다."
-   },
-   "zh": {
-    "title": "保障与退款",
-    "lead": "如果我们无法发货，将全额退款。"
-   }
-  },
-  "terms": {
-   "icon": "doc",
-   "fa": {
-    "title": "قوانین و مقررات",
-    "lead": "شرایط استفاده از سایت و ربات — شفاف و کوتاه.",
-    "html": "\n<div class=\"legal\">\n  <h3>۱. پذیرش شرایط</h3><p>با ثبت سفارش در ربات یا استفاده از سایت، این شرایط را می‌پذیرید.</p>\n  <h3>۲. تحویل سفارش</h3><p>سفارش‌های خودکار معمولاً زیر ۵ دقیقه و حداکثر ۳۰ دقیقه تحویل می‌شوند. بوست، ممبر و نمبر طبق زمان اعلام‌شده در ربات انجام می‌شوند.</p>\n  <h3>۳. مسئولیت مشتری</h3><p>صحت آیدی/شماره‌ای که وارد می‌کنید بر عهده شماست. سفارش ارسال‌شده به آیدی اشتباه قابل بازگشت نیست.</p>\n  <h3>۴. ممنوعیت‌ها</h3><p>استفاده برای فعالیت غیرقانونی، کلاهبرداری یا نقض قوانین تلگرام ممنوع است و سفارش لغو می‌شود.</p>\n  <h3>۵. پرداخت</h3><p>پرداخت فقط از مسیرهای اعلام‌شده در ربات انجام می‌شود. هر پرداخت خارج از ربات فاقد ضمانت است.</p>\n  <h3>۶. حریم خصوصی</h3><p>اطلاعات شما فقط برای تحویل سفارش و پشتیبانی استفاده می‌شود. جزئیات در صفحه حریم خصوصی.</p>\n  <h3>۷. تغییر شرایط</h3><p>این شرایط ممکن است به‌روزرسانی شود؛ نسخه معتبر همین صفحه است.</p>\n</div>\n"
-   },
-   "en": {
-    "title": "Terms of service",
-    "lead": "The rules for using the site and the bot — short and clear.",
-    "html": "\n<div class=\"legal\">\n  <h3>1. Acceptance</h3><p>By placing an order in the bot or using the site you accept these terms.</p>\n  <h3>2. Delivery</h3><p>Automatic orders usually complete within 5 minutes and at most 30. Boosts, members and numbers follow the timing shown in the bot.</p>\n  <h3>3. Customer responsibility</h3><p>You are responsible for the accuracy of the ID or phone number you submit. Orders sent to a wrong ID cannot be reversed.</p>\n  <h3>4. Prohibited use</h3><p>Illegal activity, fraud or violating Telegram's rules is forbidden and the order will be cancelled.</p>\n  <h3>5. Payment</h3><p>Payments are only accepted through the channels announced in the bot. Payments outside the bot carry no guarantee.</p>\n  <h3>6. Privacy</h3><p>Your data is used only to deliver orders and provide support. Details on the privacy page.</p>\n  <h3>7. Changes</h3><p>These terms may be updated; the version on this page is authoritative.</p>\n</div>\n"
-   },
-   "ar": {
-    "title": "الشروط والأحكام",
-    "lead": "قواعد استخدام الموقع والبوت — باختصار.",
-    "html": "\n<div class=\"legal\">\n  <h3>١. القبول</h3><p>باستخدامك الموقع أو الطلب من البوت فإنك توافق على هذه الشروط.</p>\n  <h3>٢. التسليم</h3><p>الطلبات التلقائية تكتمل عادة خلال ٥ دقائق وبحد أقصى ٣٠ دقيقة.</p>\n  <h3>٣. مسؤولية العميل</h3><p>صحة المعرّف المُرسل مسؤوليتك، ولا يمكن التراجع عن طلب أُرسل لمعرّف خاطئ.</p>\n  <h3>٤. الاستخدام الممنوع</h3><p>يُمنع الاستخدام غير القانوني أو الاحتيال أو مخالفة قواعد تلغرام.</p>\n  <h3>٥. الدفع</h3><p>الدفع عبر القنوات المعلنة في البوت فقط.</p>\n</div>\n"
-   },
-   "ko": {
-    "title": "이용약관",
-    "lead": "사이트와 봇 이용 규칙 — 간단하고 명확하게."
-   },
-   "zh": {
-    "title": "服务条款",
-    "lead": "网站与机器人的使用规则 — 简洁明了。"
-   }
-  },
-  "privacy": {
-   "icon": "shield",
-   "fa": {
-    "title": "حریم خصوصی",
-    "lead": "ما هیچ‌وقت رمز، کد ورود یا کد دو مرحله‌ای نمی‌خواهیم.",
-    "html": "\n<div class=\"legal\">\n  <h3>چه چیزی ذخیره می‌کنیم</h3>\n  <ul class=\"bullet-list\">\n    <li>آیدی تلگرام شما، فقط برای تحویل سفارش.</li>\n    <li>شماره سفارش و مرجع پرداخت، برای پشتیبانی.</li>\n    <li>آمار ناشناس بازدید سایت (بدون شناسه شخصی).</li>\n  </ul>\n  <h3>چه چیزی ذخیره نمی‌کنیم</h3>\n  <ul class=\"bullet-list\">\n    <li>رمز عبور، سشن تلگرام یا کد ورود.</li>\n    <li>اطلاعات کارت بانکی؛ پرداخت در درگاه انجام می‌شود.</li>\n    <li>مخاطبین، پیام‌ها یا محتوای چت شما.</li>\n  </ul>\n  <h3>کوکی‌ها</h3><p>فقط برای نگه‌داشتن زبان و تم انتخابی از حافظه مرورگر استفاده می‌شود؛ کوکی تبلیغاتی نداریم.</p>\n  <h3>مدت نگه‌داری</h3><p>داده سفارش حداکثر ۳۰ روز پس از تحویل حذف می‌شود، مگر در پرونده باز پشتیبانی.</p>\n  <h3>اشتراک‌گذاری</h3><p>اطلاعات شما با هیچ شخص یا سرویس تبلیغاتی به اشتراک گذاشته نمی‌شود.</p>\n  <h3>حقوق شما</h3><p>می‌توانید هر زمان درخواست حذف داده‌های سفارش خود را در ربات ارسال کنید.</p>\n</div>\n"
-   },
-   "en": {
-    "title": "Privacy policy",
-    "lead": "We never ask for your password, login code or two-step verification code.",
-    "html": "\n<div class=\"legal\">\n  <h3>What we store</h3>\n  <ul class=\"bullet-list\">\n    <li>Your Telegram ID, only to deliver the order.</li>\n    <li>Order number and payment reference, for support.</li>\n    <li>Anonymous aggregated site analytics (no personal identifier).</li>\n  </ul>\n  <h3>What we never store</h3>\n  <ul class=\"bullet-list\">\n    <li>Passwords, Telegram sessions or login codes.</li>\n    <li>Bank card details — payments run in the gateway.</li>\n    <li>Your contacts, messages or chat content.</li>\n  </ul>\n  <h3>Cookies</h3><p>Browser storage keeps only your language and theme; we use no advertising cookies.</p>\n  <h3>Retention</h3><p>Order data is deleted at most 30 days after delivery, unless a support case is open.</p>\n  <h3>Sharing</h3><p>Your data is never shared with advertisers or third parties.</p>\n  <h3>Your rights</h3><p>You can request deletion of your order data at any time in the bot.</p>\n</div>\n"
-   },
-   "ar": {
-    "title": "سياسة الخصوصية",
-    "lead": "لا نطلب كلمة المرور أو رمز الدخول أو رمز التحقق أبداً.",
-    "html": "\n<div class=\"legal\">\n  <h3>ما نحفظه</h3>\n  <ul class=\"bullet-list\"><li>معرّف تلغرام لتسليم الطلب.</li><li>رقم الطلب ومرجع الدفع للدعم.</li><li>إحصاءات زيارة مجهولة.</li></ul>\n  <h3>ما لا نحفظه</h3>\n  <ul class=\"bullet-list\"><li>كلمات المرور أو الجلسات.</li><li>بيانات البطاقة البنكية.</li><li>الرسائل أو جهات الاتصال.</li></ul>\n  <h3>الكوكيز</h3><p>نحفظ اللغة والسمة فقط، بلا كوكيز إعلانية.</p>\n</div>\n"
-   },
-   "ko": {
-    "title": "개인정보 처리방침",
-    "lead": "비밀번호·로그인 코드·2단계 코드는 절대 요구하지 않습니다."
-   },
-   "zh": {
-    "title": "隐私政策",
-    "lead": "我们绝不会索取密码、登录验证码或两步验证码。"
-   }
+  "langs": [
+    "fa",
+    "en",
+    "ar",
+    "ko",
+    "zh"
+  ],
+  "pages": {
+    "about": {
+      "icon": "sparkle",
+      "nav": true,
+      "fa": {
+        "title": "درباره دیجیتال ایکسش",
+        "lead": "از یک ایده ساده شروع کردیم: هیچ‌کس نباید برای خدمات تلگرام گران بپردازد.",
+        "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft founder\">\n    <div class=\"founder__avatar\">AN</div>\n    <div>\n      <h3>امیرسام نامدار حاجی خانلو</h3>\n      <p class=\"founder__role\">بنیان‌گذار، طراح و مدیرعامل</p>\n      <p>طراحی تجربه کاربری، توسعه فرانت‌اند، مدیریت سفارش‌ها و پشتیبانی مستقیم مشتریان — همه از یک‌جا و با یک استاندارد: ساده، سریع، بدون ریسک.</p>\n      <div class=\"chips\"><span class=\"chip\">UI / UX</span><span class=\"chip\">Front-end</span><span class=\"chip\">پشتیبانی</span><span class=\"chip\">مدیریت محصول</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft\">\n    <h3>داستان ما</h3>\n    <p>دیجیتال ایکسش با یک فروشگاه کوچک تلگرامی شروع شد. مشکل همیشگی مشتری‌ها یکی بود: قیمت‌های متفاوت، فروشنده‌های ناشناس و تحویل‌های چندساعته.</p>\n    <p>امروز همه‌چیز در یک ربات رسمی انجام می‌شود؛ قیمت روی سایت شفاف است، پرداخت امن است و تحویل معمولاً چند ثانیه طول می‌کشد. بیش از ۱۸٬۰۰۰ کاربر به ما اعتماد کرده‌اند.</p>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">ارزش‌های ما</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>قیمت منصفانه</h4><p>بدون واسطه خرید می‌کنیم؛ اختلاف قیمت هم به جیب شما برمی‌گردد، نه ما.</p></div>\n  <div class=\"card-soft\"><h4>شفافیت کامل</h4><p>هر قیمت روی سایت و در ربات یکی است. هیچ هزینه پنهانی وجود ندارد.</p></div>\n  <div class=\"card-soft\"><h4>سرعت و ضمانت</h4><p>تحویل خودکار در چند ثانیه؛ اگر سفارشی انجام نشود، مبلغ کامل برمی‌گردد.</p></div>\n</div>\n\n<div class=\"stat-row\">\n  <div class=\"stat-box\"><b>۱۸٬۰۰۰+</b><span>مشتری راضی</span></div>\n  <div class=\"stat-box\"><b>۴۵٬۰۰۰+</b><span>سفارش تحویل‌شده</span></div>\n  <div class=\"stat-box\"><b>۹۹.۲٪</b><span>رضایت مشتری</span></div>\n  <div class=\"stat-box\"><b>۲۴/۷</b><span>پشتیبانی انسانی</span></div>\n</div>\n\n<h2 class=\"page-h2\">چطور کار می‌کنیم؟</h2>\n<ol class=\"timeline\">\n  <li><b>انتخاب سرویس</b><span>سرویس و پلن را انتخاب می‌کنید و مبلغ تقریبی را می‌بینید.</span></li>\n  <li><b>ثبت سفارش در ربات</b><span>ربات روش پرداخت را می‌دهد و سفارش را ثبت می‌کند.</span></li>\n  <li><b>تحویل خودکار</b><span>سفارش در چند ثانیه فعال می‌شود و پشتیبانی تا آخر همراه شماست.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>آماده شروع هستید؟</h3><p>در کمتر از یک دقیقه سفارش خود را ثبت کنید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">خرید از ربات</a>\n</div>\n"
+      },
+      "en": {
+        "title": "About DigitalXSh",
+        "lead": "We started with one simple idea: nobody should overpay for Telegram services.",
+        "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft founder\">\n    <div class=\"founder__avatar\">AN</div>\n    <div>\n      <h3>Amirsam Namdar Hajikhanloo</h3>\n      <p class=\"founder__role\">Founder, designer &amp; CEO</p>\n      <p>Interface design, front-end development, order management and direct customer support — one standard for all of it: simple, fast, risk-free.</p>\n      <div class=\"chips\"><span class=\"chip\">UI / UX</span><span class=\"chip\">Front-end</span><span class=\"chip\">Support</span><span class=\"chip\">Product</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft\">\n    <h3>Our story</h3>\n    <p>DigitalXSh began as a small Telegram shop. Customers had the same complaints: random prices, anonymous sellers and deliveries that took hours.</p>\n    <p>Today everything runs through one official bot. Prices on the site are transparent, payments are safe and delivery usually takes seconds. More than 18,000 users trust us.</p>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">What we stand for</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Fair pricing</h4><p>We buy directly — the difference stays in your pocket, not ours.</p></div>\n  <div class=\"card-soft\"><h4>Full transparency</h4><p>Prices on the site and in the bot are identical. No hidden fees.</p></div>\n  <div class=\"card-soft\"><h4>Speed &amp; guarantee</h4><p>Automatic delivery in seconds; if an order fails you get a full refund.</p></div>\n</div>\n\n<div class=\"stat-row\">\n  <div class=\"stat-box\"><b>18,000+</b><span>happy customers</span></div>\n  <div class=\"stat-box\"><b>45,000+</b><span>orders delivered</span></div>\n  <div class=\"stat-box\"><b>99.2%</b><span>satisfaction</span></div>\n  <div class=\"stat-box\"><b>24/7</b><span>human support</span></div>\n</div>\n\n<h2 class=\"page-h2\">How we work</h2>\n<ol class=\"timeline\">\n  <li><b>Pick a service</b><span>Choose a service and plan, see the estimate.</span></li>\n  <li><b>Order in the bot</b><span>The bot shows payment options and records your order.</span></li>\n  <li><b>Automatic delivery</b><span>Activated within seconds — support stays with you.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>Ready to start?</h3><p>Place your order in under a minute.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Order in the bot</a>\n</div>\n"
+      },
+      "ar": {
+        "title": "من نحن — DigitalXSh",
+        "lead": "بدأنا بفكرة واحدة: لا أحد يجب أن يدفع أكثر من اللازم لخدمات تلغرام.",
+        "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft founder\">\n    <div class=\"founder__avatar\">AN</div>\n    <div>\n      <h3>Amirsam Namdar Hajikhanloo</h3>\n      <p class=\"founder__role\">المؤسس والمصمم والمدير التنفيذي</p>\n      <p>تصميم الواجهات، تطوير الواجهة الأمامية، إدارة الطلبات والدعم المباشر — بمعيار واحد: بسيط وسريع وبلا مخاطر.</p>\n      <div class=\"chips\"><span class=\"chip\">UI / UX</span><span class=\"chip\">Front-end</span><span class=\"chip\">الدعم</span><span class=\"chip\">المنتج</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft\">\n    <h3>قصتنا</h3>\n    <p>بدأت DigitalXSh متجراً صغيراً على تلغرام، وكانت الشكوى نفسها: أسعار متباينة وبائعون مجهولون وتسليم يستغرق ساعات.</p>\n    <p>اليوم يتم كل شيء عبر بوت رسمي واحد: أسعار واضحة، دفع آمن وتسليم في ثوانٍ. أكثر من ١٨٬٠٠٠ مستخدم يثقون بنا.</p>\n  </div>\n</div>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>سعر عادل</h4><p>نشتري مباشرة، والفرق يبقى في جيبك.</p></div>\n  <div class=\"card-soft\"><h4>شفافية كاملة</h4><p>السعر في الموقع والبوت واحد، بلا رسوم خفية.</p></div>\n  <div class=\"card-soft\"><h4>سرعة وضمان</h4><p>تسليم تلقائي في ثوانٍ، واسترداد كامل عند الفشل.</p></div>\n</div>\n<div class=\"stat-row\">\n  <div class=\"stat-box\"><b>+١٨٬٠٠٠</b><span>عميل</span></div>\n  <div class=\"stat-box\"><b>+٤٥٬٠٠٠</b><span>طلب مُسلَّم</span></div>\n  <div class=\"stat-box\"><b>٩٩.٢٪</b><span>رضا</span></div>\n  <div class=\"stat-box\"><b>٢٤/٧</b><span>دعم بشري</span></div>\n</div>\n<div class=\"cta-box\">\n  <div><h3>جاهز للبدء؟</h3><p>سجّل طلبك في أقل من دقيقة.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">اطلب من البوت</a>\n</div>\n"
+      },
+      "ko": {
+        "title": "회사 소개 — DigitalXSh",
+        "lead": "텔레그램 서비스에 돈을 더 낼 이유는 없습니다."
+      },
+      "zh": {
+        "title": "关于我们 — DigitalXSh",
+        "lead": "我们从一个简单的想法开始：没有人应该为 Telegram 服务多付钱。"
+      }
+    },
+    "team": {
+      "icon": "users",
+      "fa": {
+        "title": "همکاران و تیم",
+        "lead": "تیمی کوچک، متخصص و در دسترس — انسان‌ها و ابزارهای هوش مصنوعی که دیجیتال ایکسش را می‌سازند.",
+        "html": "\n<h2 class=\"page-h2\">بنیان‌گذار</h2>\n<div class=\"card-soft person person--lead\">\n  <div class=\"founder__avatar\">AN</div>\n  <div>\n    <h3>امیرسام نامدار حاجی خانلو</h3>\n    <p class=\"founder__role\">بنیان‌گذار · طراح · مدیرعامل</p>\n    <p>مسئول طراحی محصول، تجربه کاربری، توسعه سمت مرورگر، مدیریت سفارش‌ها و پاسخ‌گویی مستقیم به مشتریان.</p>\n    <div class=\"chips\"><span class=\"chip\">Product Design</span><span class=\"chip\">Front-end</span><span class=\"chip\">Operations</span></div>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">همکاران</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft person\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <div>\n      <h3>AI AGENT</h3>\n      <p class=\"founder__role\">دستیار هوش مصنوعی توسعه</p>\n      <p>طراحی رابط کاربری، نوشتن کدهای سمت سرور و مرورگر، تست‌های خودکار، سئو و مستندسازی. تمام تغییرات کد با بازبینی انسانی منتشر می‌شوند.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena Agent</span><span class=\"chip\">Code</span><span class=\"chip\">QA</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft person\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-bolt\"/></svg></div>\n    <div>\n      <h3>ARENA</h3>\n      <p class=\"founder__role\">پلتفرم توسعه و اجرا</p>\n      <p>محیط اجرای ایجنت‌ها، مدیریت نسخه‌ها و انتشار خودکار روی گیت‌هاب؛ تضمین می‌کند هر آپدیت سریع، تست‌شده و قابل بازگشت باشد.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena.ai</span><span class=\"chip\">CI</span><span class=\"chip\">Deploy</span></div>\n    </div>\n  </div>\n</div>\n\n<div class=\"note-box\">\n  <b>شفافیت درباره هوش مصنوعی</b>\n  <p>بخشی از کد و محتوای این سایت با کمک هوش مصنوعی تولید و سپس توسط تیم انسانی بازبینی، تست و تأیید می‌شود. هیچ داده‌ای از مشتریان در اختیار ابزارهای هوش مصنوعی قرار نمی‌گیرد.</p>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>می‌خواهید همکار شوید؟</h3><p>اگر در پشتیبانی یا توسعه مهارت دارید، در ربات پیام بدهید.</p></div>\n  <a class=\"btn btn--primary\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">ارسال پیام</a>\n</div>\n"
+      },
+      "en": {
+        "title": "Team & collaborators",
+        "lead": "A small, focused team of people and AI tooling that builds DigitalXSh.",
+        "html": "\n<h2 class=\"page-h2\">Founder</h2>\n<div class=\"card-soft person person--lead\">\n  <div class=\"founder__avatar\">AN</div>\n  <div>\n    <h3>Amirsam Namdar Hajikhanloo</h3>\n    <p class=\"founder__role\">Founder · Designer · CEO</p>\n    <p>Product design, UX, browser-side development, order operations and direct customer support.</p>\n    <div class=\"chips\"><span class=\"chip\">Product Design</span><span class=\"chip\">Front-end</span><span class=\"chip\">Operations</span></div>\n  </div>\n</div>\n\n<h2 class=\"page-h2\">Collaborators</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft person\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <div>\n      <h3>AI AGENT</h3>\n      <p class=\"founder__role\">AI development agent</p>\n      <p>Interface work, server and browser code, automated tests, SEO and documentation. Every change ships after human review.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena Agent</span><span class=\"chip\">Code</span><span class=\"chip\">QA</span></div>\n    </div>\n  </div>\n  <div class=\"card-soft person\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-bolt\"/></svg></div>\n    <div>\n      <h3>ARENA</h3>\n      <p class=\"founder__role\">Development &amp; release platform</p>\n      <p>Agent runtime, version control and GitHub release automation that keeps every update fast, tested and reversible.</p>\n      <div class=\"chips\"><span class=\"chip\">Arena.ai</span><span class=\"chip\">CI</span><span class=\"chip\">Deploy</span></div>\n    </div>\n  </div>\n</div>\n\n<div class=\"note-box\">\n  <b>Transparency about AI</b>\n  <p>Part of the code and content is produced with AI assistance and then reviewed, tested and approved by humans. No customer data is ever shared with AI tools.</p>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>Want to join us?</h3><p>If you are good at support or development, message us in the bot.</p></div>\n  <a class=\"btn btn--primary\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Send a message</a>\n</div>\n"
+      },
+      "ar": {
+        "title": "الفريق والمتعاونون",
+        "lead": "فريق صغير ومركّز من الأشخاص وأدوات الذكاء الاصطناعي.",
+        "html": "\n<h2 class=\"page-h2\">المؤسس</h2>\n<div class=\"card-soft person person--lead\">\n  <div class=\"founder__avatar\">AN</div>\n  <div>\n    <h3>Amirsam Namdar Hajikhanloo</h3>\n    <p class=\"founder__role\">المؤسس · المصمم · المدير التنفيذي</p>\n    <p>تصميم المنتج وتجربة المستخدم وتطوير الواجهة وإدارة الطلبات والدعم المباشر.</p>\n    <div class=\"chips\"><span class=\"chip\">Product Design</span><span class=\"chip\">Front-end</span><span class=\"chip\">Operations</span></div>\n  </div>\n</div>\n<h2 class=\"page-h2\">المتعاونون</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft person\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <div><h3>AI AGENT</h3><p class=\"founder__role\">مساعد تطوير بالذكاء الاصطناعي</p>\n    <p>الواجهات، كود الخادم والمتصفح، الاختبارات الآلية، تحسين محركات البحث والتوثيق — مع مراجعة بشرية قبل النشر.</p></div>\n  </div>\n  <div class=\"card-soft person\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-bolt\"/></svg></div>\n    <div><h3>ARENA</h3><p class=\"founder__role\">منصة التطوير والنشر</p>\n    <p>بيئة تشغيل الوكلاء وإدارة الإصدارات والنشر الآلي على GitHub.</p></div>\n  </div>\n</div>\n<div class=\"note-box\"><b>شفافية بشأن الذكاء الاصطناعي</b><p>جزء من الكود والمحتوى يُنتج بمساعدة الذكاء الاصطناعي ثم يُراجع ويُختبر بشرياً. لا تُشارك بيانات العملاء مع أي أداة.</p></div>\n"
+      },
+      "ko": {
+        "title": "팀과 협력사",
+        "lead": "DigitalXSh를 만드는 사람과 AI 도구로 구성된 작고 집중된 팀입니다."
+      },
+      "zh": {
+        "title": "团队与合作伙伴",
+        "lead": "一个由人与 AI 工具组成的小而专注的团队。"
+      }
+    },
+    "contact": {
+      "icon": "telegram",
+      "fa": {
+        "title": "تماس با ما",
+        "lead": "سریع‌ترین راه، تلگرام است. معمولاً زیر ۵ دقیقه پاسخ می‌دهیم.",
+        "html": "\n<div class=\"grid-3\">\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-telegram\"/></svg></div>\n    <h3>ربات سفارش</h3><p class=\"mono\">@digitalxshagent</p><p>ثبت سفارش، پرداخت و پیگیری — ۲۴ ساعته.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxsh\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <h3>کانال اطلاع‌رسانی</h3><p class=\"mono\">@digitalxsh</p><p>قیمت‌های جدید، کد تخفیف و اخبار.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"mailto:support@digitalxsh.ir\">\n    <div class=\"person__ico person__ico--mint\"><svg class=\"icon\"><use href=\"#i-chat\"/></svg></div>\n    <h3>ایمیل</h3><p class=\"mono\">support@digitalxsh.ir</p><p>برای همکاری و امور غیر فوری.</p>\n  </a>\n</div>\n\n<h2 class=\"page-h2\">پاسخ سریع</h2>\n<div class=\"faq-list\">\n  <details open><summary>ساعت پاسخ‌گویی</summary><p>پشتیبانی انسانی ۲۴ ساعت شبانه‌روز فعال است؛ میانگین زمان پاسخ زیر ۵ دقیقه.</p></details>\n  <details><summary>پیگیری سفارش</summary><p>شماره سفارش را در ربات سفارش ارسال کنید. اگر شماره را ندارید، از آیدی تلگرام سفارش استفاده می‌کنیم.</p></details>\n  <details><summary>مشکل پرداخت</summary><p>اگر مبلغ کسر شد ولی سفارش ثبت نشد، رسید را در ربات بفرستید؛ حداکثر ۲۴ ساعت بررسی و جبران می‌شود.</p></details>\n  <details><summary>همکاری و نمایندگی</summary><p>برای نمایندگی یا سفارش حجمی، کلمه «همکاری» را در ربات ارسال کنید.</p></details>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>همین حالا بنویسید</h3><p>یک پیام آماده با موضوع «پشتیبانی» باز کنید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=%D8%B3%D9%84%D8%A7%D9%85%D8%8C%20%D9%BE%D8%B4%D8%AA%DB%8C%D8%A8%D8%A7%D9%86%DB%8C%20%D9%84%D8%A7%D8%B2%D9%85%20%D8%AF%D8%A7%D8%B1%D9%85\" target=\"_blank\" rel=\"noopener\">ارسال پیام در تلگرام</a>\n</div>\n"
+      },
+      "en": {
+        "title": "Contact us",
+        "lead": "Telegram is the fastest way — we usually reply within 5 minutes.",
+        "html": "\n<div class=\"grid-3\">\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-telegram\"/></svg></div>\n    <h3>Order bot</h3><p class=\"mono\">@digitalxshagent</p><p>Orders, payment and tracking — 24/7.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxsh\" target=\"_blank\" rel=\"noopener\">\n    <div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div>\n    <h3>Channel</h3><p class=\"mono\">@digitalxsh</p><p>New prices, discount codes and news.</p>\n  </a>\n  <a class=\"card-soft card-link\" href=\"mailto:support@digitalxsh.ir\">\n    <div class=\"person__ico person__ico--mint\"><svg class=\"icon\"><use href=\"#i-chat\"/></svg></div>\n    <h3>Email</h3><p class=\"mono\">support@digitalxsh.ir</p><p>For partnerships and non-urgent matters.</p>\n  </a>\n</div>\n\n<h2 class=\"page-h2\">Quick answers</h2>\n<div class=\"faq-list\">\n  <details open><summary>Support hours</summary><p>Human support runs 24/7; the average first reply is under 5 minutes.</p></details>\n  <details><summary>Track an order</summary><p>Send your order ID to the bot. If you lost it, we can find the order by your Telegram username.</p></details>\n  <details><summary>Payment issue</summary><p>If money left your account but no order was created, send the receipt in the bot — we resolve it within 24 hours.</p></details>\n  <details><summary>Partnerships</summary><p>For resellers or bulk orders, send the word “partner” to the bot.</p></details>\n</div>\n\n<div class=\"cta-box\">\n  <div><h3>Message us now</h3><p>Opens a ready-made support message.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=Hi%2C%20I%20need%20support\" target=\"_blank\" rel=\"noopener\">Open Telegram</a>\n</div>\n"
+      },
+      "ar": {
+        "title": "اتصل بنا",
+        "lead": "أسرع طريق هو تلغرام — عادة نجيب خلال ٥ دقائق.",
+        "html": "\n<div class=\"grid-3\">\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\"><div class=\"person__ico\"><svg class=\"icon\"><use href=\"#i-telegram\"/></svg></div><h3>بوت الطلبات</h3><p class=\"mono\">@digitalxshagent</p><p>الطلب والدفع والمتابعة ٢٤/٧.</p></a>\n  <a class=\"card-soft card-link\" href=\"https://t.me/digitalxsh\" target=\"_blank\" rel=\"noopener\"><div class=\"person__ico person__ico--arena\"><svg class=\"icon\"><use href=\"#i-sparkle\"/></svg></div><h3>القناة</h3><p class=\"mono\">@digitalxsh</p><p>الأسعار وأكواد الخصم والأخبار.</p></a>\n  <a class=\"card-soft card-link\" href=\"mailto:support@digitalxsh.ir\"><div class=\"person__ico person__ico--mint\"><svg class=\"icon\"><use href=\"#i-chat\"/></svg></div><h3>البريد</h3><p class=\"mono\">support@digitalxsh.ir</p><p>للتعاون والأمور غير العاجلة.</p></a>\n</div>\n<div class=\"cta-box\"><div><h3>راسلنا الآن</h3><p>يفتح رسالة دعم جاهزة.</p></div><a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">افتح تلغرام</a></div>\n"
+      },
+      "ko": {
+        "title": "문의하기",
+        "lead": "가장 빠른 방법은 텔레그램입니다 — 보통 5분 내에 답변합니다."
+      },
+      "zh": {
+        "title": "联系我们",
+        "lead": "Telegram 是最快的方式 — 通常 5 分钟内回复。"
+      }
+    },
+    "faq-all": {
+      "icon": "chat",
+      "fa": {
+        "title": "سوالات متداول",
+        "lead": "هر چیزی که قبل و بعد از خرید باید بدانید — کوتاه و بدون پیچیدگی.",
+        "html": "<div class=\"faq-list\">\n<details open><summary>پریمیوم چه فرقی با استارز دارد؟</summary><p>پریمیوم یک اشتراک ماهانه است که آپلود ۴ گیگابایتی، استیکر اختصاصی، سرعت بیشتر و حذف تبلیغات را فعال می‌کند. استارز واحد پول داخلی تلگرام است که برای خرید سرویس‌های دیگر و ارسال هدیه استفاده می‌شود.</p></details><details><summary>فعال‌سازی پریمیوم روی اکانت خودم انجام می‌شود؟</summary><p>بله. فقط آیدی تلگرام یا شماره‌ای که در ربات تأیید می‌کنید لازم است؛ نیازی به رمز، کد ورود یا دسترسی به اکانت نیست.</p></details><details><summary>اگر سفارش انجام نشد چه می‌شود؟</summary><p>اگر به هر دلیلی تحویل انجام نشود، مبلغ کامل بازگردانده می‌شود یا سرویس جایگزین می‌گیرید — انتخاب با شماست.</p></details><details><summary>پرداخت چگونه است؟</summary><p>کارت‌به‌کارت، درگاه داخلی، USDT (TRC20) و استارز. همه پرداخت‌ها از داخل ربات با رسید قابل پیگیری انجام می‌شوند.</p></details><details><summary>آیا ریسک محدودیت اکانت وجود دارد؟</summary><p>خیر. ما فقط از روش‌های رسمی و هدیه رسمی تلگرام استفاده می‌کنیم؛ هیچ ابزار غیرمجاز یا لاگین غیرعادی انجام نمی‌شود.</p></details><details><summary>قیمت‌ها در سایت با ربات یکی است؟</summary><p>همیشه. اگر تخفیف یا پیشنهاد ویژه‌ای فعال باشد، در فاکتور ربات اعمال می‌شود و کد تخفیف سایت هم همان کد در ربات است.</p></details><details><summary>کد تخفیف چطور کار می‌کند؟</summary><p>کد را در مرحله اول سفارش‌ساز وارد کنید تا مبلغ به‌روز شود؛ همان کد در ربات هم قابل استفاده است. کدهای فعال: DIGITAL10, STARS5, PREMIUM15.</p></details><details><summary>پشتیبانی چه ساعتی پاسخ می‌دهد؟</summary><p>۲۴ ساعت شبانه‌روز، هفت روز هفته. میانگین پاسخ زیر ۵ دقیقه و حداکثر چند ساعت در ساعات پرترافیک.</p></details><details><summary>چطور سفارش بدهیم و چقدر طول می‌کشد؟</summary><p>سرویس را در سایت یا ربات انتخاب می‌کنید، آیدی تلگرام را می‌دهید و با پارس‌پال، وندار یا کارت‌به‌کارت پرداخت می‌کنید. پریمیوم و استارز معمولاً زیر ۵ دقیقه و کارت ولت تلگرام بین ۵ تا ۳۰ دقیقه تحویل داده می‌شود.</p></details>\n</div>\n<div class=\"cta-box\">\n  <div><h3>جواب سؤالتان نبود؟</h3><p>در ربات بپرسید؛ پشتیبانی انسانی پاسخ می‌دهد.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">پرسیدن در تلگرام</a>\n</div>\n"
+      },
+      "en": {
+        "title": "Frequently asked questions",
+        "lead": "Everything you should know before and after buying — short and clear.",
+        "html": "<div class=\"faq-list\">\n<details open><summary>What is the difference between Premium and Stars?</summary><p>Premium is a monthly subscription that unlocks 4 GB uploads, exclusive stickers, faster speeds and removes ads. Stars are Telegram's internal currency used to buy other services and send gifts.</p></details><details><summary>Is Premium activated on my own account?</summary><p>Yes. You only provide the Telegram ID you confirm in the bot. We never ask for your password, login code or account access.</p></details><details><summary>What if my order is not delivered?</summary><p>If delivery fails for any reason you get a full refund or a replacement — your choice.</p></details><details><summary>How can I pay?</summary><p>Card transfer, local gateway, USDT (TRC20) and Stars. Every payment happens inside the bot and is traceable by receipt.</p></details><details><summary>Is there a risk of account restriction?</summary><p>No. We only use official methods and official Telegram gifts — no unofficial tools and no unusual logins.</p></details><details><summary>Are the site prices the same as in the bot?</summary><p>Always. Any discount is applied in the bot invoice, and the coupon on the site is the same code you use in the bot.</p></details><details><summary>How do coupon codes work?</summary><p>Enter the code in step one of the order builder to update the total; the same code works in the bot. Active codes: DIGITAL10, STARS5, PREMIUM15.</p></details><details><summary>When is support available?</summary><p>24 hours a day, seven days a week. Average reply is under 5 minutes, longer only during peak traffic.</p></details><details><summary>How do I order and how long does it take?</summary><p>Pick a service on the site or in the bot, enter your Telegram ID and pay with ParsPal, Vandar or a card transfer. Premium and Stars are usually delivered in under 5 minutes; wallet cards take 5–30 minutes.</p></details>\n</div>\n<div class=\"cta-box\">\n  <div><h3>Didn't find your answer?</h3><p>Ask in the bot — a human will reply.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Ask on Telegram</a>\n</div>\n"
+      },
+      "ar": {
+        "title": "الأسئلة الشائعة",
+        "lead": "كل ما تحتاج معرفته قبل وبعد الشراء — باختصار.",
+        "html": "<div class=\"faq-list\">\n<details open><summary>پریمیوم چه فرقی با استارز دارد؟</summary><p>پریمیوم یک اشتراک ماهانه است که آپلود ۴ گیگابایتی، استیکر اختصاصی، سرعت بیشتر و حذف تبلیغات را فعال می‌کند. استارز واحد پول داخلی تلگرام است که برای خرید سرویس‌های دیگر و ارسال هدیه استفاده می‌شود.</p></details>\n<details><summary>فعال‌سازی پریمیوم روی اکانت خودم انجام می‌شود؟</summary><p>بله. فقط آیدی تلگرام یا شماره‌ای که در ربات تأیید می‌کنید لازم است؛ نیازی به رمز، کد ورود یا دسترسی به اکانت نیست.</p></details>\n\n<details><summary>اگر سفارش انجام نشد چه می‌شود؟</summary><p>اگر به هر دلیلی تحویل انجام نشود، مبلغ کامل بازگردانده می‌شود یا سرویس جایگزین می‌گیرید — انتخاب با شماست.</p></details>\n<details><summary>پرداخت چگونه است؟</summary><p>کارت‌به‌کارت، درگاه داخلی، USDT (TRC20) و استارز. همه پرداخت‌ها از داخل ربات با رسید قابل پیگیری انجام می‌شوند.</p></details>\n<details><summary>آیا ریسک محدودیت اکانت وجود دارد؟</summary><p>خیر. ما فقط از روش‌های رسمی و هدیه رسمی تلگرام استفاده می‌کنیم؛ هیچ ابزار غیرمجاز یا لاگین غیرعادی انجام نمی‌شود.</p></details>\n</div>"
+      },
+      "ko": {
+        "title": "자주 묻는 질문",
+        "lead": "구매 전후에 알아야 할 모든 것 — 짧고 명확하게."
+      },
+      "zh": {
+        "title": "常见问题",
+        "lead": "购买前后你需要了解的一切 — 简洁明了。"
+      }
+    },
+    "guides": {
+      "icon": "book",
+      "fa": {
+        "title": "آموزش خرید",
+        "lead": "پنج دقیقه وقت بگذارید تا مطمئن‌ترین خرید را انجام دهید.",
+        "html": "\n<h2 class=\"page-h2\">۱. سرویس مناسب را بشناسید</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft\"><h4>تلگرام پریمیوم</h4><p>برای کاربران حرفه‌ای: آپلود ۴ گیگابایتی، استیکر اختصاصی، بدون تبلیغ و سرعت بیشتر.</p></div><div class=\"card-soft\"><h4>استارز</h4><p>ارز داخلی تلگرام برای هدیه، خرید از ربات‌ها و حمایت از کانال‌ها — واریز آنی.</p></div><div class=\"card-soft\"><h4>کارت ولت تلگرام</h4><p>کارت ولت (Gram) فعال با موجودی، همراه راهنمای اتصال و پشتیبانی — تحویل بعد از پرداخت.</p></div>\n</div>\n\n<h2 class=\"page-h2\">۲. قبل از خرید چک‌لیست</h2>\n<ol class=\"timeline\">\n  <li><b>آیدی خود را آماده کنید</b><span>نام کاربری تلگرام (@username) یا شماره‌ای که روی اکانت ثبت است.</span></li>\n  <li><b>روش پرداخت را انتخاب کنید</b><span>کارت، درگاه داخلی یا USDT — همه از داخل ربات.</span></li>\n  <li><b>کد تخفیف را وارد کنید</b><span>در مرحله اول سفارش‌ساز یا در ربات؛ کدها همه‌جا یکی هستند.</span></li>\n  <li><b>رسید را نگه دارید</b><span>تا پایان تحویل، رسید پرداخت را در چت ربات داشته باشید.</span></li>\n</ol>\n\n<h2 class=\"page-h2\">۳. بعد از خرید</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>تحویل</h4><p>پریمیوم و استارز خودکار فعال می‌شوند و کارت ولت تا ۳۰ دقیقه تحویل می‌شود. اگر بیشتر از ۳۰ دقیقه طول کشید، در ربات پیام بدهید.</p></div>\n  <div class=\"card-soft\"><h4>بررسی فعال‌سازی</h4><p>در تلگرام → Settings → Premium یا Stars موجودی خود را ببینید.</p></div>\n  <div class=\"card-soft\"><h4>مشکل داشتید</h4><p>شماره سفارش + اسکرین‌شات را در ربات بفرستید؛ حداکثر ۲۴ ساعت بررسی می‌شود.</p></div>\n</div>\n\n<div class=\"note-box\">\n  <b>هشدار امنیتی</b>\n  <p>هیچ‌وقت رمز، کد ورود دو مرحله‌ای یا کد SMS خود را در اختیار کسی قرار ندهید. ما هرگز این اطلاعات را نمی‌خواهیم.</p>\n</div>\n"
+      },
+      "en": {
+        "title": "Buying guide",
+        "lead": "Five minutes now saves you from a bad purchase later.",
+        "html": "\n<h2 class=\"page-h2\">1. Know the service</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft\"><h4>Telegram Premium</h4><p>For heavy users: 4 GB uploads, exclusive stickers, no ads, faster downloads.</p></div><div class=\"card-soft\"><h4>Stars</h4><p>Telegram’s in-app currency for gifts, bots and channel support — credited instantly.</p></div><div class=\"card-soft\"><h4>Telegram wallet card</h4><p>An active Gram wallet card with balance and a setup guide, delivered after payment.</p></div>\n</div>\n\n<h2 class=\"page-h2\">2. Checklist before buying</h2>\n<ol class=\"timeline\">\n  <li><b>Have your ID ready</b><span>Your Telegram username (@username) or the phone number on the account.</span></li>\n  <li><b>Pick a payment method</b><span>Card, local gateway or USDT — all inside the bot.</span></li>\n  <li><b>Enter your coupon</b><span>In step one of the order builder or in the bot — the codes are identical.</span></li>\n  <li><b>Keep the receipt</b><span>Stay in the bot chat until delivery is complete.</span></li>\n</ol>\n\n<h2 class=\"page-h2\">3. After the purchase</h2>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Delivery</h4><p>Premium and Stars activate automatically; wallet cards are delivered within 30 minutes.</p></div>\n  <div class=\"card-soft\"><h4>Verify</h4><p>Check Settings → Premium in Telegram, or your Stars balance.</p></div>\n  <div class=\"card-soft\"><h4>Something wrong?</h4><p>Send the order ID and a screenshot in the bot; we review within 24 hours.</p></div>\n</div>\n\n<div class=\"note-box\"><b>Security warning</b><p>Never share your password, two-step code or SMS code. We will never ask for them.</p></div>\n"
+      },
+      "ar": {
+        "title": "دليل الشراء",
+        "lead": "خمس دقائق الآن توفّر عليك شراءً سيئاً لاحقاً.",
+        "html": "\n<h2 class=\"page-h2\">١. اعرف الخدمة</h2>\n<div class=\"grid-2\">\n  <div class=\"card-soft\"><h4>تلغرام بريميوم</h4><p>رفع ٤ غيغابايت، ملصقات خاصة، بلا إعلانات وسرعة أعلى.</p></div>\n  <div class=\"card-soft\"><h4>النجوم</h4><p>عملة تلغرام الداخلية للهدايا والخدمات — تُضاف فوراً.</p></div>\n  <div class=\"card-soft\"><h4>غرام</h4><p>أصل تلغرام على شبكة TON — السعر بالاتفاق داخل البوت.</p></div>\n  \n</div>\n<h2 class=\"page-h2\">٢. قبل الشراء</h2>\n<ol class=\"timeline\">\n  <li><b>جهّز معرّفك</b><span>اسم المستخدم أو رقم الهاتف المسجل.</span></li>\n  <li><b>اختر طريقة الدفع</b><span>بطاقة أو بوابة محلية أو USDT.</span></li>\n  <li><b>أدخل كود الخصم</b><span>في الموقع أو البوت — نفس الأكواد.</span></li>\n  <li><b>احفظ الإيصال</b><span>حتى اكتمال التسليم.</span></li>\n</ol>\n<div class=\"note-box\"><b>تنبيه أمني</b><p>لا تشارك كلمة المرور أو رمز التحقق أبداً — نحن لا نطلبها.</p></div>\n"
+      },
+      "ko": {
+        "title": "구매 가이드",
+        "lead": "5분만 투자하면 안전하게 구매할 수 있습니다."
+      },
+      "zh": {
+        "title": "购买指南",
+        "lead": "花五分钟，避免糟糕的购买体验。"
+      }
+    },
+    "track": {
+      "icon": "clock",
+      "fa": {
+        "title": "پیگیری سفارش",
+        "lead": "وضعیت سفارش را در چند ثانیه ببینید — همه‌چیز در ربات ثبت می‌شود.",
+        "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft\">\n    <h3>شماره سفارش دارم</h3>\n    <p>شماره سفارش (مثل DX-1042) را در ربات بفرستید تا وضعیت لحظه‌ای را ببینید.</p>\n    <div class=\"track-form\">\n      <input id=\"trackInput\" type=\"text\" placeholder=\"DX-0000\" autocomplete=\"off\">\n      <a class=\"btn btn--primary\" id=\"trackBtn\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">پیگیری در ربات</a>\n    </div>\n    <p class=\"muted\">اگر شماره را گم کردید، نام کاربری تلگرام کافی است.</p>\n  </div>\n  <div class=\"card-soft\">\n    <h3>مراحل سفارش</h3>\n    <ol class=\"timeline timeline--compact\">\n      <li><b>ثبت شد</b><span>سفارش در صف پردازش قرار گرفت.</span></li>\n      <li><b>پرداخت تأیید شد</b><span>رسید بررسی و تأیید شد.</span></li>\n      <li><b>در حال تحویل</b><span>در حال فعال‌سازی روی اکانت شما.</span></li>\n      <li><b>تحویل شد</b><span>سرویس فعال است — فاکتور در ربات موجود است.</span></li>\n    </ol>\n  </div>\n</div>\n<div class=\"cta-box\">\n  <div><h3>مشکلی هست؟</h3><p>اگر وضعیت بیشتر از ۳۰ دقیقه تغییر نکرد، در ربات پیام بدهید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">پشتیبانی</a>\n</div>\n"
+      },
+      "en": {
+        "title": "Track your order",
+        "lead": "See order status in seconds — everything is recorded in the bot.",
+        "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft\">\n    <h3>I have an order ID</h3>\n    <p>Send your order ID (e.g. DX-1042) to the bot for a live status.</p>\n    <div class=\"track-form\">\n      <input id=\"trackInput\" type=\"text\" placeholder=\"DX-0000\" autocomplete=\"off\">\n      <a class=\"btn btn--primary\" id=\"trackBtn\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Track in the bot</a>\n    </div>\n    <p class=\"muted\">Lost the ID? Your Telegram username is enough.</p>\n  </div>\n  <div class=\"card-soft\">\n    <h3>Order stages</h3>\n    <ol class=\"timeline timeline--compact\">\n      <li><b>Created</b><span>Your order joined the processing queue.</span></li>\n      <li><b>Payment verified</b><span>Receipt checked and approved.</span></li>\n      <li><b>Delivering</b><span>Activating on your account.</span></li>\n      <li><b>Delivered</b><span>Service active — invoice is in the bot.</span></li>\n    </ol>\n  </div>\n</div>\n<div class=\"cta-box\">\n  <div><h3>Something stuck?</h3><p>If the status has not changed in 30 minutes, message the bot.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">Support</a>\n</div>\n"
+      },
+      "ar": {
+        "title": "تتبع الطلب",
+        "lead": "حالة الطلب في ثوانٍ — كل شيء مسجّل في البوت.",
+        "html": "\n<div class=\"page-cols\">\n  <div class=\"card-soft\"><h3>لدي رقم طلب</h3><p>أرسل رقم الطلب إلى البوت للحصول على الحالة.</p>\n  <div class=\"track-form\"><input id=\"trackInput\" type=\"text\" placeholder=\"DX-0000\"><a class=\"btn btn--primary\" id=\"trackBtn\" href=\"https://t.me/digitalxshagent\" target=\"_blank\" rel=\"noopener\">تابع في البوت</a></div></div>\n  <div class=\"card-soft\"><h3>المراحل</h3><ol class=\"timeline timeline--compact\"><li><b>تم الإنشاء</b><span>الطلب في قائمة الانتظار.</span></li><li><b>تأكيد الدفع</b><span>تم التحقق من الإيصال.</span></li><li><b>جاري التسليم</b><span>يتم التنشيط على حسابك.</span></li><li><b>تم التسليم</b><span>الخدمة نشطة.</span></li></ol></div>\n</div>\n"
+      },
+      "ko": {
+        "title": "주문 조회",
+        "lead": "몇 초 만에 주문 상태를 확인하세요."
+      },
+      "zh": {
+        "title": "订单查询",
+        "lead": "几秒钟即可查看订单状态。"
+      }
+    },
+    "status": {
+      "icon": "signal",
+      "fa": {
+        "title": "وضعیت سرویس",
+        "lead": "شاخص‌های زنده سایت و ربات — به‌روزرسانی هر ۳۰ ثانیه.",
+        "html": "\n<div class=\"status-hero\" id=\"statusHero\">\n  <span class=\"status-dot\" id=\"statusDot\"></span>\n  <div>\n    <b id=\"statusTitle\">در حال بررسی…</b>\n    <small id=\"statusSub\">اتصال به سرور برای خواندن وضعیت</small>\n  </div>\n  <span class=\"status-pill\" id=\"statusPill\">—</span>\n</div>\n\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>نسخه</h4><p class=\"mono\" id=\"statVersion\">—</p></div>\n  <div class=\"card-soft\"><h4>زمان پاسخ</h4><p class=\"mono\" id=\"statLatency\">—</p></div>\n  <div class=\"card-soft\"><h4>Uptime سرور</h4><p class=\"mono\" id=\"statUptime\">—</p></div>\n</div>\n\n<h2 class=\"page-h2\">سرویس‌ها</h2>\n<div class=\"status-list\">\n  <div class=\"status-row\"><span>ربات تلگرام</span><b class=\"ok\" data-status-bot>آنلاین</b></div>\n  <div class=\"status-row\"><span>پرداخت کارت‌به‌کارت</span><b class=\"ok\">فعال</b></div>\n  <div class=\"status-row\"><span>پرداخت USDT (TRC20)</span><b class=\"ok\">فعال</b></div>\n  <div class=\"status-row\"><span>تحویل پریمیوم و استارز</span><b class=\"ok\">خودکار</b></div>\n  \n</div>\n<p class=\"muted\">اگر وضعیت قرمز شد، ابتدا ۳۰ ثانیه صبر کنید و صفحه را تازه کنید؛ اگر ادامه داشت در ربات اطلاع دهید.</p>\n"
+      },
+      "en": {
+        "title": "Service status",
+        "lead": "Live metrics for the site and the bot — refreshed every 30 seconds.",
+        "html": "\n<div class=\"status-hero\" id=\"statusHero\">\n  <span class=\"status-dot\" id=\"statusDot\"></span>\n  <div>\n    <b id=\"statusTitle\">Checking…</b>\n    <small id=\"statusSub\">Contacting the server for live status</small>\n  </div>\n  <span class=\"status-pill\" id=\"statusPill\">—</span>\n</div>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Version</h4><p class=\"mono\" id=\"statVersion\">—</p></div>\n  <div class=\"card-soft\"><h4>Latency</h4><p class=\"mono\" id=\"statLatency\">—</p></div>\n  <div class=\"card-soft\"><h4>Server uptime</h4><p class=\"mono\" id=\"statUptime\">—</p></div>\n</div>\n<h2 class=\"page-h2\">Services</h2>\n<div class=\"status-list\">\n  <div class=\"status-row\"><span>Telegram bot</span><b class=\"ok\">Online</b></div>\n  <div class=\"status-row\"><span>Card transfer</span><b class=\"ok\">Operational</b></div>\n  <div class=\"status-row\"><span>USDT (TRC20)</span><b class=\"ok\">Operational</b></div>\n  <div class=\"status-row\"><span>Premium &amp; Stars delivery</span><b class=\"ok\">Automatic</b></div>\n  \n</div>\n<p class=\"muted\">If something turns red, wait 30 seconds and refresh; if it persists, tell us in the bot.</p>\n"
+      },
+      "ar": {
+        "title": "حالة الخدمة",
+        "lead": "مؤشرات حيّة للموقع والبوت — تُحدَّث كل ٣٠ ثانية.",
+        "html": "\n<div class=\"status-hero\" id=\"statusHero\"><span class=\"status-dot\" id=\"statusDot\"></span><div><b id=\"statusTitle\">جارٍ الفحص…</b><small id=\"statusSub\">جارٍ الاتصال بالخادم</small></div><span class=\"status-pill\" id=\"statusPill\">—</span></div>\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>الإصدار</h4><p class=\"mono\" id=\"statVersion\">—</p></div>\n  <div class=\"card-soft\"><h4>زمن الاستجابة</h4><p class=\"mono\" id=\"statLatency\">—</p></div>\n  <div class=\"card-soft\"><h4>زمن التشغيل</h4><p class=\"mono\" id=\"statUptime\">—</p></div>\n</div>\n"
+      },
+      "ko": {
+        "title": "서비스 상태",
+        "lead": "사이트와 봇의 실시간 지표 — 30초마다 갱신."
+      },
+      "zh": {
+        "title": "服务状态",
+        "lead": "网站与机器人的实时状态指标 — 每 30 秒刷新。"
+      }
+    },
+    "refund": {
+      "icon": "refund",
+      "fa": {
+        "title": "ضمانت و بازگشت وجه",
+        "lead": "اگر ما نتوانیم سفارش را انجام دهیم، پول شما بدون بحث برمی‌گردد.",
+        "html": "\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>ضمانت تحویل</h4><p>اگر سرویس فعال نشود، تا ۲۴ ساعت بررسی و مبلغ کامل بازگردانده می‌شود.</p></div>\n  <div class=\"card-soft\"><h4>ضمانت اصالت</h4><p>همه سرویس‌ها از روش رسمی تلگرام انجام می‌شوند؛ در صورت تخلف، جبران کامل.</p></div>\n  <div class=\"card-soft\"><h4>ضمانت پاسخ</h4><p>اگر از پاسخ پشتیبانی راضی نبودید، تیکت را ارجاع می‌دهیم به مدیر.</p></div>\n</div>\n\n<h2 class=\"page-h2\">شرایط بازگشت وجه</h2>\n<ul class=\"bullet-list\">\n  <li>سفارش به دلیل مشکل داخلی ما تحویل نشده باشد.</li>\n  <li>پرداخت انجام شده ولی سفارشی در ربات ثبت نشده باشد.</li>\n  <li>سرویس فعال‌شده مغایر با پلن خریداری‌شده باشد.</li>\n  <li>بازگشت وجه برای سرویس‌های کاملاً تحویل‌شده (استارز و پریمیوم فعال) امکان‌پذیر نیست.</li>\n</ul>\n\n<h2 class=\"page-h2\">مراحل درخواست</h2>\n<ol class=\"timeline\">\n  <li><b>ارسال شماره سفارش</b><span>در ربات، همراه با اسکرین‌شات رسید.</span></li>\n  <li><b>بررسی</b><span>حداکثر ۲۴ ساعت کاری.</span></li>\n  <li><b>جبران</b><span>بازگشت مبلغ یا سرویس جایگزین — انتخاب با شماست.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>درخواست بازگشت وجه</h3><p>یک پیام آماده باز می‌شود؛ شماره سفارش را اضافه کنید.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=%D8%AF%D8%B1%D8%AE%D9%88%D8%A7%D8%B3%D8%AA%20%D8%A8%D8%A7%D8%B2%DA%AF%D8%B4%D8%AA%20%D9%88%D8%AC%D9%87%20-%20%D8%B4%D9%85%D8%A7%D8%B1%D9%87%20%D8%B3%D9%81%D8%A7%D8%B1%D8%B4%3A%20\" target=\"_blank\" rel=\"noopener\">ارسال درخواست</a>\n</div>\n"
+      },
+      "en": {
+        "title": "Guarantee & refunds",
+        "lead": "If we cannot deliver, your money comes back — no arguments.",
+        "html": "\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>Delivery guarantee</h4><p>If the service does not activate, we review within 24 hours and refund in full.</p></div>\n  <div class=\"card-soft\"><h4>Authenticity guarantee</h4><p>All services use official Telegram methods; any deviation is fully compensated.</p></div>\n  <div class=\"card-soft\"><h4>Support guarantee</h4><p>Unhappy with a support answer? The ticket is escalated to the manager.</p></div>\n</div>\n\n<h2 class=\"page-h2\">Refund conditions</h2>\n<ul class=\"bullet-list\">\n  <li>The order was not delivered because of a problem on our side.</li>\n  <li>Payment went through but no order was created in the bot.</li>\n  <li>The activated service differs from the purchased plan.</li>\n  <li>Fully delivered services (activated Stars or Premium) cannot be refunded.</li>\n</ul>\n\n<h2 class=\"page-h2\">How to request</h2>\n<ol class=\"timeline\">\n  <li><b>Send the order ID</b><span>In the bot, together with the payment screenshot.</span></li>\n  <li><b>Review</b><span>Within 24 working hours.</span></li>\n  <li><b>Resolution</b><span>Refund or replacement — your choice.</span></li>\n</ol>\n\n<div class=\"cta-box\">\n  <div><h3>Request a refund</h3><p>Opens a ready message — add your order ID.</p></div>\n  <a class=\"btn btn--primary btn--glow\" href=\"https://t.me/digitalxshagent?text=Refund%20request%20-%20order%20ID%3A%20\" target=\"_blank\" rel=\"noopener\">Send request</a>\n</div>\n"
+      },
+      "ar": {
+        "title": "الضمان واسترداد المال",
+        "lead": "إن لم نستطع التسليم، يُعاد المال كاملاً.",
+        "html": "\n<div class=\"grid-3\">\n  <div class=\"card-soft\"><h4>ضمان التسليم</h4><p>إن لم تُنشّط الخدمة نعيد المبلغ كاملاً خلال ٢٤ ساعة.</p></div>\n  <div class=\"card-soft\"><h4>ضمان الأصالة</h4><p>كل الخدمات بطرق تلغرام الرسمية.</p></div>\n  <div class=\"card-soft\"><h4>ضمان الاستجابة</h4><p>تُحوّل الشكوى إلى المدير عند عدم الرضا.</p></div>\n</div>\n<h2 class=\"page-h2\">شروط الاسترداد</h2>\n<ul class=\"bullet-list\"><li>لم يُسلَّم الطلب بسبب خطأ منّا.</li><li>تم الدفع دون إنشاء طلب.</li><li>الخدمة المفعّلة تخالف الخطة.</li></ul>\n"
+      },
+      "ko": {
+        "title": "보장 및 환불",
+        "lead": "저희가 전달하지 못하면 전액 환불해 드립니다."
+      },
+      "zh": {
+        "title": "保障与退款",
+        "lead": "如果我们无法发货，将全额退款。"
+      }
+    },
+    "terms": {
+      "icon": "doc",
+      "fa": {
+        "title": "قوانین و مقررات",
+        "lead": "شرایط استفاده از سایت و ربات دیجیتال ایکس‌ش — تحویل سفارش، بازگشت وجه، مسئولیت مشتری، حریم خصوصی و پشتیبانی، شفاف و کوتاه.",
+        "html": "\n<div class=\"legal\">\n  <h3>۱. پذیرش شرایط</h3><p>با ثبت سفارش در ربات یا استفاده از سایت، این شرایط را می‌پذیرید.</p>\n  <h3>۲. تحویل سفارش</h3>\n  <h3>۳. مسئولیت مشتری</h3><p>صحت آیدی/شماره‌ای که وارد می‌کنید بر عهده شماست. سفارش ارسال‌شده به آیدی اشتباه قابل بازگشت نیست.</p>\n  <h3>۴. ممنوعیت‌ها</h3><p>استفاده برای فعالیت غیرقانونی، کلاهبرداری یا نقض قوانین تلگرام ممنوع است و سفارش لغو می‌شود.</p>\n  <h3>۵. پرداخت</h3><p>پرداخت فقط از مسیرهای اعلام‌شده در ربات انجام می‌شود. هر پرداخت خارج از ربات فاقد ضمانت است.</p>\n  <h3>۶. حریم خصوصی</h3><p>اطلاعات شما فقط برای تحویل سفارش و پشتیبانی استفاده می‌شود. جزئیات در صفحه حریم خصوصی.</p>\n  <h3>۷. تغییر شرایط</h3><p>این شرایط ممکن است به‌روزرسانی شود؛ نسخه معتبر همین صفحه است.</p>\n</div>\n"
+      },
+      "en": {
+        "title": "Terms of service",
+        "lead": "DigitalXSh website and bot terms — delivery, refunds, customer responsibility, privacy and support, in plain language.",
+        "html": "\n<div class=\"legal\">\n  <h3>1. Acceptance</h3><p>By placing an order in the bot or using the site you accept these terms.</p>\n  <h3>2. Delivery</h3><p>Automatic orders usually complete within 5 minutes and at most 30. Wallet cards are delivered within 30 minutes of payment.</p>\n  <h3>3. Customer responsibility</h3><p>You are responsible for the accuracy of the ID or phone number you submit. Orders sent to a wrong ID cannot be reversed.</p>\n  <h3>4. Prohibited use</h3><p>Illegal activity, fraud or violating Telegram's rules is forbidden and the order will be cancelled.</p>\n  <h3>5. Payment</h3><p>Payments are only accepted through the channels announced in the bot. Payments outside the bot carry no guarantee.</p>\n  <h3>6. Privacy</h3><p>Your data is used only to deliver orders and provide support. Details on the privacy page.</p>\n  <h3>7. Changes</h3><p>These terms may be updated; the version on this page is authoritative.</p>\n</div>\n"
+      },
+      "ar": {
+        "title": "الشروط والأحكام",
+        "lead": "قواعد استخدام الموقع والبوت — باختصار.",
+        "html": "\n<div class=\"legal\">\n  <h3>١. القبول</h3><p>باستخدامك الموقع أو الطلب من البوت فإنك توافق على هذه الشروط.</p>\n  <h3>٢. التسليم</h3><p>الطلبات التلقائية تكتمل عادة خلال ٥ دقائق وبحد أقصى ٣٠ دقيقة.</p>\n  <h3>٣. مسؤولية العميل</h3><p>صحة المعرّف المُرسل مسؤوليتك، ولا يمكن التراجع عن طلب أُرسل لمعرّف خاطئ.</p>\n  <h3>٤. الاستخدام الممنوع</h3><p>يُمنع الاستخدام غير القانوني أو الاحتيال أو مخالفة قواعد تلغرام.</p>\n  <h3>٥. الدفع</h3><p>الدفع عبر القنوات المعلنة في البوت فقط.</p>\n</div>\n"
+      },
+      "ko": {
+        "title": "이용약관",
+        "lead": "사이트와 봇 이용 규칙 — 간단하고 명확하게."
+      },
+      "zh": {
+        "title": "服务条款",
+        "lead": "网站与机器人的使用规则 — 简洁明了。"
+      }
+    },
+    "privacy": {
+      "icon": "shield",
+      "fa": {
+        "title": "حریم خصوصی",
+        "lead": "ما هیچ‌وقت رمز، کد ورود یا کد دو مرحله‌ای نمی‌خواهیم.",
+        "html": "\n<div class=\"legal\">\n  <h3>چه چیزی ذخیره می‌کنیم</h3>\n  <ul class=\"bullet-list\">\n    <li>آیدی تلگرام شما، فقط برای تحویل سفارش.</li>\n    <li>شماره سفارش و مرجع پرداخت، برای پشتیبانی.</li>\n    <li>آمار ناشناس بازدید سایت (بدون شناسه شخصی).</li>\n  </ul>\n  <h3>چه چیزی ذخیره نمی‌کنیم</h3>\n  <ul class=\"bullet-list\">\n    <li>رمز عبور، سشن تلگرام یا کد ورود.</li>\n    <li>اطلاعات کارت بانکی؛ پرداخت در درگاه انجام می‌شود.</li>\n    <li>مخاطبین، پیام‌ها یا محتوای چت شما.</li>\n  </ul>\n  <h3>کوکی‌ها</h3><p>فقط برای نگه‌داشتن زبان و تم انتخابی از حافظه مرورگر استفاده می‌شود؛ کوکی تبلیغاتی نداریم.</p>\n  <h3>مدت نگه‌داری</h3><p>داده سفارش حداکثر ۳۰ روز پس از تحویل حذف می‌شود، مگر در پرونده باز پشتیبانی.</p>\n  <h3>اشتراک‌گذاری</h3><p>اطلاعات شما با هیچ شخص یا سرویس تبلیغاتی به اشتراک گذاشته نمی‌شود.</p>\n  <h3>حقوق شما</h3><p>می‌توانید هر زمان درخواست حذف داده‌های سفارش خود را در ربات ارسال کنید.</p>\n</div>\n"
+      },
+      "en": {
+        "title": "Privacy policy",
+        "lead": "We never ask for your password, login code or two-step verification code.",
+        "html": "\n<div class=\"legal\">\n  <h3>What we store</h3>\n  <ul class=\"bullet-list\">\n    <li>Your Telegram ID, only to deliver the order.</li>\n    <li>Order number and payment reference, for support.</li>\n    <li>Anonymous aggregated site analytics (no personal identifier).</li>\n  </ul>\n  <h3>What we never store</h3>\n  <ul class=\"bullet-list\">\n    <li>Passwords, Telegram sessions or login codes.</li>\n    <li>Bank card details — payments run in the gateway.</li>\n    <li>Your contacts, messages or chat content.</li>\n  </ul>\n  <h3>Cookies</h3><p>Browser storage keeps only your language and theme; we use no advertising cookies.</p>\n  <h3>Retention</h3><p>Order data is deleted at most 30 days after delivery, unless a support case is open.</p>\n  <h3>Sharing</h3><p>Your data is never shared with advertisers or third parties.</p>\n  <h3>Your rights</h3><p>You can request deletion of your order data at any time in the bot.</p>\n</div>\n"
+      },
+      "ar": {
+        "title": "سياسة الخصوصية",
+        "lead": "لا نطلب كلمة المرور أو رمز الدخول أو رمز التحقق أبداً.",
+        "html": "\n<div class=\"legal\">\n  <h3>ما نحفظه</h3>\n  <ul class=\"bullet-list\"><li>معرّف تلغرام لتسليم الطلب.</li><li>رقم الطلب ومرجع الدفع للدعم.</li><li>إحصاءات زيارة مجهولة.</li></ul>\n  <h3>ما لا نحفظه</h3>\n  <ul class=\"bullet-list\"><li>كلمات المرور أو الجلسات.</li><li>بيانات البطاقة البنكية.</li><li>الرسائل أو جهات الاتصال.</li></ul>\n  <h3>الكوكيز</h3><p>نحفظ اللغة والسمة فقط، بلا كوكيز إعلانية.</p>\n</div>\n"
+      },
+      "ko": {
+        "title": "개인정보 처리방침",
+        "lead": "비밀번호·로그인 코드·2단계 코드는 절대 요구하지 않습니다."
+      },
+      "zh": {
+        "title": "隐私政策",
+        "lead": "我们绝不会索取密码、登录验证码或两步验证码。"
+      }
+    }
   }
- }
 }

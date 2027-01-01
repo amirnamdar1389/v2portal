@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#05060c">
 <meta name="robots" content="noindex, follow">
 <title>حساب کاربری · دیجیتال ایکس‌ش</title>
+<meta name="description" content="حساب کاربری دیجیتال ایکس‌ش — ورود با تلگرام، مشاهدهٔ سفارش‌ها، پرداخت‌ها و پشتیبانی در یک صفحه.">
+<link rel="canonical" href="https://digitalxsh.com/account">
+<meta name="robots" content="noindex,follow">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
 <style>
 @font-face{font-family:Vazirmatn;src:url('/assets/fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
@@ -217,8 +220,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
           <label><input type="radio" name="pay" value="wallet"><span>کیف پول</span></label>
           <label><input type="radio" name="pay" value="crypto"><span>رمزارز</span></label>
           <label id="pay-aban" class="hidden"><input type="radio" name="pay" value="aban"><span>تأیید خودکار (آبان)</span></label>
+          <label id="pay-parspal" class="hidden"><input type="radio" name="pay" value="parspal"><span>پارس‌پال 💳</span></label>
+          <label id="pay-vandar" class="hidden"><input type="radio" name="pay" value="vandar"><span>وندار 💳</span></label>
         </div>
-        <label id="target-label" class="hidden">🎯 آیدی یا لینک کانال/گروه (برای ممبر لازم است)</label>
+        <label id="target-label" class="hidden">🎯 آیدی گیرندهٔ هدیه (اختیاری)</label>
         <input id="target" class="hidden" placeholder="@mychannel یا https://t.me/+AbCdEf">
         <label>هدیه برای (اختیاری — نام کاربری یا آیدی)</label>
         <input id="gift" placeholder="@username یا 123456789">
@@ -237,6 +242,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
         <p class="sub">پس از ثبت سفارش، رسید را در ربات برای مدیریت بفرستید؛ سفارش‌های کیف پول بلافاصله تأیید می‌شوند.</p>
         <p class="sub" id="aban-note"><b>تأیید خودکار (آبان گیت وی):</b> با این روش نیازی به ارسال رسید نیست؛
           مبلغ دقیق و شماره کارت به شما نشان داده می‌شود و واریز خودکار تشخیص داده می‌شود.</p>
+        <p class="sub hidden" id="parspal-note"><b>پارس‌پال:</b> به صفحهٔ امن درگاه منتقل می‌شوید؛ بعد از پرداخت
+          خودکار به سفارش‌ها برمی‌گردید و سفارش تأیید می‌شود.</p>
+        <p class="sub hidden" id="vandar-note"><b>وندار:</b> پرداخت با کارت‌های شتاب از طریق درگاه وندار؛
+          تأیید کاملاً خودکار است و نیازی به ارسال رسید نیست.</p>
+        <div id="plan-note" class="hidden sub"></div>
         <p class="sub"><a href="/track">🔎 پیگیری سفارش با کد</a></p>
         <p class="sub">پرداخت با استارز تلگرام <b>غیرفعال</b> است.</p>
       </div>
@@ -265,6 +275,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(77,211,25
         <div class="row"><input id="gift-code" placeholder="GC-XXXX-XXXX" style="flex:1">
           <button class="btn sm" id="gift-redeem">استفاده</button></div>
         <div class="kv"><span>کیف پول</span><b id="a-wallet">—</b></div>
+        <label style="margin-top:12px">🎂 تاریخ تولد (ماه-روز، برای هدیهٔ تولد)</label>
+        <div class="row"><input id="birthday" placeholder="03-25" style="flex:1">
+          <button class="btn sm" id="save-birthday">ذخیره</button></div>
         <div class="row" style="margin-top:16px">
           <button class="btn ghost" id="do-logout">خروج از حساب</button>
           <a class="btn" href="https://t.me/digitalxshagent" target="_blank" rel="noopener">اتصال / شارژ در ربات</a>
@@ -434,12 +447,13 @@ async function loadCatalog() {
   const out = await api('/catalog');
   if (!out.ok) { $('#products').innerHTML = '<p class="empty">فروشگاه در دسترس نیست.</p>'; return; }
   state.catalog = out;
-  if (out.gateways && out.gateways.aban) {
-    $('#pay-aban').classList.remove('hidden');
-  } else {
-    $('#pay-aban').classList.add('hidden');
-    $('#aban-note').classList.add('hidden');
-  }
+  const gw = out.gateways || {};
+  [['aban', '#pay-aban', '#aban-note'], ['parspal', '#pay-parspal', '#parspal-note'],
+   ['vandar', '#pay-vandar', '#vandar-note']].forEach(([key, opt, note]) => {
+    const el = $(opt); const nt = $(note);
+    if (gw[key]) { el && el.classList.remove('hidden'); }
+    else { el && el.classList.add('hidden'); nt && nt.classList.add('hidden'); }
+  });
   const cats = out.categories || [];
   state.activeCat = state.activeCat || (cats[0] && cats[0].id);
   $('#cats').innerHTML = cats.map((c) =>
@@ -538,6 +552,14 @@ $('#do-checkout').addEventListener('click', async () => {
   btn.disabled = false;
   btn.textContent = 'ثبت سفارش';
   if (!out.ok) return cartMsg(out.hint || errText(out));
+  if (out.redirect && out.pay_url) {
+    const label = out.provider === 'vandar' ? 'وندار' : 'پارس‌پال';
+    cartMsg('در حال انتقال به درگاه ' + label + '… (' + money(out.total) + ')', 'ok');
+    try { sessionStorage.setItem('dxs_pay', JSON.stringify({ code: out.orders[0] && out.orders[0].code,
+      provider: out.provider, payable: out.total })); } catch (e) { /* ignore */ }
+    window.location.href = out.pay_url;
+    return;
+  }
   if (out.aban && out.pay_url) {
     cartMsg('در حال انتقال به درگاه آبان… (مبلغ دقیق: ' + fa(out.payable_toman || 0) + ' تومان)', 'ok');
     try { sessionStorage.setItem('dxs_pay', JSON.stringify({ code: out.orders[0] && out.orders[0].code,
@@ -593,13 +615,96 @@ async function loadOrders() {
         <span class="pill">${o.source === 'site' ? '🌐 سایت' : '🤖 ربات'}</span>
         <b>${money(o.total)}</b>
       </div>
-      <div class="row" style="margin-top:8px;gap:8px">
-        ${o.status === 'approved' ? `<button class="btn ghost sm" data-survey="${o.id}">⭐️ ثبت رضایت</button>
-          <a class="btn ghost sm" href="/track?code=${o.code}">پیگیری</a>` : ''}
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+        ${o.status === 'approved' ? `<button class="btn ghost sm" data-survey="${o.id}">⭐️ ثبت رضایت</button>` : ''}
+        <a class="btn ghost sm" href="/track?code=${o.code}">پیگیری</a>
+        <button class="btn ghost sm" data-timeline="${o.code}">📜 تایم‌لاین</button>
+        <button class="btn ghost sm" data-reorder="${o.code}">🔁 خرید مجدد</button>
+        <button class="btn ghost sm" data-refund="${o.code}">↩️ استرداد</button>
+        <button class="btn ghost sm" data-warranty="${o.code}">🛡 گارانتی</button>
+        ${o.recipient ? `<button class="btn ghost sm" data-giftnote="${o.code}">🎁 کارت هدیه</button>` : ''}
       </div>
+      <pre class="sub mono" data-out="${o.code}" style="display:none;white-space:pre-wrap;margin-top:8px"></pre>
     </div>`;
   }).join('');
 }
+
+/* ─────────────────── v2.2.0: order actions ─────────────────── */
+function orderOut(code, text) {
+  const box = document.querySelector(`[data-out="${code}"]`);
+  if (!box) { toast(text); return; }
+  box.style.display = 'block';
+  box.textContent = text;
+}
+
+async function timeline(code) {
+  const out = await api('/timeline', { code });
+  if (!out.ok) return toast(out.hint || errText(out));
+  const lines = (out.timeline || []).map((e) => `${e.at.slice(11, 16)}  ${e.state}  ${e.note || ''}`);
+  lines.unshift(`🧾 ${out.code} · ${out.sla.label} · صف: ${fa(out.queue.position)} (حدود ${fa(out.queue.eta_hours)} ساعت)`);
+  orderOut(code, lines.join('\n') || 'رویدادی ثبت نشده است.');
+}
+
+async function reorder(code) {
+  const out = await api('/reorder', { code });
+  if (!out.ok) return toast(out.hint || errText(out));
+  const line = state.cart.find((i) => i.id === out.id);
+  if (line) line.qty += out.qty; else state.cart.push({ id: out.id, qty: out.qty });
+  saveCart(); renderCart(); show('cart');
+  toast(`${out.title} به سبد اضافه شد ${out.available ? '✅' : '⚠️ (موجودی کم)'}`);
+}
+
+async function refundAsk(code) {
+  const reason = prompt('دلیل استرداد را کوتاه بنویسید:');
+  if (reason === null) return;
+  const out = await api('/refund', { code, reason });
+  if (!out.ok) return orderOut(code, out.hint || errText(out));
+  orderOut(code, `✅ درخواست استرداد ثبت شد\nکد پیگیری: ${out.ref}\nسفارش: ${out.code}`);
+}
+
+async function warrantyAsk(code) {
+  const note = prompt('مشکل را کوتاه توضیح دهید (اختیاری):') || '';
+  const out = await api('/warranty', { code, note });
+  if (!out.ok) return orderOut(code, out.hint || errText(out));
+  orderOut(code, `🛡 ادعای گارانتی ثبت شد\nکد: ${out.ref}\n${fa(out.days_left)} روز از گارانتی باقی است.`);
+}
+
+async function giftNote(code) {
+  const note = prompt('پیام کارت هدیه (اختیاری):') || '';
+  const out = await api('/gift-note', { code, note });
+  if (!out.ok) return orderOut(code, out.hint || errText(out));
+  orderOut(code, out.text);
+}
+
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-timeline],[data-reorder],[data-refund],[data-warranty],[data-giftnote]');
+  if (!t) return;
+  if (t.dataset.timeline) timeline(t.dataset.timeline);
+  else if (t.dataset.reorder) reorder(t.dataset.reorder);
+  else if (t.dataset.refund) refundAsk(t.dataset.refund);
+  else if (t.dataset.warranty) warrantyAsk(t.dataset.warranty);
+  else if (t.dataset.giftnote) giftNote(t.dataset.giftnote);
+});
+
+const birthdayBtn = document.getElementById('save-birthday');
+if (birthdayBtn) birthdayBtn.addEventListener('click', async () => {
+  const out = await api('/birthday', { value: document.getElementById('birthday').value.trim() });
+  toast(out.ok ? '🎂 تاریخ تولد ذخیره شد' : (out.hint || 'قالب درست: ۰۳-۲۵'));
+});
+
+async function refreshPlan() {
+  const total = state.cart.reduce((s, i) => s + ((productById(i.id)?.price || 0) * i.qty), 0);
+  const box = document.getElementById('plan-note');
+  if (!box) return;
+  if (total < 500000) { box.classList.add('hidden'); return; }
+  const out = await api('/installment', { total, months: 3 });
+  if (!out.ok) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.innerHTML = `💳 پرداخت اقساطی: ${fa(out.months)} قسط × ${money(out.each)} تومان ` +
+    `(کارمزد ${fa(out.fee_pct)}٪) — برای ثبت، در ربات پیام دهید.`;
+}
+const _renderCart = renderCart;
+renderCart = function () { _renderCart(); refreshPlan(); };
 
 /* ───────────────────────── boot ───────────────────────── */
 $('#year').textContent = new Date().getFullYear();
@@ -620,5 +725,6 @@ saveCart();
   if (health && health.ok === false) toast('سرویس ربات در حال راه‌اندازی است…');
 })();
 </script>
+<footer class="dxs-seal-foot" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px;padding:22px 16px;border-top:1px solid rgba(255,255,255,.08);margin-top:28px;text-align:center;font:14px/1.9 system-ui,Segoe UI,Tahoma,sans-serif;color:#c8d3e6"><a referrerpolicy="origin" target="_blank" rel="noopener" href="https://trustseal.enamad.ir/?id=9598470&Code=kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW" title="نماد اعتماد الکترونیکی اینماد"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=9598470&Code=kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW" alt="نماد اعتماد الکترونیکی اینماد" code="kyAM0S7WjPPnQoV4LlNRl0Il4KI7tpcW" style="width:96px;height:96px;border-radius:14px;background:#fff;padding:6px"></a><span>© <b>DigitalXSh</b> — تمامی حقوق محفوظ است · <a href="/fa/terms" style="color:#8ab4ff;text-decoration:none">قوانین</a> · <a href="/fa/faq-all" style="color:#8ab4ff;text-decoration:none">سوالات متداول</a> · <a href="https://t.me/digitalxshagent" target="_blank" rel="noopener" style="color:#8ab4ff;text-decoration:none">پشتیبانی</a></span></footer>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DigitalXSh — site configuration  (v1.1.0)
+   DigitalXSh — site configuration  (v2.2.0)
    --------------------------------------------------------------------------
    ⚙️  همه‌چیز از همین فایل کنترل می‌شود — بدون نیاز به build یا ری‌استارت.
    ⚙️  Everything is driven by this single file — no build step, no restart.
@@ -7,13 +7,13 @@
    1) آیدی ربات / کانال را اینجا عوض کنید.
    2) قیمت‌ها به «تومان» است (عدد خالص). برای نمایش دلاری از usdRate استفاده
       می‌شود؛ کاربر می‌تواند با دکمه «تومان / دلار» واحد را عوض کند.
-   3) سرویس‌های متغیر (گرام، بوست، نمبر، ممبر) را با priceInBot: true بگذارید
-      تا به‌جای عدد، «قیمت در ربات» نمایش داده شود.
+   3) از نسخهٔ ۲.۲.۰ فقط سه سرویس رسمی تلگرام فروخته می‌شود:
+      پریمیوم · استارز · کارت ولت تلگرام (ممبر، بوست، نمبر و گروه‌عضو حذف شدند).
    4) تخفیف حجمی و کدهای تخفیف در بخش discounts قابل تنظیم است.
    ========================================================================== */
 
 window.DXS = {
-  version: '1.2.0',
+  version: '2.2.0',
 
   brand: {
     name: 'DigitalXSh',
@@ -62,7 +62,6 @@ window.DXS = {
       accent: 'premium',
       popular: true,
       plans: [
-        { id: '1m',  toman: 1600000 },
         { id: '3m',  toman: 3800000 },
         { id: '6m',  toman: 4950000, best: true },
         { id: '12m', toman: 9000000 }
@@ -75,38 +74,16 @@ window.DXS = {
       popular: true,
       live: 'stars',
       plans: [
-        { id: 's50',  stars: 50,  toman: 100000 },
         { id: 's100', stars: 100, toman: 200000 },
-        { id: 's200', stars: 200, toman: 400000, best: true }
+        { id: 's200', stars: 200, toman: 400000, best: true },
+        { id: 's500', stars: 500, toman: 1000000 }
       ]
     },
     {
-      id: 'gifts',
-      icon: 'gift',
-      accent: 'gift',
-      priceInBot: true,
-      plans: [{ id: 'quote', toman: 0 }]
-    },
-    {
-      id: 'boost',
-      icon: 'boost',
-      accent: 'boost',
-      priceInBot: true,
-      plans: [{ id: 'quote', toman: 0 }]
-    },
-    {
-      id: 'number',
-      icon: 'phone',
-      accent: 'number',
-      priceInBot: true,
-      plans: [{ id: 'quote', toman: 0 }]
-    },
-    {
-      id: 'members',
-      icon: 'users',
-      accent: 'members',
-      priceInBot: true,
-      plans: [{ id: 'quote', toman: 0 }]
+      id: 'wallet',
+      icon: 'wallet',
+      accent: 'wallet',
+      plans: [{ id: 'card', toman: 37000 }]
     }
   ]
 };

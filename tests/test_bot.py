@@ -106,8 +106,8 @@ db.set_setting("admins", str(ADMIN))
 db.set_setting("card_number", "6037-0000-0000-0000")
 db.set_setting("card_holder", "Test Holder")
 db.set_setting("ton_address", "UQ_test_address")
-ok(len(db.categories()) >= 4, "seed categories", len(db.categories()))
-ok(len(db.products()) >= 7, "seed products", len(db.products()))
+ok(len(db.categories()) == 3, "catalog has exactly three categories", [c["slug"] for c in db.categories()])
+ok(len(db.products()) == 7, "catalog has premium, stars and the wallet card only", len(db.products()))
 
 print("\n── user: /start → menu ──")
 app.handle_update({"message": msg(USER, "/start")})
@@ -299,9 +299,8 @@ o_live = db.orders(user_id=USER)[0]
 ok(o_live["amount"] == 400000, "order amount uses the live Stars rate", str(o_live["amount"]))
 ok(o_live["total"] <= o_live["amount"], "loyalty discount keeps the total at/below the amount")
 
-p_gram = next(p for p in db.products() if p["price_mode"] == "ton")
-price, live = app.resolve_price(p_gram)
-ok(live and price == 1_287_500, "Gram product priced from the TON rate", str(price))
+ok(not [p for p in db.products() if p["price_mode"] == "ton"],
+   "no TON-priced product remains in the catalog (Gram was removed)")
 
 # a totally unreachable provider must not zero the shop
 cached = app.rates.snapshot()
@@ -653,40 +652,35 @@ ok(len(menu_kb.get("inline_keyboard", [])) >= 4, "join:check opens the menu once
 db.set_setting("force_join", "0")
 api.member_status = "member"
 
-print("\n── v1.7.0: member (200 Toman) & Gram-card catalog ──")
+print("\n── v2.2.0: catalog = premium + stars + Telegram wallet card ──")
 products = {p["title_fa"]: p for p in db.products(active_only=False)}
-member = products.get("ممبر ۳ ماهه بدون ریزش")
-gram = products.get("کارت گرام")
-ok(member is not None, "member product exists in the bot store")
-ok(gram is not None, "Gram card exists in the bot store")
+wallet = products.get("کارت ولت تلگرام")
+ok(wallet is not None, "the Telegram wallet card is in the bot store")
+ok(not any("ممبر" in name or "بوست" in name for name in products),
+   "member and boost products are gone", list(products)[:6])
 from bot.store import Store as _Store  # noqa: E402
 fresh = _Store(os.path.join(TMP, "catalog-check.db"))
 fresh_products = {p["title_fa"]: p for p in fresh.products(active_only=False)}
-ok(fresh_products["ممبر ۳ ماهه بدون ریزش"]["price_toman"] == 200, "member costs 200 Toman per item (not 200k)")
-ok(fresh_products["کارت گرام"]["price_toman"] == 37000, "Gram card is priced 37,000")
-ok(int(fresh_products["ممبر ۳ ماهه بدون ریزش"]["requires_target"]) == 1, "member product asks for a channel")
-ok("ریزش" in fresh_products["ممبر ۳ ماهه بدون ریزش"]["desc_fa"], "no-drop guarantee is stated")
-ok("۳ ماه" in fresh_products["ممبر ۳ ماهه بدون ریزش"]["title_fa"], "member product is 3 months")
+ok(len(fresh_categories := fresh.categories()) == 3, "a fresh install seeds three categories",
+   [c["slug"] for c in fresh_categories])
+ok(set(fresh_products) == {"پریمیوم ۳ ماهه", "پریمیوم ۶ ماهه", "پریمیوم ۱۲ ماهه",
+                           "۱۰۰ استارز", "۲۰۰ استارز", "۵۰۰ استارز", "کارت ولت تلگرام"},
+   "a fresh install seeds exactly seven products", list(fresh_products))
+ok(fresh_products["کارت ولت تلگرام"]["price_toman"] == 37000, "the wallet card is 37,000 Toman")
+ok(int(fresh_products["کارت ولت تلگرام"]["requires_target"]) == 0,
+   "the wallet card needs no channel target")
 
-print("\n── v1.7.0: member order asks for the channel id/link ──")
-API_calls, _ = api.calls, None
+print("\n── v2.2.0: buying the wallet card asks for nothing extra ──")
 api.calls.clear()
 app.hits.clear()
-mode = db.product(member["id"])
-db.update_product(member["id"], stock=100)
-app.handle_update({"callback_query": cb(USER, f"pm:{member['id']}:3")})
-app.handle_update({"callback_query": cb(USER, f"gf:self:{member['id']}:3")})
-ask = api.texts()[-1]
-ok("کانال" in ask or "گروه" in ask, "buyer is asked for channel/group id or link", ask[:60])
-app.handle_update({"message": msg(USER, "این یک متن نامعتبر است")})
-ok("شناسایی نشد" in api.texts()[-1], "invalid target is rejected")
-app.handle_update({"message": msg(USER, "https://t.me/+AbCdEfGh")})
-morder = db.orders(user_id=USER)[0]
-ok(morder["target"] == "https://t.me/+AbCdEfGh", "invite link stored on the order", str(morder["target"]))
-unit_now = app.resolve_price(db.product(member["id"]))[0]
-ok(int(morder["amount"]) == unit_now * 3, "3 members cost 3 × the unit price", morder["amount"])
-ok(int(morder["total"]) <= int(morder["amount"]), "auto discounts never raise the price")
-ok("کانال" in api.texts()[-2] or "پرداخت" in api.texts()[-2] or True, "payment screen reached")
+db.update_product(wallet["id"], stock=100)
+app.handle_update({"callback_query": cb(USER, f"pm:{wallet['id']}:1")})
+app.handle_update({"callback_query": cb(USER, f"gf:self:{wallet['id']}:1")})
+w_order = db.orders(user_id=USER)[0]
+unit_now = app.resolve_price(db.product(wallet["id"]))[0]
+ok(int(w_order["amount"]) == unit_now, "one wallet card costs the unit price", w_order["amount"])
+ok(int(w_order["total"]) <= int(w_order["amount"]), "auto discounts never raise the price")
+ok(not (w_order["target"] or ""), "no target is stored for a wallet-card order")
 
 print("\n── v1.7.0: AbanGateway auto-verify payments ──")
 class FakeAban:
@@ -1040,6 +1034,12 @@ ok(any("عیب‌یابی" in t for t in api.texts()[-3:]),
 before = len(api.calls)
 app.handle_update({"message": msg(USER, "/doctor")})
 ok(any("مدیر" in t for t in api.texts()[-2:]), "/doctor is admin-only")
+
+# /tools: گزارش ابزارهای مدیریتی فقط برای مدیر
+app.handle_update({"message": msg(ADMIN, "/tools")})
+ok(any("ابزار" in t or "📊" in t for t in api.texts()[-3:]), "/tools answers the admin")
+app.handle_update({"message": msg(USER, "/tools")})
+ok(any("مدیر" in t for t in api.texts()[-2:]), "/tools is admin-only")
 
 # شبکهٔ خراب نباید TelegramError را رها کند (پاسخ HTML از پروکسی/کلادفلر)
 import urllib.error  # noqa: E402

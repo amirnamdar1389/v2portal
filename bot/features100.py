@@ -23,7 +23,7 @@ from typing import Any, Callable
 # ── تنظیمات پیش‌فرض (همه در جدول settings ذخیره می‌شوند) ───────────────────
 DEFAULTS: dict[str, str] = {
     # قیمت‌گذاری
-    "min_order_toman": "0",       # صفر = بدون حداقل (مثلاً خرید ۲۰۰ تومانی ممبر)
+    "min_order_toman": "0",       # صفر = بدون حداقل
     "max_item_qty": "500",
     "round_total_to": "1000",
     "bundle_pct": "3",
@@ -68,7 +68,7 @@ DEFAULTS: dict[str, str] = {
     "verify_code_ttl": "300",
     # سئو
     "seo_brand": "دیجیتال ایکس‌ش",
-    "seo_keywords": "خرید ممبر کانال,بوست تلگرام,کارت گرام,اشتراک پرمیوم,تلگرام استارز",
+    "seo_keywords": "خرید تلگرام پریمیوم,خرید استارز تلگرام,کارت ولت تلگرام,اشتراک پریمیوم,تلگرام استارز",
     "og_image": "/assets/img/og-default.png",
     # اپ
     "app_name": "DigitalXSh",
@@ -678,7 +678,7 @@ def quote(db, items: list[dict[str, Any]], uid: int = 0, coupon: dict[str, Any] 
     round_note = 0
     if on(db, "round_total"):
         step = max(1, num(db, "round_total_to", 1000))
-        if total >= step * 10:  # فقط مبالغ بزرگ؛ خرید ۲۰۰ تومانی ممبر دست‌نخورده می‌ماند
+        if total >= step * 10:  # فقط مبالغ بزرگ؛ سفارش‌های کوچک دست‌نخورده می‌مانند
             rounded = int(round(total / step) * step)
             round_note = rounded - total
             total = rounded
@@ -1127,6 +1127,14 @@ def text_list(db, group: str | None = None) -> str:
             mark = "✅" if on(db, f["key"]) else "⛔"
             lines.append(f"{mark} {f['n']:02d}. {f['fa']}")
     return "\n".join(lines) or "—"
+
+
+# ── v2.2.0 — ۳۰ قابلیت تخصصی تازه (۱۰۱ تا ۱۳۰) ────────────────────────────
+# ماژول features30 هم توابع واقعی و هم کلیدهای روشن/خاموش را اضافه می‌کند؛
+# بنابراین پنل، ربات و سایت خودکار ۱۳۰ امکان را می‌بینند.
+from . import features30 as _f30  # noqa: E402
+
+F30_ADDED = _f30.register(FEATURES, BY_KEY, GROUPS, DEFAULTS)
 
 
 def summary(db) -> dict[str, Any]:

@@ -35,18 +35,19 @@ def quote(db, price, qty, uid=0, **kw):
 
 
 print("\n── registry ──")
-ok(len(f2.FEATURES) == 100, "exactly 100 features", len(f2.FEATURES))
-ok(len({f["key"] for f in f2.FEATURES}) == 100, "feature keys are unique")
+ok(len(f2.FEATURES) == 130, "exactly 130 features (100 + 30 specialised)", len(f2.FEATURES))
+ok(len({f["key"] for f in f2.FEATURES}) == 130, "feature keys are unique")
 ok(len([f["n"] for f in f2.FEATURES]) == len(set(f["n"] for f in f2.FEATURES)), "numbers are unique")
 ok(all(f["fa"] and f["desc"] and f["hook"] for f in f2.FEATURES), "every feature has title, desc and hook")
 ok(len(f2.GROUPS) >= 8, "features are grouped", len(f2.GROUPS))
-ok(set(f["hook"] for f in f2.FEATURES) <= {"quote", "cart", "order", "notify", "security", "content", "app", "ops"},
+ok(set(f["hook"] for f in f2.FEATURES) <= {"quote", "cart", "order", "notify", "security", "content", "app", "ops",
+                                          "pay", "growth", "support", "admin", "ui"},
    "hooks are known")
 ok(all(k in f2.FEATURES[0] or True for k in ()) or "n" in f2.FEATURES[0], "features are numbered")
 
 db = fresh()
 on, total = f2.count(db)
-ok(total == 100 and 60 <= on <= 100, "defaults enable most features", (on, total))
+ok(total == 130 and 80 <= on <= 130, "defaults enable most features", (on, total))
 ok(len(f2.groups_summary(db)) == len(f2.GROUPS), "group summary covers all groups")
 ok(f2.set_feature(db, "round_total", False) is True, "feature can be switched off")
 ok(f2.on(db, "round_total") is False, "switch persists")
@@ -222,10 +223,11 @@ print("\n── app & content surface ──")
 db = fresh()
 cfg = f2.app_config(db)
 ok(cfg["name"] and cfg["langs"] == ["fa", "en", "ar"], "app config exposes languages")
-ok(len(cfg["flags"]) == 100, "app gets all 100 flags")
-ok(any(c["slug"] == "members" for c in cfg["categories"]), "app knows the members category")
+ok(len(cfg["flags"]) == 130, "app gets all 130 flags")
+ok(any(c["slug"] == "gramcard" for c in cfg["categories"]), "app knows the wallet-card category")
+ok(not any(c["slug"] in ("members", "gram") for c in cfg["categories"]), "retired categories are gone")
 ok(cfg["cart"]["cart"] is True, "app receives checkout flags")
-ok(cfg["features"][1] == 100, "app receives the feature count")
+ok(cfg["features"][1] == 130, "app receives the feature count")
 
 flagged = 0
 for key in f2.BY_KEY:
@@ -249,4 +251,4 @@ if failed:
     for f in failed:
         print("   -", f)
     sys.exit(1)
-print("  ALL 100-FEATURE TESTS PASSED ✅")
+print("  ALL 130-FEATURE TESTS PASSED ✅")

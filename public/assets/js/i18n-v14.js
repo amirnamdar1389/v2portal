@@ -10,9 +10,9 @@
 
   const FA = {
     'live.title': 'نرخ لحظه‌ای',
-    'live.gram': 'گرام',
+    'live.gram': 'نرخ استارز',
     'live.star': 'استارز',
-    'live.hint': 'قیمت گرام و استارز از API زنده خوانده می‌شود و هر ۵ دقیقه به‌روز می‌شود.',
+    'live.hint': 'نرخ استارز از API زنده خوانده می‌شود و هر ۵ دقیقه به‌روز می‌شود.',
     'live.badge': 'نرخ زنده',
     'live.updated': 'به‌روزرسانی',
     'live.stale': 'نرخ موقتاً از حافظه — اتصال بازار در حال بازیابی است',
@@ -21,7 +21,7 @@
 
   const EN = {
     'live.title': 'Live rates',
-    'live.gram': 'Gram',
+    'live.gram': 'Stars rate',
     'live.star': 'Stars',
     'live.hint': 'Gram and Stars prices are read from a live API and refresh every 5 minutes.',
     'live.badge': 'live price',
@@ -32,7 +32,7 @@
 
   const AR = {
     'live.title': 'السعر المباشر',
-    'live.gram': 'جرام',
+    'live.gram': 'سعر النجوم',
     'live.star': 'نجوم',
     'live.hint': 'تُقرأ أسعار الجرام والنجوم من واجهة مباشرة وتُحدَّث كل ٥ دقائق.',
     'live.badge': 'سعر مباشر',
@@ -43,7 +43,7 @@
 
   const KO = {
     'live.title': '실시간 시세',
-    'live.gram': '그램',
+    'live.gram': '스타 시세',
     'live.star': '스타',
     'live.hint': '그램과 스타 가격은 실시간 API에서 읽으며 5분마다 갱신됩니다.',
     'live.badge': '실시간 가격',
@@ -54,7 +54,7 @@
 
   const ZH = {
     'live.title': '实时价格',
-    'live.gram': 'GRAM',
+    'live.gram': 'STARS',
     'live.star': '星星',
     'live.hint': 'GRAM 与星星价格来自实时 API，每 5 分钟刷新一次。',
     'live.badge': '实时价格',

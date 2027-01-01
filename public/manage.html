@@ -105,8 +105,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <button data-tab="coupons">کدهای تخفیف</button>
       <button data-tab="settings">تنظیمات</button>
       <button data-tab="aban">درگاه آبان</button>
+      <button data-tab="pgw">💳 پارس‌پال / وندار</button>
+      <button data-tab="kpi">📊 بینش فروش</button>
       <button data-tab="features">امکانات نسخهٔ قبل</button>
-      <button data-tab="f100">✨ ۱۰۰ امکانات</button>
+      <button data-tab="f100">✨ ۱۳۰ امکانات</button>
       <button data-tab="app">📱 اپ و سئو</button>
       <button data-tab="broadcast">پیام همگانی</button>
     </div>
@@ -210,6 +212,45 @@ tr:hover td{background:rgba(255,255,255,.02)}
         <tbody id="ab-body"></tbody></table>
     </div>
 
+    <div id="tab-pgw" class="card hidden">
+      <div class="row"><h2 style="margin:0">درگاه‌های پارس‌پال و وندار</h2>
+        <span class="spacer"></span><span id="pgw-state" class="pill">—</span></div>
+      <p class="sub">هر دو درگاه «درگاه میزبانی‌شده» هستند: خریدار به صفحهٔ امن درگاه می‌رود و
+        تأیید نهایی سرور-به-سرور انجام می‌شود. واحد مبلغ را حتماً با تنظیمات پنل درگاه یکسان کنید
+        (پارس‌پال پیش‌فرض ریال، وندار پیش‌فرض تومان). کلیدها فقط روی سرور ذخیره می‌شوند.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div><label>پارس‌پال — وضعیت</label>
+          <select id="pp-enabled"><option value="1">روشن</option><option value="0">خاموش</option></select></div>
+        <div><label>کلید API پارس‌پال</label><input id="pp-key" type="password" autocomplete="off"></div>
+        <div><label>واحد مبلغ پارس‌پال</label>
+          <select id="pp-unit"><option value="rial">ریال</option><option value="toman">تومان</option></select></div>
+        <div><label>ونداد — وضعیت</label>
+          <select id="vd-enabled"><option value="1">روشن</option><option value="0">خاموش</option></select></div>
+        <div><label>کلید API وندار</label><input id="vd-key" type="password" autocomplete="off"></div>
+        <div><label>واحد مبلغ وندار</label>
+          <select id="vd-unit"><option value="toman">تومان</option><option value="rial">ریال</option></select></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="pgw-save">ذخیره</button>
+        <button class="btn ghost" id="pgw-test">تست وضعیت</button>
+      </div>
+      <div class="msg" id="pgw-msg"></div>
+      <table style="margin-top:12px"><thead><tr><th>درگاه</th><th>آماده</th><th>واحد</th><th>کال‌بک</th></tr></thead>
+        <tbody id="pgw-body"></tbody></table>
+    </div>
+
+    <div id="tab-kpi" class="card hidden">
+      <div class="row"><h2 style="margin:0">📊 بینش فروش</h2><span class="spacer"></span>
+        <button class="btn ghost sm" id="kpi-refresh">به‌روزرسانی</button></div>
+      <div class="stats" id="kpi-stats"></div>
+      <h3 style="margin-top:18px">پیش‌بینی موجودی</h3>
+      <table><thead><tr><th>محصول</th><th>موجودی</th><th>فروش ۷ روز</th><th>روز تا اتمام</th></tr></thead>
+        <tbody id="kpi-stock"></tbody></table>
+      <h3 style="margin-top:18px">مشتریان خاموش</h3>
+      <table><thead><tr><th>آیدی</th><th>یوزرنیم</th><th>آخرین فعالیت</th></tr></thead>
+        <tbody id="kpi-winback"></tbody></table>
+    </div>
+
     <div id="tab-features" class="card hidden">
       <div class="row"><h2 style="margin:0">۳۰ امکان اختصاصی</h2><span class="spacer"></span>
         <span id="ft-count" class="pill">—</span></div>
@@ -224,7 +265,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
         <div><label>سقف سفارش روزانه</label><input id="ft-fraud" class="mono"></div>
         <div><label>سقف پیام در دقیقه</label><input id="ft-rate" class="mono"></div>
         <div><label>ساعت گزارش روزانه</label><input id="ft-digest" class="mono"></div>
-        <div><label>یادآوری ممبر (روز قبل)</label><input id="ft-remind" class="mono"></div>
+        <div><label>هشدار چرخش کلیدها (روز)</label><input id="ft-remind" class="mono" value="90"></div>
       </div>
       <div class="row" style="margin-top:12px"><button class="btn ghost" id="ft-save">ذخیرهٔ تنظیمات</button>
         <button class="btn ghost" id="ft-backup">💾 پشتیبان‌گیری</button></div>
@@ -355,7 +396,7 @@ $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.tab === 'f100') loadF100();
   if (b.dataset.tab === 'app') loadSeoAudit();
   $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'aban', 'features', 'f100', 'app', 'broadcast']) {
+  for (const t of ['overview', 'orders', 'products', 'users', 'coupons', 'settings', 'aban', 'pgw', 'kpi', 'features', 'f100', 'app', 'broadcast']) {
     $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   }
 }));
@@ -697,6 +738,69 @@ $('#bc-send').addEventListener('click', async () => {
   const out = await api('/admin/broadcast', { text });
   if (out.ok) msg('#bc-msg', `✅ ارسال شد: ${fa(out.sent)} موفق · ${fa(out.failed)} ناموفق`, 'ok');
   else msg('#bc-msg', out.status === 503 ? 'توکن ربات در دسترس نیست.' : 'ارسال نشد.');
+});
+
+/* ─────────────── v2.2.0: درگاه‌ها و بینش فروش ─────────────── */
+const money2 = (n) => Number(n || 0).toLocaleString('fa-IR');
+
+async function loadGateways() {
+  const out = await api('/admin/insights');
+  const box = $('#pgw-body');
+  if (!box) return;
+  const list = (out && out.gateways) || null;
+  if (!list) { box.innerHTML = '<tr><td colspan="4">وضعیت درگاه در دسترس نیست — از پنل ربات استفاده کنید.</td></tr>'; return; }
+  box.innerHTML = Object.values(list).map((g) => `<tr>
+    <td>${g.label}</td>
+    <td>${g.ready ? '🟢 آماده' : '⚪️ تنظیم نشده'}</td>
+    <td class="mono">${g.unit}</td>
+    <td class="mono" style="font-size:.72rem">${g.callback || '—'}</td></tr>`).join('');
+  const st = $('#pgw-state');
+  if (st) st.textContent = Object.values(list).filter((g) => g.ready).length + ' از ' + Object.keys(list).length + ' آماده';
+  if (list.parspal) { $('#pp-unit').value = list.parspal.unit; $('#pp-enabled').value = list.parspal.enabled ? '1' : '0'; }
+  if (list.vandar) { $('#vd-unit').value = list.vandar.unit; $('#vd-enabled').value = list.vandar.enabled ? '1' : '0'; }
+}
+
+async function saveGateways() {
+  const msg = $('#pgw-msg');
+  const out = await api('/admin/gateways', {
+    save: true,
+    parspal_enabled: $('#pp-enabled').value, parspal_api_key: $('#pp-key').value.trim(),
+    parspal_amount_unit: $('#pp-unit').value,
+    vandar_enabled: $('#vd-enabled').value, vandar_api_key: $('#vd-key').value.trim(),
+    vandar_amount_unit: $('#vd-unit').value
+  });
+  msg.textContent = out && out.ok ? '✅ ذخیره شد — وضعیت به‌روزرسانی شد.' : '⛔️ ذخیره نشد.';
+  msg.className = 'msg ' + (out && out.ok ? 'ok' : 'err');
+  if (out && out.ok) loadGateways();
+}
+
+async function loadKpi() {
+  const out = await api('/admin/insights');
+  if (!out || !out.ok) return;
+  const k = out.kpis || {};
+  $('#kpi-stats').innerHTML = [
+    ['درآمد ۷ روز', money2(k.revenue)], ['سفارش ۷ روز', money2(k.orders)],
+    ['میانگین سبد', money2(k.aov)], ['نرخ تأیید', (k.approve_rate || 0) + '٪']
+  ].map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('#kpi-stock').innerHTML = (out.stock || []).map((r) => `<tr>
+    <td>${r.title}</td><td class="mono">${r.stock}</td><td class="mono">${r.sold_7d}</td>
+    <td class="mono">${r.days_left == null ? '—' : r.days_left}</td></tr>`).join('')
+    || '<tr><td colspan="4">محصولی نیست</td></tr>';
+  $('#kpi-winback').innerHTML = (out.winback || []).map((r) => `<tr>
+    <td class="mono">${r.user_id}</td><td class="mono">${r.username || '—'}</td>
+    <td class="mono">${r.last_seen || '—'}</td></tr>`).join('')
+    || '<tr><td colspan="3">همهٔ مشتری‌ها فعال‌اند 🎉</td></tr>';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const save = $('#pgw-save');
+  if (save) save.addEventListener('click', saveGateways);
+  const test = $('#pgw-test');
+  if (test) test.addEventListener('click', loadGateways);
+  const kpi = $('#kpi-refresh');
+  if (kpi) kpi.addEventListener('click', loadKpi);
+  document.querySelector('[data-tab="pgw"]')?.addEventListener('click', loadGateways);
+  document.querySelector('[data-tab="kpi"]')?.addEventListener('click', loadKpi);
 });
 
 async function boot() {

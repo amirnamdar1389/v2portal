@@ -225,22 +225,87 @@ def site_post(payload):
 
 
 status, data = site_post({"all": True})
-ok(status == 200 and data.get("summary", {}).get("on") == 100,
-   "bulk enable turns on all 100 features", str(data)[:120])
+ok(status == 200 and data.get("summary", {}).get("on") == 130,
+   "bulk enable turns on all 130 features", str(data)[:120])
 status, data = site_post({"all": False})
 ok(status == 200 and data.get("summary", {}).get("on") == 0,
    "bulk disable turns everything off", str(data)[:120])
 status, data = site_post({"all": True})
-ok(status == 200 and data.get("summary", {}).get("on") == 100,
+ok(status == 200 and data.get("summary", {}).get("on") == 130,
    "bulk enable is repeatable (all features on)")
 
 status, body, _ = get("/bot/features", cookie)
-ok(status == 200 and "۱۰۰ امکانات" in body, "100-feature page renders")
+ok(status == 200 and "امکانات" in body and "۱۳۰" in body, "features page renders")
 ok("f2row" in body and body.count("data-key=") >= 90, "feature page lists every toggle")
 ok("data-ops" in body, "feature page exposes ops tools")
 
 status, body, _ = get("/bot")
 ok("/app/" in body, "dashboard links the web app")
+
+print("\n── v2.2.0: بینش فروش، ابزارها، درگاه‌ها و ۲FA ──")
+
+status, body, _ = get("/bot/insights", cookie)
+ok(status == 200 and "بینش فروش" in body, "insights page renders for the admin")
+ok("پیش‌بینی اتمام موجودی" in body and "تولدهای امروز" in body, "insights shows stock and birthdays")
+
+status, body, _ = get("/bot/tools", cookie)
+ok(status == 200 and "ابزارهای فروش" in body, "tools page renders")
+ok("تغییر گروهی قیمت" in body and "لیست مجاز IP" in body, "tools page exposes pricing and IP tools")
+
+status, body, _ = post("/bot/tools", {"action": "audit", "q": "panel_settings"}, cookie)
+ok(status == 200 and "panel_settings" in body, "audit search finds panel actions")
+
+status, body, _ = post("/bot/tools", {"action": "bulk_price", "pct": "8", "apply": "0"}, cookie)
+ok(status == 200 and "پیش‌نمایش" in body, "bulk pricing preview is shown")
+
+status, body, _ = post("/bot/tools", {"action": "flags_export"}, cookie)
+ok(status == 200 and ("&quot;flags&quot;" in body or '"flags"' in body),
+   "feature flags can be exported from the panel")
+
+status, body, _ = post("/bot/tools", {"action": "backup_verify", "path": ""}, cookie)
+ok(status == 200 and "سالم" in body, "the panel verifies the live database")
+
+# gateway settings through the site-admin API
+req = urllib.request.Request(BASE + "/site/admin/gateways", method="POST",
+                             data=json.dumps({"save": True, "parspal_api_key": "pp_test_key",
+                                              "parspal_amount_unit": "rial",
+                                              "vandar_api_key": "vd_test_key",
+                                              "vandar_amount_unit": "toman"}).encode(),
+                             headers={**site_hdr, "Content-Type": "application/json"})
+with urllib.request.urlopen(req, timeout=10) as resp:
+    status, data = resp.status, json.loads(resp.read().decode())
+ok(status == 200 and data["gateways"]["parspal"]["has_key"] is True,
+   "gateway keys are saved by the storefront admin", str(data)[:120])
+ok(data["gateways"]["vandar"]["unit"] == "toman", "the amount unit is stored per gateway")
+
+status, body, _ = get("/bot/insights", cookie)
+ok("پارس‌پال" in body and "وندار" in body, "insights shows both new gateways")
+
+# hosted-payment callback with an unknown token
+req = urllib.request.Request(BASE + "/site/parspal/callback", method="POST",
+                             data=json.dumps({"token": "NOPE", "state": "ok"}).encode(),
+                             headers={"Content-Type": "application/json"})
+try:
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        status, data = resp.status, json.loads(resp.read().decode())
+except urllib.error.HTTPError as exc:
+    status, data = exc.code, json.loads(exc.read().decode() or "{}")
+ok(status == 404 and data.get("error") == "payment_not_found",
+   "an unknown hosted-payment token is rejected", str(data)[:120])
+
+# TOTP gate on the panel login
+import bot.features30 as f30  # noqa: E402
+secret = f30.new_totp_secret()
+store = panel.open_store()
+store.set_setting("totp_secret", secret)
+status, body, _ = post("/bot/login", {"password": "secret123"})
+ok(status == 401 and "2FA" in body, "login without the 2FA code is refused")
+status, body, _ = post("/bot/login", {"password": "secret123", "code2fa": f30.totp_now(secret)})
+ok(status in (302, 303), "login with a valid 2FA code works")
+store.set_setting("totp_secret", "")
+store.set_setting("ip_allowlist", "")
+status, body, _ = post("/bot/login", {"password": "secret123"})
+ok(status in (302, 303), "login still works once 2FA is off")
 
 httpd.shutdown()
 

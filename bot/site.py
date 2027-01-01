@@ -23,6 +23,7 @@ from typing import Any
 
 from . import emoji as emoji_lib
 from . import aban as aban_lib
+from . import gateways as gw_lib
 from . import features as feat_lib
 from . import features100 as f2_lib
 from . import ui
@@ -177,10 +178,17 @@ def orders_for(store: Any, account: sqlite3.Row, limit: int = 30) -> list[sqlite
            ORDER BY id DESC LIMIT ?""", (int(account["id"] or 0), tg, limit))
 
 
+METHODS = ("card", "wallet", "crypto", "aban", "parspal", "vandar")
+
+
 def gateways(store: Any) -> dict[str, bool]:
     """Which payment methods the storefront may offer right now."""
     ok, _why, _ = aban_lib.ready(store)
-    return {"card": True, "wallet": True, "crypto": True, "aban": ok}
+    return {
+        "card": True, "wallet": True, "crypto": True, "aban": ok,
+        "parspal": gw_lib.enabled(store, "parspal"),
+        "vandar": gw_lib.enabled(store, "vandar"),
+    }
 
 
 def delivery_text(store: Any, order: sqlite3.Row) -> str:
@@ -288,6 +296,66 @@ def deliver_aban_payment(store: Any, cfg: dict[str, Any] | None, payment_id: str
     return {"ok": True, "state": "paid", "code": order["code"], "delivered": bool(delivered)}
 
 
+
+def deliver_gateway_payment(store: Any, cfg: dict[str, Any] | None, provider: str,
+                            token: str = "", order_ref: str = "",
+                            state: str = "") -> dict[str, Any]:
+    """تأیید سرور-به-سرور پرداخت پارس‌پال/وندار و تحویل سفارش فقط یک بار.
+
+    پارامترهای مرورگر (`state`, `token`) فقط برای پیدا کردن تراکنش استفاده
+    می‌شوند؛ تأیید نهایی همیشه با API درگاه انجام می‌شود.
+    """
+    provider = (provider or "").strip().lower()
+    client = gw_lib.client_from(store, provider, cfg)
+    if client is None:
+        return {"ok": False, "error": "gateway_off", "status": 503}
+    token = (token or "").strip()[:120]
+    payment = store.payment(token) if token else None
+    order = None
+    if payment is None and order_ref:
+        order = store.order_by_code(order_ref)
+        if order is None and str(order_ref).isdigit():
+            order = store.order(int(order_ref))
+        if order is not None:
+            payment = store.payment_for_order(order["id"])
+            token = token or (payment["payment_id"] if payment else "")
+    if payment is None:
+        return {"ok": False, "error": "payment_not_found", "status": 404}
+    if payment["status"] == "paid":
+        order = store.order(payment["order_id"])
+        return {"ok": True, "state": "paid", "duplicate": True,
+                "code": order["code"] if order else ""}
+    order = store.order(payment["order_id"])
+    if order is None:
+        return {"ok": False, "error": "order_missing", "status": 404}
+    if not token:
+        token = payment["payment_id"]
+    try:
+        verified = client.verify(token, int(payment["amount"] or 0))
+    except gw_lib.GatewayError as exc:
+        if exc.code == "network_error":
+            log.warning("%s verify network: %s", provider, exc)
+            return {"ok": False, "error": "network_error", "hint": exc.hint, "status": 502}
+        store.set_payment_status(payment["payment_id"], "failed")
+        store.log(0, f"{provider}_verify", f"{payment['payment_id']} {exc.code}")
+        return {"ok": False, "error": exc.code, "hint": exc.hint, "status": 200}
+    if not verified.get("verified"):
+        store.set_payment_status(payment["payment_id"], "pending")
+        return {"ok": True, "state": "pending", "hint": "پرداخت هنوز تأیید نشده است.",
+                "provider": provider, "code": order["code"]}
+    if not gw_lib.amount_matches(int(verified.get("toman") or 0), int(order["total"] or 0)):
+        store.set_payment_status(payment["payment_id"], "mismatch")
+        store.log(0, f"{provider}_mismatch",
+                  f"{order['code']} paid={verified.get('toman')} total={order['total']}")
+        return {"ok": False, "error": "amount_mismatch", "status": 409,
+                "hint": gw_lib.HINTS["amount_mismatch"]}
+    delivered = deliver_order(store, cfg, order, payment["payment_id"])
+    store.log(0, f"{provider}_paid",
+              f"{order['code']} ref={str(verified.get('ref_id') or '')[:24]}")
+    return {"ok": True, "state": "paid", "code": order["code"], "delivered": bool(delivered),
+            "provider": provider, "ref_id": verified.get("ref_id") or ""}
+
+
 def catalog(store: Any) -> dict[str, Any]:
     cats = []
     for c in store.categories():
@@ -303,9 +371,9 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
     """Create one order per cart line — same rows the bot uses."""
     if not items:
         return {"ok": False, "error": "empty"}
-    if method not in ("card", "wallet", "crypto", "aban"):
+    if method not in METHODS:
         method = "card"
-    if method == "aban" and not gateways(store)["aban"]:
+    if method in ("aban", "parspal", "vandar") and not gateways(store).get(method):
         return {"ok": False, "error": "gateway_off"}
     astro = (cfg or {}).get("bot_username") or ""
     created: list[dict[str, Any]] = []
@@ -396,6 +464,30 @@ def checkout(store: Any, cfg: dict[str, Any] | None, account: sqlite3.Row,
                 "total": sum(c["total"] for c in created),
                 "pay_url": data.get("payment_url"), "payment_id": data.get("invoice_id"),
                 "payable_toman": payable, "card": card, "holder": holder, "bank": bank}
+    if method in ("parspal", "vandar"):
+        client = gw_lib.client_from(store, method, cfg)
+        if client is None:
+            return {"ok": False, "error": "gateway_off"}
+        callback = gw_lib.callback_url(store, method, cfg)
+        first = store.order(created[0]["id"])
+        try:
+            started = client.create(first["total"], first["code"], callback,
+                                    description=f"سفارش {first['code']} · {first['title']}",
+                                    mobile=phone or "")
+        except gw_lib.GatewayError as exc:
+            log.warning("%s create failed: %s", method, exc)
+            store.x("UPDATE orders SET method='card' WHERE id=?", (first["id"],))
+            return {"ok": False, "error": exc.code, "hint": exc.hint}
+        except Exception as exc:  # noqa: BLE001
+            log.warning("%s create crashed: %s", method, exc)
+            store.x("UPDATE orders SET method='card' WHERE id=?", (first["id"],))
+            return {"ok": False, "error": "network_error", "hint": gw_lib.HINTS["network_error"]}
+        store.add_payment(first["id"], started["payment_id"], first["total"], first["total"],
+                          started.get("raw") or {}, provider=method)
+        store.x("UPDATE orders SET method=? WHERE id=?", (method, first["id"]))
+        return {"ok": True, "paid": False, "redirect": True, "provider": method,
+                "orders": created, "total": sum(c["total"] for c in created),
+                "pay_url": started["pay_url"], "payment_id": started["payment_id"]}
     if method == "wallet" and tg_id:
         total = sum(c["total"] for c in created)
         wallet = int((buyer["wallet"] if buyer else 0) or 0)

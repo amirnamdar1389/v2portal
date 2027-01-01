@@ -80,9 +80,7 @@
       premium: { '1m': '۱ ماهه', '3m': '۳ ماهه', '6m': '۶ ماهه', '12m': '۱۲ ماهه' },
       stars: { s50: '۵۰ استارز', s100: '۱۰۰ استارز', s200: '۲۰۰ استارز' },
       gifts: { quote: 'استعلام قیمت' },
-      boost: { quote: 'استعلام قیمت' },
       number: { quote: 'استعلام قیمت' },
-      members: { quote: 'استعلام قیمت' }
     },
     premiumFeatures: ['۱ / ۳ / ۶ / ۱۲ ماهه', 'فعال‌سازی روی اکانت خودتان', 'بدون نیاز به رمز و کد'],
     starsFeatures: ['از ۵۰ تا ۲۰۰ استارز', 'واریز آنی', 'قابل استفاده در همه ربات‌ها'],
@@ -187,9 +185,7 @@
       premium: { '1m': '1 month', '3m': '3 months', '6m': '6 months', '12m': '12 months' },
       stars: { s50: '50 Stars', s100: '100 Stars', s200: '200 Stars' },
       gifts: { quote: 'Request a quote' },
-      boost: { quote: 'Request a quote' },
       number: { quote: 'Request a quote' },
-      members: { quote: 'Request a quote' }
     },
     premiumFeatures: ['1 / 3 / 6 / 12 months', 'Activated on your own account', 'No password or code needed'],
     starsFeatures: ['From 50 to 200 Stars', 'Instant top-up', 'Works in every bot'],
@@ -215,7 +211,7 @@
       { name: 'Hossein', city: 'Shiraz', item: '3 months Premium' },
       { name: 'Nazanin', city: 'Tabriz', item: '100 Stars' },
       { name: 'Ali', city: 'Mashhad', item: '12 months Premium' },
-      { name: 'Ahmed', city: 'Dubai', item: 'Channel boost quote' }
+      { name: 'Ahmed', city: 'Dubai', item: 'Wallet card' }
     ],
     faqExtra: [
       { q: 'Is the website price the final price?', a: 'The site shows a live estimate; the final price is confirmed inside the bot before you pay.' },
@@ -294,9 +290,7 @@
       premium: { '1m': 'شهر واحد', '3m': '٣ أشهر', '6m': '٦ أشهر', '12m': '١٢ شهراً' },
       stars: { s50: '٥٠ نجمة', s100: '١٠٠ نجمة', s200: '٢٠٠ نجمة' },
       gifts: { quote: 'استعلام عن السعر' },
-      boost: { quote: 'استعلام عن السعر' },
       number: { quote: 'استعلام عن السعر' },
-      members: { quote: 'استعلام عن السعر' }
     },
     premiumFeatures: ['١ / ٣ / ٦ / ١٢ شهراً', 'يُفعَّل على حسابك الشخصي', 'بدون كلمة مرور أو رمز'],
     starsFeatures: ['من ٥٠ إلى ٢٠٠ نجمة', 'إيداع فوري', 'تعمل في كل الروبوتات'],

@@ -1,162 +1,138 @@
 {
- "fa": {
-  "site": {
-   "title": "دیجیتال ایکسش | خرید تلگرام پریمیوم، استارز و گرام با بهترین قیمت",
-   "desc": "دیجیتال ایکسش (DigitalXSh) — خرید تلگرام پریمیوم، استارز، گرام و بوست کانال با ارزان‌ترین قیمت و تحویل آنی. گران نخرید، ارزان بخرید. سفارش از ربات @digitalxshagent"
+  "fa": {
+    "site": {
+      "title": "دیجیتال ایکس‌ش | خرید تلگرام پریمیوم، استارز و کارت ولت با بهترین قیمت",
+      "desc": "دیجیتال ایکس‌ش (DigitalXSh) — خرید تلگرام پریمیوم، استارز و کارت ولت تلگرام با ارزان‌ترین قیمت و تحویل آنی. گران نخرید، ارزان بخرید. سفارش از ربات @digitalxshagent"
+    },
+    "services": {
+      "premium": {
+        "title": "خرید تلگرام پریمیوم ۱ تا ۱۲ ماهه | دیجیتال ایکسش",
+        "desc": "خرید اشتراک تلگرام پریمیوم ۱، ۳، ۶ و ۱۲ ماهه با ارزان‌ترین قیمت بازار، فعال‌سازی روی اکانت خودتان و تحویل در چند دقیقه. بدون نیاز به رمز و کد."
+      },
+      "stars": {
+        "title": "خرید استارز تلگرام (۵۰ / ۱۰۰ / ۲۰۰) | دیجیتال ایکسش",
+        "desc": "خرید استارز تلگرام با قیمت پله‌ای و تحویل آنی؛ مناسب هدیه، خرید از ربات‌ها و پرداخت درون‌تلگرامی. سفارش آسان از ربات @digitalxshagent."
+      },
+      "wallet": {
+        "title": "خرید کارت ولت تلگرام (Gram Card) | دیجیتال ایکس‌ش",
+        "desc": "کارت ولت تلگرام فعال با موجودی، همراه راهنمای اتصال و پشتیبانی؛ تحویل بعد از تأیید پرداخت. سفارش از ربات @digitalxshagent."
+      }
+    }
   },
-  "services": {
-   "premium": {
-    "title": "خرید تلگرام پریمیوم ۱ تا ۱۲ ماهه | دیجیتال ایکسش",
-    "desc": "خرید اشتراک تلگرام پریمیوم ۱، ۳، ۶ و ۱۲ ماهه با ارزان‌ترین قیمت بازار، فعال‌سازی روی اکانت خودتان و تحویل در چند دقیقه. بدون نیاز به رمز و کد."
-   },
-   "stars": {
-    "title": "خرید استارز تلگرام (۵۰ / ۱۰۰ / ۲۰۰) | دیجیتال ایکسش",
-    "desc": "خرید استارز تلگرام با قیمت پله‌ای و تحویل آنی؛ مناسب هدیه، خرید از ربات‌ها و پرداخت درون‌تلگرامی. سفارش آسان از ربات @digitalxshagent."
-   },
-   "gifts": {
-    "title": "خرید گرام و هدیه تلگرام (Gift / NFT) | دیجیتال ایکسش",
-    "desc": "خرید گرام و گیفت تلگرام برای تولد و مناسبت‌ها، شامل هدیه‌های رسمی، کمیاب و NFT با تحویل مستقیم و قیمت لحظه‌ای در ربات."
-   },
-   "boost": {
-    "title": "خرید بوست کانال تلگرام (Channel Boost) | دیجیتال ایکسش",
-    "desc": "بوست کانال تلگرام برای رسیدن به لِوِل ۱ تا ۳، باز کردن استوری و قابلیت‌های بیشتر. تحویل تدریجی و امن با پشتیبانی ۲۴ ساعته."
-   },
-   "number": {
-    "title": "خرید نمبر مجازی برای تلگرام | دیجیتال ایکسش",
-    "desc": "شماره مجازی برای ثبت‌نام تلگرام و سرویس‌های دیگر، با تحویل آنی کد تأیید و پشتیبانی چند کشور. سفارش از ربات @digitalxshagent."
-   },
-   "members": {
-    "title": "خرید ممبر و بازدید واقعی کانال تلگرام | دیجیتال ایکسش",
-    "desc": "افزایش ممبر واقعی و بازدید پست برای رشد سریع کانال؛ شروع از ۱٬۰۰۰ ممبر با ریزش حداقلی و تحویل تدریجی امن."
-   }
-  }
- },
- "en": {
-  "site": {
-   "title": "DigitalXSh | Telegram Premium, Stars & Gram at the best price",
-   "desc": "DigitalXSh — buy Telegram Premium, Stars, Gram and channel boosts at the lowest price with instant delivery. Don't overpay, buy for less. Order via @digitalxshagent"
+  "en": {
+    "site": {
+      "title": "DigitalXSh | Telegram Premium, Stars & Gram at the best price",
+      "desc": "DigitalXSh — buy Telegram Premium, Stars and Telegram wallet cards at the lowest price with instant delivery. Don't overpay, buy for less. Order via @digitalxshagent."
+    },
+    "services": {
+      "premium": {
+        "title": "Buy Telegram Premium (1–12 months) | DigitalXSh",
+        "desc": "Get Telegram Premium for 1, 3, 6 or 12 months at the lowest market price. Activated on your own account in minutes — no password or login code required."
+      },
+      "stars": {
+        "title": "Buy Telegram Stars (50 / 100 / 200) | DigitalXSh",
+        "desc": "Top up Telegram Stars instantly at wholesale prices — perfect for gifts, in-bot purchases and in-app payments. Easy ordering via @digitalxshagent."
+      },
+      "wallet": {
+        "title": "Buy a Telegram Wallet Card (Gram) | DigitalXSh",
+        "desc": "An active Telegram wallet card with balance, a short setup guide and real support — delivered right after the payment is verified."
+      }
+    }
   },
-  "services": {
-   "premium": {
-    "title": "Buy Telegram Premium (1–12 months) | DigitalXSh",
-    "desc": "Get Telegram Premium for 1, 3, 6 or 12 months at the lowest market price. Activated on your own account in minutes — no password or login code required."
-   },
-   "stars": {
-    "title": "Buy Telegram Stars (50 / 100 / 200) | DigitalXSh",
-    "desc": "Top up Telegram Stars instantly at wholesale prices — perfect for gifts, in-bot purchases and in-app payments. Easy ordering via @digitalxshagent."
-   },
-   "gifts": {
-    "title": "Buy Telegram Gram & Gifts (NFT) | DigitalXSh",
-    "desc": "Gram and Telegram Gifts for birthdays and special moments — official, rare and NFT gifts delivered directly. Live pricing inside the bot."
-   },
-   "boost": {
-    "title": "Buy Telegram Channel Boosts | DigitalXSh",
-    "desc": "Boost your Telegram channel to level 1–3, unlock stories and extra features with safe gradual delivery and 24/7 support."
-   },
-   "number": {
-    "title": "Buy Virtual Numbers for Telegram | DigitalXSh",
-    "desc": "Virtual numbers for Telegram and other services with instant code delivery, multiple countries and guaranteed activation."
-   },
-   "members": {
-    "title": "Buy Real Telegram Members & Views | DigitalXSh",
-    "desc": "Grow your channel with real members and post views — starting at 1,000 members with minimal drop-off and safe gradual delivery."
-   }
-  }
- },
- "ar": {
-  "site": {
-   "title": "ديجيتال إكس ش | تيليجرام بريميوم والنجوم والجرام بأفضل سعر",
-   "desc": "ديجيتال إكس ش — اشترِ تيليجرام بريميوم والنجوم والجرام وبوست القناة بأرخص سعر مع تسليم فوري. الطلب عبر @digitalxshagent"
+  "ar": {
+    "site": {
+      "title": "ديجيتال إكس ش | تيليجرام بريميوم والنجوم والجرام بأفضل سعر",
+      "desc": "ديجيتال إكس ش — اشترِ تيليجرام بريميوم والنجوم والجرام وبوست القناة بأرخص سعر مع تسليم فوري. الطلب عبر @digitalxshagent"
+    },
+    "services": {
+      "premium": {
+        "title": "شراء تيليجرام بريميوم من شهر إلى ١٢ شهراً | ديجيتال إكس ش",
+        "desc": "اشتراك تيليجرام بريميوم لمدة شهر أو ٣ أو ٦ أو ١٢ شهراً بأقل سعر في السوق، يُفعَّل على حسابك خلال دقائق وبدون كلمة مرور."
+      },
+      "stars": {
+        "title": "شراء نجوم تيليجرام (٥٠ / ١٠٠ / ٢٠٠) | ديجيتال إكس ش",
+        "desc": "اشترِ نجوم تيليجرام بتسليم فوري وأسعار الجملة — للهدايا والشراء من الروبوتات والدفع داخل تيليجرام."
+      },
+      "gifts": {
+        "title": "شراء جرام وهدايا تيليجرام (NFT) | ديجيتال إكس ش",
+        "desc": "جرام وهدايا تيليجرام الرسمية والنادرة وNFT للأعياد والمناسبات مع تسليم مباشر وسعر لحظي في الروبوت."
+      },
+      "boost": {
+        "title": "شراء بوست قناة تيليجرام | ديجيتال إكس ش",
+        "desc": "ارفع مستوى قناتك إلى ١–٣ وافتح القصص والمزايا الإضافية مع تسليم تدريجي آمن ودعم على مدار الساعة."
+      },
+      "number": {
+        "title": "شراء رقم وهمي لتيليجرام | ديجيتال إكس ش",
+        "desc": "أرقام وهمية لتيليجرام وخدمات أخرى مع تسليم رمز فوري ودول متعددة وضمان التفعيل."
+      },
+      "members": {
+        "title": "شراء أعضاء ومشاهدات حقيقية للقناة | ديجيتال إكس ش",
+        "desc": "نمِّ قناتك بأعضاء حقيقيين ومشاهدات للمنشورات — ابتداءً من ١٫٠٠٠ عضو مع انخفاض طفيف وتسليم تدريجي آمن."
+      }
+    }
   },
-  "services": {
-   "premium": {
-    "title": "شراء تيليجرام بريميوم من شهر إلى ١٢ شهراً | ديجيتال إكس ش",
-    "desc": "اشتراك تيليجرام بريميوم لمدة شهر أو ٣ أو ٦ أو ١٢ شهراً بأقل سعر في السوق، يُفعَّل على حسابك خلال دقائق وبدون كلمة مرور."
-   },
-   "stars": {
-    "title": "شراء نجوم تيليجرام (٥٠ / ١٠٠ / ٢٠٠) | ديجيتال إكس ش",
-    "desc": "اشترِ نجوم تيليجرام بتسليم فوري وأسعار الجملة — للهدايا والشراء من الروبوتات والدفع داخل تيليجرام."
-   },
-   "gifts": {
-    "title": "شراء جرام وهدايا تيليجرام (NFT) | ديجيتال إكس ش",
-    "desc": "جرام وهدايا تيليجرام الرسمية والنادرة وNFT للأعياد والمناسبات مع تسليم مباشر وسعر لحظي في الروبوت."
-   },
-   "boost": {
-    "title": "شراء بوست قناة تيليجرام | ديجيتال إكس ش",
-    "desc": "ارفع مستوى قناتك إلى ١–٣ وافتح القصص والمزايا الإضافية مع تسليم تدريجي آمن ودعم على مدار الساعة."
-   },
-   "number": {
-    "title": "شراء رقم وهمي لتيليجرام | ديجيتال إكس ش",
-    "desc": "أرقام وهمية لتيليجرام وخدمات أخرى مع تسليم رمز فوري ودول متعددة وضمان التفعيل."
-   },
-   "members": {
-    "title": "شراء أعضاء ومشاهدات حقيقية للقناة | ديجيتال إكس ش",
-    "desc": "نمِّ قناتك بأعضاء حقيقيين ومشاهدات للمنشورات — ابتداءً من ١٫٠٠٠ عضو مع انخفاض طفيف وتسليم تدريجي آمن."
-   }
-  }
- },
- "ko": {
-  "site": {
-   "title": "DigitalXSh | 텔레그램 프리미엄 · 스타 · 그램 최저가",
-   "desc": "텔레그램 프리미엄, 스타, 그램을 시장 최저가로. 자체 봇을 통한 자동 전달, 안전 결제, 24시간 한국어 지원."
+  "ko": {
+    "site": {
+      "title": "DigitalXSh | 텔레그램 프리미엄 · 스타 · 그램 최저가",
+      "desc": "텔레그램 프리미엄, 스타, 그램을 시장 최저가로. 자체 봇을 통한 자동 전달, 안전 결제, 24시간 한국어 지원."
+    },
+    "services": {
+      "premium": {
+        "title": "텔레그램 프리미엄 구매 (1~12개월) | DigitalXSh",
+        "desc": "텔레그램 프리미엄 1·3·6·12개월을 최저가로. 본인 계정에 직접 활성화, 비밀번호 불필요, 몇 분 내 전달."
+      },
+      "stars": {
+        "title": "텔레그램 스타 충전 (50~200) | DigitalXSh",
+        "desc": "텔레그램 스타 50·100·200개를 즉시 충전. 선물과 인앱 결제에 사용하세요. 1분 이내 전달."
+      },
+      "gifts": {
+        "title": "텔레그램 그램 선물 구매 | DigitalXSh",
+        "desc": "프리미엄 선물과 한정판 그램 선물을 협의 가격으로. 봇에서 바로 견적을 받으세요."
+      },
+      "boost": {
+        "title": "텔레그램 채널 부스트 구매 | DigitalXSh",
+        "desc": "채널 레벨을 올리고 스토리·스트리밍을 해제하세요. 단계적 전달, 협의 가격."
+      },
+      "number": {
+        "title": "텔레그램 인증용 가상 번호 | DigitalXSh",
+        "desc": "텔레그램 가입 및 인증을 위한 가상 번호. 개인 번호 노출 없이 안전하게."
+      },
+      "members": {
+        "title": "텔레그램 멤버 · 조회수 늘리기 | DigitalXSh",
+        "desc": "채널과 그룹의 멤버 수와 조회수를 자연스럽게 증가. 실제 계정, 단계적 증가."
+      }
+    }
   },
-  "services": {
-   "premium": {
-    "title": "텔레그램 프리미엄 구매 (1~12개월) | DigitalXSh",
-    "desc": "텔레그램 프리미엄 1·3·6·12개월을 최저가로. 본인 계정에 직접 활성화, 비밀번호 불필요, 몇 분 내 전달."
-   },
-   "stars": {
-    "title": "텔레그램 스타 충전 (50~200) | DigitalXSh",
-    "desc": "텔레그램 스타 50·100·200개를 즉시 충전. 선물과 인앱 결제에 사용하세요. 1분 이내 전달."
-   },
-   "gifts": {
-    "title": "텔레그램 그램 선물 구매 | DigitalXSh",
-    "desc": "프리미엄 선물과 한정판 그램 선물을 협의 가격으로. 봇에서 바로 견적을 받으세요."
-   },
-   "boost": {
-    "title": "텔레그램 채널 부스트 구매 | DigitalXSh",
-    "desc": "채널 레벨을 올리고 스토리·스트리밍을 해제하세요. 단계적 전달, 협의 가격."
-   },
-   "number": {
-    "title": "텔레그램 인증용 가상 번호 | DigitalXSh",
-    "desc": "텔레그램 가입 및 인증을 위한 가상 번호. 개인 번호 노출 없이 안전하게."
-   },
-   "members": {
-    "title": "텔레그램 멤버 · 조회수 늘리기 | DigitalXSh",
-    "desc": "채널과 그룹의 멤버 수와 조회수를 자연스럽게 증가. 실제 계정, 단계적 증가."
-   }
+  "zh": {
+    "site": {
+      "title": "DigitalXSh | Telegram 会员 · 星星 · Gram 最低价",
+      "desc": "以市场最低价购买 Telegram 会员、星星和 Gram。自有机器人自动发货、安全支付、24 小时中文客服。"
+    },
+    "services": {
+      "premium": {
+        "title": "购买 Telegram Premium（1–12 个月）| DigitalXSh",
+        "desc": "Telegram 会员 1 / 3 / 6 / 12 个月最低价，直接激活到你的账户，无需密码，数分钟发货。"
+      },
+      "stars": {
+        "title": "充值 Telegram 星星（50–200）| DigitalXSh",
+        "desc": "50 / 100 / 200 星星即时到账，可用于送礼和应用内支付，1 分钟内完成。"
+      },
+      "gifts": {
+        "title": "购买 Telegram Gram 礼物 | DigitalXSh",
+        "desc": "会员礼物与限量礼物，协议价，机器人内即时报价。"
+      },
+      "boost": {
+        "title": "购买 Telegram 频道加速 | DigitalXSh",
+        "desc": "提升频道等级，解锁动态与直播功能，渐进式发货，协议价。"
+      },
+      "number": {
+        "title": "Telegram 验证虚拟号码 | DigitalXSh",
+        "desc": "用于 Telegram 注册与验证的虚拟号码，不暴露个人号码。"
+      },
+      "members": {
+        "title": "Telegram 成员与浏览量增长 | DigitalXSh",
+        "desc": "为频道和群组自然增加成员与浏览量，真实账号，渐进式增长。"
+      }
+    }
   }
- },
- "zh": {
-  "site": {
-   "title": "DigitalXSh | Telegram 会员 · 星星 · Gram 最低价",
-   "desc": "以市场最低价购买 Telegram 会员、星星和 Gram。自有机器人自动发货、安全支付、24 小时中文客服。"
-  },
-  "services": {
-   "premium": {
-    "title": "购买 Telegram Premium（1–12 个月）| DigitalXSh",
-    "desc": "Telegram 会员 1 / 3 / 6 / 12 个月最低价，直接激活到你的账户，无需密码，数分钟发货。"
-   },
-   "stars": {
-    "title": "充值 Telegram 星星（50–200）| DigitalXSh",
-    "desc": "50 / 100 / 200 星星即时到账，可用于送礼和应用内支付，1 分钟内完成。"
-   },
-   "gifts": {
-    "title": "购买 Telegram Gram 礼物 | DigitalXSh",
-    "desc": "会员礼物与限量礼物，协议价，机器人内即时报价。"
-   },
-   "boost": {
-    "title": "购买 Telegram 频道加速 | DigitalXSh",
-    "desc": "提升频道等级，解锁动态与直播功能，渐进式发货，协议价。"
-   },
-   "number": {
-    "title": "Telegram 验证虚拟号码 | DigitalXSh",
-    "desc": "用于 Telegram 注册与验证的虚拟号码，不暴露个人号码。"
-   },
-   "members": {
-    "title": "Telegram 成员与浏览量增长 | DigitalXSh",
-    "desc": "为频道和群组自然增加成员与浏览量，真实账号，渐进式增长。"
-   }
-  }
- }
 }

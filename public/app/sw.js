@@ -1,5 +1,5 @@
-/* DigitalXSh service worker — آفلاین‌سازی اپ (v2.1.0) */
-const VERSION = 'dxs-app-v2.1.0';
+/* DigitalXSh service worker — آفلاین‌سازی اپ (v2.2.0) */
+const VERSION = 'dxs-app-v2.2.0';
 const CORE = [
   '/app/', '/app/app.css', '/app/app.js', '/app/i18n.js',
   '/app/offline.html', '/app/manifest.webmanifest',
